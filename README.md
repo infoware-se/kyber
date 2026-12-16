@@ -10,7 +10,7 @@ Kyber runs as a JAR inside HCL Domino REST API (KEEP / DRAPI). It is an Infoware
 
 | | |
 |--|--|
-| **Version** | 0.26.12 |
+| **Version** | 0.26.13 |
 | **API** | `/api/kyber-v1` |
 | **JAR** | `infoware-kyber.jar` |
 | **Catalog** | OpenAPI version id `kyber` (the Admin UI card) |
@@ -270,6 +270,10 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
 
+**Shipped in 0.26.13**
+
+1. Structured ACL entry and role CRUD — `GET|PUT|DELETE /acl/entries[/{name}]` and `/acl/roles[/{name}]` (JSON; Manager for writes). Keeps bulk `PUT /acl` DXL. Refuses deleting `-Default-` / `LocalDomainServers`; refuses deleting a role still assigned to an entry.
+
 **Shipped in 0.26.12**
 
 1. `PUT /upsert` — one-element create-or-replace from DXL on an existing NSF (preserves UNID on replace; no bulk import / no `compileAll`).
@@ -347,9 +351,7 @@ Also shipped earlier. Bulk DXL round-trip + typed CRUD (applet/dataconnection, a
 
 **Next (high value for agents / Aldhani)**
 
-Aldhani wraps Kyber; it will not parse DXL locally for these. Ship the routes here first. **Fields** / **Columns** (0.26.8), **Summary** (0.26.9), **Diff** (0.26.10), **Schedules** (0.26.11), and **Upsert** (0.26.12) shipped.
-
-1. Structured **ACL entry and role CRUD** on a Kyber-enabled NSF (list / get / put / delete per entry and role) via Domino JNX — the same job HCL ships on production `admin-v1/acl`, but under `/api/kyber-v1` with the `KyberEnabled` gate. Keep full `PUT /acl` for bulk DXL replace. Do not call HCL `admin-v1` from Kyber; do not use experimental `/api/dxl`. Keep refusing to drop `-Default-` / `LocalDomainServers` on replace paths. Aldhani may wrap or keep refusing MCP ACL writes until policy is clear.
+Agent helpers through **Upsert** (0.26.12) and structured **ACL entry/role CRUD** (0.26.13) are shipped. Medium backlog for Kyber design routes is empty; further work is DXL round-trip quality, Aldhani MCP wrapping/policy for ACL writes, and Yavin deploy.
 
 Out of scope for Kyber. Application documents, DQL, running agents as a general automation API, server console, directory user/group admin (outside the NSF ACL), Aldhani MCP policy, and Yavin host deploy / post-deploy smoke.
 

@@ -31,6 +31,8 @@
   - POST /validate broken DXL returns errors with index and code=invalid_dxl
   - PUT /database?dbTitle= retitles kybertest.nsf and restores the smoke title
   - GET /acl returns structured entries (including -Default-) and roles
+  - ACL entry/role CRUD under /acl/entries and /acl/roles; refuses deleting -Default- /
+    LocalDomainServers; refuses deleting a role still assigned to an entry
   - a NSF created by this run has the embedded Kyber database icon
   - export-to-repo.ps1 writes kybertest.nsf to a temp folder, then import-from-repo.ps1
     restores that tree into kybersmoke-import.nsf. The repo domino/ templates are not touched.
@@ -1632,6 +1634,134 @@ foreach ($path in @("applicationproperties", "acl")) {
   Invoke-UpdateOnly $path
 }
 Assert-AclKeepsProtectedEntries
+
+# --- Structured ACL entry + role CRUD (JSON; keeps PUT /acl DXL bulk) ---
+$smokeAclEntry = "KyberSmokeAclPerson"
+$smokeAclRole = "KyberSmokeRole"
+$encEntry = [uri]::EscapeDataString($smokeAclEntry)
+$encRole = [uri]::EscapeDataString($smokeAclRole)
+$encDefault = [uri]::EscapeDataString("-Default-")
+$encServers = [uri]::EscapeDataString("LocalDomainServers")
+
+# Clean leftovers from a prior failed smoke
+Invoke-Design DELETE (Design-Url "acl/entries/$encEntry") -OutFile $out | Out-Null
+# Role delete may fail while assigned; clear entry first above
+Invoke-Design DELETE (Design-Url "acl/roles/$encRole") -OutFile $out | Out-Null
+
+$code = Invoke-Design GET (Design-Url "acl/entries") -OutFile $out
+Assert-Code "GET /acl/entries" $code @("200")
+$entryList = Get-ResponseText | ConvertFrom-Json
+if ($null -eq $entryList.entries -or [int]$entryList.count -lt 1) {
+  Fail "GET /acl/entries missing entries: $(Get-ResponseText)"
+}
+$listedDefault = @($entryList.entries) | Where-Object { [string]$_.name -eq "-Default-" } | Select-Object -First 1
+if (-not $listedDefault) { Fail "GET /acl/entries missing -Default-" }
+Ok "GET /acl/entries count=$($entryList.count)"
+
+$code = Invoke-Design GET (Design-Url "acl/entries/$encDefault") -OutFile $out
+Assert-Code "GET /acl/entries/-Default-" $code @("200")
+$gotDefault = Get-ResponseText | ConvertFrom-Json
+if ([string]$gotDefault.name -ne "-Default-" -or [string]::IsNullOrWhiteSpace([string]$gotDefault.level)) {
+  Fail "GET /acl/entries/-Default- unexpected: $(Get-ResponseText)"
+}
+Ok "GET /acl/entries/-Default- level=$($gotDefault.level)"
+
+$code = Invoke-Design GET (Design-Url "acl/entries/$([uri]::EscapeDataString('NoSuchAclEntrySmoke'))") -OutFile $out
+Assert-NotFound "GET /acl/entries missing" $code (Get-ResponseText)
+
+$code = Invoke-Design PUT (Design-Url "acl/roles/$encRole") -OutFile $out
+Assert-Code "PUT /acl/roles create" $code @("200")
+$roleCreate = Get-ResponseText | ConvertFrom-Json
+if ($roleCreate.success -ne $true -or $roleCreate.created -ne $true) {
+  Fail "PUT /acl/roles create expected success+created: $(Get-ResponseText)"
+}
+Ok "PUT /acl/roles/$smokeAclRole created"
+
+$code = Invoke-Design PUT (Design-Url "acl/roles/$encRole") -OutFile $out
+Assert-Code "PUT /acl/roles idempotent" $code @("200")
+$roleAgain = Get-ResponseText | ConvertFrom-Json
+if ($roleAgain.created -eq $true) {
+  Fail "PUT /acl/roles idempotent expected created=false: $(Get-ResponseText)"
+}
+Ok "PUT /acl/roles idempotent"
+
+$code = Invoke-Design GET (Design-Url "acl/roles") -OutFile $out
+Assert-Code "GET /acl/roles" $code @("200")
+$roleList = Get-ResponseText | ConvertFrom-Json
+$roleHit = @($roleList.roles) | Where-Object { [string]$_ -eq $smokeAclRole }
+if ($roleHit.Count -lt 1) { Fail "GET /acl/roles missing $smokeAclRole: $(Get-ResponseText)" }
+Ok "GET /acl/roles count=$($roleList.count)"
+
+$code = Invoke-Design GET (Design-Url "acl/roles/$encRole") -OutFile $out
+Assert-Code "GET /acl/roles/{name}" $code @("200")
+Ok "GET /acl/roles/$smokeAclRole"
+
+$entryBody = @{
+  level = "reader"
+  flags = @("person")
+  roles = @($smokeAclRole)
+} | ConvertTo-Json -Compress
+$entryBodyFile = Join-Path $env:TEMP "smoke-acl-entry.json"
+[IO.File]::WriteAllText($entryBodyFile, $entryBody)
+$code = Invoke-Design PUT (Design-Url "acl/entries/$encEntry") `
+  -BodyFile $entryBodyFile -ContentType "application/json" -OutFile $out
+Assert-Code "PUT /acl/entries create" $code @("200")
+$entryPut = Get-ResponseText | ConvertFrom-Json
+if ($entryPut.success -ne $true -or $entryPut.created -ne $true) {
+  Fail "PUT /acl/entries create expected success+created: $(Get-ResponseText)"
+}
+if ([string]$entryPut.level -ne "reader") {
+  Fail "PUT /acl/entries level expected reader: $(Get-ResponseText)"
+}
+Ok "PUT /acl/entries/$smokeAclEntry created"
+
+$code = Invoke-Design GET (Design-Url "acl/entries/$encEntry") -OutFile $out
+Assert-Code "GET /acl/entries/{name}" $code @("200")
+$entryGot = Get-ResponseText | ConvertFrom-Json
+$assigned = @($entryGot.roles) | Where-Object { [string]$_ -eq $smokeAclRole }
+if ($assigned.Count -lt 1) { Fail "GET entry missing role $smokeAclRole: $(Get-ResponseText)" }
+Ok "GET /acl/entries/$smokeAclEntry roles ok"
+
+$code = Invoke-Design DELETE (Design-Url "acl/entries/$encDefault") -OutFile $out
+if ($code -ne "400") { Fail "DELETE /acl/entries/-Default- expected 400, got $code $(Get-ResponseText)" }
+if ((Get-ResponseText) -notmatch "cannot be removed") {
+  Fail "DELETE /acl/entries/-Default- was not the protected refusal"
+}
+Ok "DELETE /acl/entries/-Default- refused"
+
+$code = Invoke-Design DELETE (Design-Url "acl/entries/$encServers") -OutFile $out
+if ($code -ne "400") { Fail "DELETE /acl/entries/LocalDomainServers expected 400, got $code $(Get-ResponseText)" }
+Ok "DELETE /acl/entries/LocalDomainServers refused"
+
+$code = Invoke-Design DELETE (Design-Url "acl/roles/$encRole") -OutFile $out
+if ($code -ne "400") { Fail "DELETE /acl/roles while assigned expected 400, got $code $(Get-ResponseText)" }
+if ((Get-ResponseText) -notmatch "still assigned") {
+  Fail "DELETE /acl/roles while assigned was not the in-use refusal"
+}
+Ok "DELETE /acl/roles while assigned refused"
+
+$clearBody = @{ level = "reader"; flags = @("person"); roles = @() } | ConvertTo-Json -Compress
+[IO.File]::WriteAllText($entryBodyFile, $clearBody)
+$code = Invoke-Design PUT (Design-Url "acl/entries/$encEntry") `
+  -BodyFile $entryBodyFile -ContentType "application/json" -OutFile $out
+Assert-Code "PUT /acl/entries clear roles" $code @("200")
+$cleared = Get-ResponseText | ConvertFrom-Json
+if ($cleared.created -eq $true) { Fail "PUT clear roles expected created=false" }
+Ok "PUT /acl/entries cleared roles"
+
+$code = Invoke-Design DELETE (Design-Url "acl/roles/$encRole") -OutFile $out
+Assert-Code "DELETE /acl/roles" $code @("200")
+Ok "DELETE /acl/roles/$smokeAclRole"
+
+$code = Invoke-Design DELETE (Design-Url "acl/entries/$encEntry") -OutFile $out
+Assert-Code "DELETE /acl/entries" $code @("200")
+Ok "DELETE /acl/entries/$smokeAclEntry"
+
+$code = Invoke-Design GET (Design-Url "acl/entries/$encEntry") -OutFile $out
+Assert-NotFound "GET /acl/entries after delete" $code (Get-ResponseText)
+$code = Invoke-Design GET (Design-Url "acl/roles/$encRole") -OutFile $out
+Assert-NotFound "GET /acl/roles after delete" $code (Get-ResponseText)
+Ok "ACL entry/role CRUD"
 
 # A NSF created by PUT /import receives the embedded icon, including kyber.nsf.
 # An existing smoke NSF keeps whatever icon it already has.

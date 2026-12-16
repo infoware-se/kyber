@@ -1,6 +1,8 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
 import com.hcl.domino.data.Database;
+import com.hcl.domino.keep.exceptions.KeepExceptionNotFound;
+import com.hcl.domino.keep.exceptions.KeepExceptionWrongDataRequest;
 import com.hcl.domino.security.Acl;
 import com.hcl.domino.security.AclEntry;
 import com.hcl.domino.security.AclFlag;
@@ -16,7 +18,8 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
- * ACL entries applied when this API creates a database.
+ * ACL entries applied when this API creates a database, plus structured entry/role CRUD for {@code
+ * GET|PUT|DELETE /acl/entries} and {@code /acl/roles}.
  *
  * <p>{@code kyber.nsf} gets the entries in {@link #createdAclEntries()}. Any other new database
  * matches the shape of the curated {@code kyber_blank.nsf} reference: {@code -Default-} and
@@ -27,6 +30,8 @@ final class DesignAcl {
 
   private static final String LOCAL_DOMAIN_ADMINS = "LocalDomainAdmins";
   private static final String LOCAL_DOMAIN_SERVERS = "LocalDomainServers";
+  static final String PROTECTED_DEFAULT = "-Default-";
+  static final String PROTECTED_SERVERS = "LocalDomainServers";
 
   private DesignAcl() {}
 
@@ -177,6 +182,187 @@ final class DesignAcl {
   record StarterEntry(
       String name, AclLevel level, Collection<AclFlag> flags, List<String> roles) {}
 
+  /** {@code GET /acl/entries} — same entry rows as {@link #readJson}. */
+  static JsonObject listEntries(Database db) {
+    JsonArray entries = readJson(db).getJsonArray("entries");
+    if (entries == null) {
+      entries = new JsonArray();
+    }
+    return new JsonObject().put("count", entries.size()).put("entries", entries);
+  }
+
+  /** {@code GET /acl/entries/{name}}. */
+  static JsonObject getEntry(Database db, String name) throws Exception {
+    String n = requireEntryName(name);
+    AclEntry entry =
+        db.getACL()
+            .getEntry(n)
+            .orElseThrow(() -> new KeepExceptionNotFound("ACL entry not found: " + n));
+    return entryToJson(entry);
+  }
+
+  /**
+   * {@code PUT /acl/entries/{name}} — create or replace one entry. Body: {@code level} (required),
+   * optional {@code flags}, {@code roles}. Assigned roles must already exist on the ACL.
+   */
+  static JsonObject putEntry(Database db, String name, JsonObject body) throws Exception {
+    String n = requireEntryName(name);
+    JsonObject in = body == null ? new JsonObject() : body;
+    AclLevel level = parseLevel(in.getString("level"));
+    Collection<AclFlag> flags = parseFlags(in.getJsonArray("flags"));
+    List<String> roles = parseRoleList(in.getJsonArray("roles"));
+    Acl acl = db.getACL();
+    requireRolesExist(acl, roles);
+    Optional<AclEntry> existing = acl.getEntry(n);
+    boolean created = existing.isEmpty();
+    if (created) {
+      acl.addEntry(n, level, roles, flags);
+    } else {
+      // Keep the path name; do not rename protected entries away via body.name.
+      acl.updateEntry(n, n, level, roles, flags);
+    }
+    acl.save();
+    JsonObject out = getEntry(db, n).put("success", true).put("created", created);
+    return out;
+  }
+
+  /** {@code DELETE /acl/entries/{name}} — refuses {@code -Default-} / {@code LocalDomainServers}. */
+  static JsonObject deleteEntry(Database db, String name) throws Exception {
+    String n = requireEntryName(name);
+    refuseProtectedDelete(n);
+    Acl acl = db.getACL();
+    if (acl.getEntry(n).isEmpty()) {
+      throw new KeepExceptionNotFound("ACL entry not found: " + n);
+    }
+    acl.removeEntry(n);
+    acl.save();
+    return new JsonObject().put("success", true).put("name", n);
+  }
+
+  /** {@code GET /acl/roles}. */
+  static JsonObject listRoles(Database db) {
+    JsonArray roles = readJson(db).getJsonArray("roles");
+    if (roles == null) {
+      roles = new JsonArray();
+    }
+    return new JsonObject().put("count", roles.size()).put("roles", roles);
+  }
+
+  /** {@code GET /acl/roles/{name}}. */
+  static JsonObject getRole(Database db, String name) throws Exception {
+    String n = requireRoleName(name);
+    if (!roleExists(db.getACL(), n)) {
+      throw new KeepExceptionNotFound("ACL role not found: " + n);
+    }
+    return new JsonObject().put("name", canonicalRole(db.getACL(), n));
+  }
+
+  /** {@code PUT /acl/roles/{name}} — create role (idempotent). */
+  static JsonObject putRole(Database db, String name) throws Exception {
+    String n = requireRoleName(name);
+    Acl acl = db.getACL();
+    boolean created = !roleExists(acl, n);
+    if (created) {
+      acl.addRole(n);
+      acl.save();
+    }
+    return new JsonObject()
+        .put("success", true)
+        .put("created", created)
+        .put("name", canonicalRole(acl, n));
+  }
+
+  /**
+   * {@code DELETE /acl/roles/{name}} — refuses when any entry still assigns the role.
+   */
+  static JsonObject deleteRole(Database db, String name) throws Exception {
+    String n = requireRoleName(name);
+    Acl acl = db.getACL();
+    if (!roleExists(acl, n)) {
+      throw new KeepExceptionNotFound("ACL role not found: " + n);
+    }
+    String canonical = canonicalRole(acl, n);
+    List<String> holders = entriesHoldingRole(acl, canonical);
+    if (!holders.isEmpty()) {
+      throw new KeepExceptionWrongDataRequest(
+          "ACL role is still assigned to entries: " + String.join(", ", holders));
+    }
+    acl.removeRole(canonical);
+    acl.save();
+    return new JsonObject().put("success", true).put("name", canonical);
+  }
+
+  static boolean isProtectedEntry(String name) {
+    if (name == null || name.isBlank()) {
+      return false;
+    }
+    String n = name.trim();
+    return PROTECTED_DEFAULT.equalsIgnoreCase(n) || PROTECTED_SERVERS.equalsIgnoreCase(n);
+  }
+
+  /** Package-visible for unit tests. */
+  static AclLevel parseLevel(String raw) throws KeepExceptionWrongDataRequest {
+    if (raw == null || raw.isBlank()) {
+      throw new KeepExceptionWrongDataRequest("level is required");
+    }
+    String key =
+        raw.trim().toUpperCase(Locale.ROOT).replace("-", "").replace(" ", "").replace("_", "");
+    // Accept noaccess / NOACCESS / No Access
+    if ("NOACCESS".equals(key)) {
+      return AclLevel.NOACCESS;
+    }
+    try {
+      return AclLevel.valueOf(key);
+    } catch (IllegalArgumentException e) {
+      throw new KeepExceptionWrongDataRequest("Unknown ACL level: " + raw);
+    }
+  }
+
+  /** Package-visible for unit tests. */
+  static Collection<AclFlag> parseFlags(JsonArray raw) throws KeepExceptionWrongDataRequest {
+    if (raw == null || raw.isEmpty()) {
+      return EnumSet.noneOf(AclFlag.class);
+    }
+    EnumSet<AclFlag> flags = EnumSet.noneOf(AclFlag.class);
+    for (int i = 0; i < raw.size(); i++) {
+      Object v = raw.getValue(i);
+      if (v == null) {
+        continue;
+      }
+      String key =
+          String.valueOf(v)
+              .trim()
+              .toUpperCase(Locale.ROOT)
+              .replace("-", "_")
+              .replace(" ", "_");
+      if (key.isEmpty()) {
+        continue;
+      }
+      AclFlag flag = resolveFlag(key);
+      if (flag == null) {
+        throw new KeepExceptionWrongDataRequest("Unknown ACL flag: " + v);
+      }
+      flags.add(flag);
+    }
+    return flags;
+  }
+
+  /** Exact enum name, or compact form ({@code no-delete} → {@code NODELETE}). */
+  private static AclFlag resolveFlag(String key) {
+    try {
+      return AclFlag.valueOf(key);
+    } catch (IllegalArgumentException ignored) {
+      // fall through
+    }
+    String compact = key.replace("_", "");
+    for (AclFlag flag : AclFlag.values()) {
+      if (flag.name().replace("_", "").equals(compact)) {
+        return flag;
+      }
+    }
+    return null;
+  }
+
   private static void upsert(Acl acl, StarterEntry entry) {
     List<String> roles = entry.roles() == null ? List.of() : entry.roles();
     Optional<AclEntry> existing = acl.getEntry(entry.name());
@@ -185,5 +371,128 @@ final class DesignAcl {
     } else {
       acl.addEntry(entry.name(), entry.level(), roles, entry.flags());
     }
+  }
+
+  private static JsonObject entryToJson(AclEntry entry) {
+    JsonObject row = new JsonObject().put("name", entry.getName());
+    if (entry.getAclLevel() != null) {
+      row.put("level", entry.getAclLevel().name().toLowerCase(Locale.ROOT));
+    }
+    JsonArray flags = new JsonArray();
+    if (entry.getAclFlags() != null) {
+      for (AclFlag flag :
+          entry.getAclFlags().stream()
+              .sorted((a, b) -> a.name().compareToIgnoreCase(b.name()))
+              .collect(Collectors.toList())) {
+        flags.add(flag.name().toLowerCase(Locale.ROOT));
+      }
+    }
+    row.put("flags", flags);
+    JsonArray entryRoles = new JsonArray();
+    if (entry.getRoles() != null) {
+      for (String role : entry.getRoles()) {
+        if (role != null && !role.isBlank()) {
+          entryRoles.add(role);
+        }
+      }
+    }
+    row.put("roles", entryRoles);
+    return row;
+  }
+
+  private static String requireEntryName(String name) throws KeepExceptionWrongDataRequest {
+    if (name == null || name.isBlank()) {
+      throw new KeepExceptionWrongDataRequest("name is required");
+    }
+    return name.trim();
+  }
+
+  private static String requireRoleName(String name) throws KeepExceptionWrongDataRequest {
+    if (name == null || name.isBlank()) {
+      throw new KeepExceptionWrongDataRequest("role name is required");
+    }
+    String n = name.trim();
+    // Domino stores roles without surrounding brackets in JNX getRoles(); strip if client sends them.
+    if (n.length() >= 2 && n.charAt(0) == '[' && n.charAt(n.length() - 1) == ']') {
+      n = n.substring(1, n.length() - 1).trim();
+    }
+    if (n.isEmpty()) {
+      throw new KeepExceptionWrongDataRequest("role name is required");
+    }
+    return n;
+  }
+
+  private static void refuseProtectedDelete(String name) throws KeepExceptionWrongDataRequest {
+    if (PROTECTED_DEFAULT.equalsIgnoreCase(name)) {
+      throw new KeepExceptionWrongDataRequest("ACL entry -Default- cannot be removed");
+    }
+    if (PROTECTED_SERVERS.equalsIgnoreCase(name)) {
+      throw new KeepExceptionWrongDataRequest("ACL entry LocalDomainServers cannot be removed");
+    }
+  }
+
+  private static List<String> parseRoleList(JsonArray raw) throws KeepExceptionWrongDataRequest {
+    if (raw == null || raw.isEmpty()) {
+      return List.of();
+    }
+    List<String> out = new ArrayList<>();
+    for (int i = 0; i < raw.size(); i++) {
+      Object v = raw.getValue(i);
+      if (v == null) {
+        continue;
+      }
+      String role = requireRoleName(String.valueOf(v));
+      out.add(role);
+    }
+    return out;
+  }
+
+  private static void requireRolesExist(Acl acl, List<String> roles)
+      throws KeepExceptionWrongDataRequest {
+    if (roles == null || roles.isEmpty()) {
+      return;
+    }
+    for (String role : roles) {
+      if (!roleExists(acl, role)) {
+        throw new KeepExceptionWrongDataRequest("ACL role does not exist: " + role);
+      }
+    }
+  }
+
+  private static boolean roleExists(Acl acl, String name) {
+    if (acl == null || name == null) {
+      return false;
+    }
+    for (String role : acl.getRoles()) {
+      if (role != null && role.equalsIgnoreCase(name)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static String canonicalRole(Acl acl, String name) {
+    for (String role : acl.getRoles()) {
+      if (role != null && role.equalsIgnoreCase(name)) {
+        return role;
+      }
+    }
+    return name;
+  }
+
+  private static List<String> entriesHoldingRole(Acl acl, String role) {
+    List<String> holders = new ArrayList<>();
+    for (AclEntry entry : acl.getEntries()) {
+      if (entry == null || entry.getRoles() == null) {
+        continue;
+      }
+      for (String assigned : entry.getRoles()) {
+        if (assigned != null && assigned.equalsIgnoreCase(role)) {
+          holders.add(entry.getName());
+          break;
+        }
+      }
+    }
+    return holders;
   }
 }

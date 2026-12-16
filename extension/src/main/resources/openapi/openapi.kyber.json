@@ -3,7 +3,7 @@
   "info": {
     "title": "Kyber — Infoware REST API for design elements",
     "description": "Kyber — Infoware REST API for design elements. CRUD for Domino design elements via Domino REST API (/api/kyber-v1). Create/update accepts raw DXL (text/xml) or application/json whose dxl property is that DXL. The design comment is the comment attribute in the DXL. GET /export is the design export and PUT /import is the design import of all supported elements as DXL. The design import creates the NSF when the file is missing, after the server privilege Create databases & templates; per-type CRUD requires an existing database whose catalog category is KyberEnabled. POST /database and POST /database/fromTemplate create a missing NSF after Create databases & templates and set KyberEnabled. DELETE /database deletes an NSF that has catalog category KyberEnabled and needs Manager on that NSF. GET /databases lists databases this user can open whose catalog category is KyberEnabled. fileType defaults to database (1247). more is set when other databases of that type exist and those paths are not returned. A missing design note raises KeepExceptionNotFound (documented as 404; KEEP often maps it to HTTP 400). The first write to any NSF creates kyber.nsf without design templates when that file is missing, with the same usage text in About and Using, so templates can be added in Domino Designer. Starter DXL resolution: if kyber.nsf (or kyber.defaultNsf) exists, has catalog category KyberEnabled, and has the type (and kind when kinded), use the first match by case-insensitive alphabetical name; the database icon is not a template; otherwise embedded JAR /defaults/{type}.dxl.",
-    "version": "0.26.12"
+    "version": "0.26.13"
   },
   "servers": [
     {
@@ -7451,7 +7451,7 @@
     },
     "/acl": {
       "summary": "Get or replace the database ACL",
-      "description": "Singleton database ACL (no name path parameter). GET returns DXL plus structured entries and roles. No DELETE - the ACL always exists. PUT replaces from DXL and requires Manager. Requires ?nsfPath=.",
+      "description": "Singleton database ACL (no name path parameter). GET returns DXL plus structured entries and roles. No DELETE - the ACL always exists. PUT replaces from DXL and requires Manager. Per-entry and per-role JSON CRUD is under /acl/entries and /acl/roles. Requires ?nsfPath=.",
       "parameters": [
         {
           "name": "nsfPath",
@@ -7616,6 +7616,269 @@
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
           }
+        }
+      }
+    },
+    "/acl/entries": {
+      "summary": "List ACL entries",
+      "parameters": [
+        { "name": "nsfPath", "in": "query", "required": true, "schema": { "type": "string" } }
+      ],
+      "get": {
+        "tags": ["design-element"],
+        "operationId": "listAclEntries",
+        "summary": "List structured ACL entries",
+        "description": "Same entry objects as GET /acl (name, level, flags, roles) without DXL. Designer. KyberEnabled NSF.",
+        "x-keep-version": 1,
+        "security": [{ "jwt": [] }],
+        "responses": {
+          "200": {
+            "description": "Entry list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "count": { "type": "integer" },
+                    "entries": { "type": "array", "items": { "type": "object" } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/400BadRequest" },
+          "403": { "$ref": "#/components/responses/403Forbidden" },
+          "500": { "$ref": "#/components/responses/500InternalServerError" }
+        }
+      }
+    },
+    "/acl/entries/{name}": {
+      "summary": "Get, create/replace, or delete one ACL entry",
+      "parameters": [
+        { "name": "nsfPath", "in": "query", "required": true, "schema": { "type": "string" } },
+        { "name": "name", "in": "path", "required": true, "schema": { "type": "string" }, "description": "ACL entry name (URL-encode -Default- etc.)" }
+      ],
+      "get": {
+        "tags": ["design-element"],
+        "operationId": "getAclEntry",
+        "summary": "Get one ACL entry",
+        "x-keep-version": 1,
+        "security": [{ "jwt": [] }],
+        "responses": {
+          "200": {
+            "description": "Entry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": { "type": "string" },
+                    "level": { "type": "string" },
+                    "flags": { "type": "array", "items": { "type": "string" } },
+                    "roles": { "type": "array", "items": { "type": "string" } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/400BadRequest" },
+          "403": { "$ref": "#/components/responses/403Forbidden" },
+          "404": { "$ref": "#/components/responses/404NotFound" },
+          "500": { "$ref": "#/components/responses/500InternalServerError" }
+        }
+      },
+      "put": {
+        "tags": ["design-element"],
+        "operationId": "updateAclEntry",
+        "summary": "Create or replace one ACL entry",
+        "description": "JSON body: level (required), flags[], roles[]. Roles must already exist on the ACL. Manager. Does not remove -Default- / LocalDomainServers.",
+        "x-keep-version": 1,
+        "security": [{ "jwt": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["level"],
+                "properties": {
+                  "level": { "type": "string", "example": "editor" },
+                  "flags": { "type": "array", "items": { "type": "string" }, "example": ["person"] },
+                  "roles": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Upserted entry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "created": { "type": "boolean" },
+                    "name": { "type": "string" },
+                    "level": { "type": "string" },
+                    "flags": { "type": "array", "items": { "type": "string" } },
+                    "roles": { "type": "array", "items": { "type": "string" } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/400BadRequest" },
+          "403": { "$ref": "#/components/responses/403Forbidden" },
+          "500": { "$ref": "#/components/responses/500InternalServerError" }
+        }
+      },
+      "delete": {
+        "tags": ["design-element"],
+        "operationId": "deleteAclEntry",
+        "summary": "Delete one ACL entry",
+        "description": "Manager. Refuses -Default- and LocalDomainServers (400). Missing entry is 404.",
+        "x-keep-version": 1,
+        "security": [{ "jwt": [] }],
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "name": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/400BadRequest" },
+          "403": { "$ref": "#/components/responses/403Forbidden" },
+          "404": { "$ref": "#/components/responses/404NotFound" },
+          "500": { "$ref": "#/components/responses/500InternalServerError" }
+        }
+      }
+    },
+    "/acl/roles": {
+      "summary": "List ACL roles",
+      "parameters": [
+        { "name": "nsfPath", "in": "query", "required": true, "schema": { "type": "string" } }
+      ],
+      "get": {
+        "tags": ["design-element"],
+        "operationId": "listAclRoles",
+        "summary": "List ACL role names",
+        "x-keep-version": 1,
+        "security": [{ "jwt": [] }],
+        "responses": {
+          "200": {
+            "description": "Role list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "count": { "type": "integer" },
+                    "roles": { "type": "array", "items": { "type": "string" } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/400BadRequest" },
+          "403": { "$ref": "#/components/responses/403Forbidden" },
+          "500": { "$ref": "#/components/responses/500InternalServerError" }
+        }
+      }
+    },
+    "/acl/roles/{name}": {
+      "summary": "Get, create, or delete one ACL role",
+      "parameters": [
+        { "name": "nsfPath", "in": "query", "required": true, "schema": { "type": "string" } },
+        { "name": "name", "in": "path", "required": true, "schema": { "type": "string" } }
+      ],
+      "get": {
+        "tags": ["design-element"],
+        "operationId": "getAclRole",
+        "summary": "Get one ACL role",
+        "x-keep-version": 1,
+        "security": [{ "jwt": [] }],
+        "responses": {
+          "200": {
+            "description": "Role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "name": { "type": "string" } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/400BadRequest" },
+          "403": { "$ref": "#/components/responses/403Forbidden" },
+          "404": { "$ref": "#/components/responses/404NotFound" },
+          "500": { "$ref": "#/components/responses/500InternalServerError" }
+        }
+      },
+      "put": {
+        "tags": ["design-element"],
+        "operationId": "updateAclRole",
+        "summary": "Create ACL role (idempotent)",
+        "description": "Manager. Creates the role when missing. Assign roles to entries via PUT /acl/entries/{name}.",
+        "x-keep-version": 1,
+        "security": [{ "jwt": [] }],
+        "responses": {
+          "200": {
+            "description": "Role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "created": { "type": "boolean" },
+                    "name": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/400BadRequest" },
+          "403": { "$ref": "#/components/responses/403Forbidden" },
+          "500": { "$ref": "#/components/responses/500InternalServerError" }
+        }
+      },
+      "delete": {
+        "tags": ["design-element"],
+        "operationId": "deleteAclRole",
+        "summary": "Delete ACL role",
+        "description": "Manager. Refuses when any entry still assigns the role (400).",
+        "x-keep-version": 1,
+        "security": [{ "jwt": [] }],
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "name": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/400BadRequest" },
+          "403": { "$ref": "#/components/responses/403Forbidden" },
+          "404": { "$ref": "#/components/responses/404NotFound" },
+          "500": { "$ref": "#/components/responses/500InternalServerError" }
         }
       }
     },

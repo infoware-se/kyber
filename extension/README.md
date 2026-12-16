@@ -4,7 +4,7 @@ Not an HCL product. Runs as a KEEP/DRAPI extension.
 
 | | |
 |--|--|
-| **Version** | 0.26.12 |
+| **Version** | 0.26.13 |
 | **API** | `/api/kyber-v1` |
 | **Catalog id** | `kyber` (Admin UI / OpenAPI version key) |
 | **Spec** | `openapi/openapi.kyber.json` |
@@ -41,7 +41,7 @@ A list keeps the name array and adds `elements`: `name`, `noteId`, and `unid`, p
 | About / Using / Database Script | — | `POST /about` etc. | `PUT /about` etc. | `GET` | `DELETE` |
 | Xsp Properties | — | `POST /xspproperties` | `PUT /xspproperties` | `GET` | `DELETE` |
 | DB icon (`$DBIcon`) | — | — | `PUT /dbicon` | `GET /dbicon` | — |
-| Application Properties / ACL | — | — | `PUT` | `GET` | ACL: — / App props: — |
+| Application Properties / ACL | — | — | `PUT` | `GET` | ACL bulk: —; ACL entry/role: `DELETE /acl/entries\|roles/{name}` / App props: — |
 
 `$DBIcon` is excluded from `GET /images` — use `/dbicon`. Kinded types (`agent`, `scriptlibrary`, `javasource`) take `?kind=` + `?name=` on empty-body `POST`.
 
@@ -87,6 +87,8 @@ Cross-cutting routes in addition to per-type CRUD. A missing design note throws 
 | GET\|POST | `/diff?nsfPath=` | Compare two notes (`type`/`name`/`toName`) or note vs proposed DXL (POST body); field/column/comment + line hunks |
 | GET | `/schedules?nsfPath=` | NSF-wide agent trigger/schedule inventory (`trigger=`, `scheduledOnly=` optional) |
 | PUT | `/upsert?nsfPath=&type=` | Create-or-replace one note from DXL (JSON or text/xml); preserves UNID on replace; no compileAll |
+| GET\|PUT\|DELETE | `/acl/entries` and `/acl/entries/{name}` | Structured ACL entry list / get / upsert / delete (JSON; Manager for writes; refuses `-Default-` / `LocalDomainServers` on delete) |
+| GET\|PUT\|DELETE | `/acl/roles` and `/acl/roles/{name}` | ACL role list / get / create / delete (JSON; Manager for writes; refuses delete while assigned) |
 | POST | `/copy?nsfPath=&type=&name=&toName=` | Copy a design element (optional `toNsfPath`). 409 if the target name exists |
 | POST | `/rename?nsfPath=&type=&name=&newName=` | Rename a design element. 409 if the new name exists |
 | PATCH | `/patch?nsfPath=&type=&name=` | Safe patch of `comment` and/or `alias` (JSON body) |
@@ -390,6 +392,10 @@ Named types share the same CRUD shape: **list** `GET /{types}`, **create** `POST
 |--------|------|
 | GET | `/api/kyber-v1/acl?nsfPath=` (DXL plus structured `entries` and `roles`; `adminServer` when set) |
 | PUT | `/api/kyber-v1/acl?nsfPath=` (`text/xml` `<acl>` DXL; requires Manager; `-Default-` and `LocalDomainServers` must remain or the call is **400**) |
+| GET | `/api/kyber-v1/acl/entries?nsfPath=` |
+| GET\|PUT\|DELETE | `/api/kyber-v1/acl/entries/{name}?nsfPath=` (JSON body on PUT: `level`, optional `flags[]` / `roles[]`; Manager for PUT/DELETE; protected deletes **400**) |
+| GET | `/api/kyber-v1/acl/roles?nsfPath=` |
+| GET\|PUT\|DELETE | `/api/kyber-v1/acl/roles/{name}?nsfPath=` (PUT creates role; DELETE refuses when still assigned) |
 
 ### About Document
 

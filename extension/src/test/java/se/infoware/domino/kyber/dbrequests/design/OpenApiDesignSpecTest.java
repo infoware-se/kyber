@@ -107,6 +107,54 @@ class OpenApiDesignSpecTest {
             .getJsonObject("put")
             .getString("operationId"));
     assertEquals(
+        "listAclEntries",
+        root.getJsonObject("paths")
+            .getJsonObject("/acl/entries")
+            .getJsonObject("get")
+            .getString("operationId"));
+    assertEquals(
+        "getAclEntry",
+        root.getJsonObject("paths")
+            .getJsonObject("/acl/entries/{name}")
+            .getJsonObject("get")
+            .getString("operationId"));
+    assertEquals(
+        "updateAclEntry",
+        root.getJsonObject("paths")
+            .getJsonObject("/acl/entries/{name}")
+            .getJsonObject("put")
+            .getString("operationId"));
+    assertEquals(
+        "deleteAclEntry",
+        root.getJsonObject("paths")
+            .getJsonObject("/acl/entries/{name}")
+            .getJsonObject("delete")
+            .getString("operationId"));
+    assertEquals(
+        "listAclRoles",
+        root.getJsonObject("paths")
+            .getJsonObject("/acl/roles")
+            .getJsonObject("get")
+            .getString("operationId"));
+    assertEquals(
+        "getAclRole",
+        root.getJsonObject("paths")
+            .getJsonObject("/acl/roles/{name}")
+            .getJsonObject("get")
+            .getString("operationId"));
+    assertEquals(
+        "updateAclRole",
+        root.getJsonObject("paths")
+            .getJsonObject("/acl/roles/{name}")
+            .getJsonObject("put")
+            .getString("operationId"));
+    assertEquals(
+        "deleteAclRole",
+        root.getJsonObject("paths")
+            .getJsonObject("/acl/roles/{name}")
+            .getJsonObject("delete")
+            .getString("operationId"));
+    assertEquals(
         "copyDesign",
         root.getJsonObject("paths").getJsonObject("/copy").getJsonObject("post").getString("operationId"));
     assertNotNull(
