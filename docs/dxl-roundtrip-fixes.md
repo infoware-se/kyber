@@ -78,11 +78,11 @@ Optional `-RefreshCatalogFromGitHub` merges NSF/NTF blobs from the OpenNTF GitHu
 - `dbicon` is a singleton (`GET`/`PUT /dbicon`); it is not a separate bulk type row (often appears as `image`).
 - `designnote` is bulk-only (no typed list/get/put/delete).
 - Mail `SignatureOption*` empty `<tablerow/>` is repaired by `TableDxlFix` (verified on `mail145` / `mailjrn` in live RT). Odd notes in shipped NTFs may still `importFailed` — keep them as regress signal; record outcomes under `ignore/roundtrip-bulk-*.json` / `ignore/roundtrip-all-domino-ntf-*.log`.
-- Full AllDominoNtf + OpenNTF-ext pass3 (**108** NSF): `failedOrImportIssues=5/108` (`ignore/roundtrip-bulk-summary.json`, log `ignore/roundtrip-all-domino-ntf-3.log`). Follow-ups:
-  - `rt_ext_sbtplayground` form `GlobalOptions` tablerow+`compositedata` **6922** → `TableDxlFix` now on **form/page** (re-smoke after deploy).
-  - `gadgetSnippets.js` / `profileNoPhoto-118px.png`: Domino DXLExporter returns **named shells with no payload**. Bulk export now omits those notes and lists them in `skipped[]` (`HOLLOW_DXL_SKIP`) — **source NSF unchanged**; only `scriptlibrary` / `imageresource` get this hollow check.
-  - `rt_ntf_teamrm145` PUT `/import` **408** → smoke retries 408/502/503; bulk runner default `-MaxElementsPerChunk 75` (verified green after deploy).
-  - `rt_ntf_cppfbws` export **0x1b38** (hidden design) and `rt_ntf_events4` **0x1b7a** (inconsistent data) — Domino/template; exclude or recreate NSF, not a Kyber DXL fix.
+- Full AllDominoNtf + OpenNTF-ext pass3 (**108** NSF): `failedOrImportIssues=5/108` (`ignore/roundtrip-bulk-summary.json`, log `ignore/roundtrip-all-domino-ntf-3.log`). Follow-ups (Kyber-side **verified green** on later per-NSF re-smoke):
+  - `rt_ext_sbtplayground` form `GlobalOptions` tablerow+`compositedata` **6922** → `TableDxlFix` on **form/page** (`prepareIncomingWrapsOrphanCompositedataInTablerow`); re-smoke `importFailed=0`.
+  - `gadgetSnippets.js` / `profileNoPhoto-118px.png`: Domino DXLExporter returns **named shells with no payload** (or unimportable image shell). Bulk export omits them in `skipped[]` (`HOLLOW_DXL_SKIP`) — **source NSF unchanged**; hollow check on `scriptlibrary` / `imageresource` (`HollowDxlExportTest`). Re-smoke: sbtplayground / XPagesExt `importFailed=0` with fewer `sourceElements`.
+  - `rt_ntf_teamrm145` PUT `/import` **408** → smoke retries 408/502/503; bulk runner default `-MaxElementsPerChunk 75` (re-smoke `importFailed=0`, 2976 elements).
+  - `rt_ntf_cppfbws` export **0x1b38** (hidden design) and `rt_ntf_events4` **0x1b7a** (inconsistent data) — Domino/template; **not a Kyber DXL fix**. `tools/run-bulk-roundtrip-advanced.ps1` skips them by default (`-IncludeBrokenDominoNtf` to force).
 
 Earlier stratified/per-element probe: `ignore/roundtrip-advanced-results.json`. Frameset size retest: `ignore/roundtrip-frameset-retest.json`.
 

@@ -8,6 +8,10 @@
 
 .PARAMETER CuratedOnly
   Previous 10-app coverage set only (faster).
+
+.PARAMETER IncludeBrokenDominoNtf
+  Also round-trip Domino/template NSFs that fail GET /export (hidden design /
+  inconsistent data). Default skips them — not Kyber DXL gaps.
 #>
 param(
   [switch]$SkipCertificateCheck,
@@ -16,7 +20,8 @@ param(
   [int]$MaxElementsPerChunk = 75,
   [switch]$AllDominoNtf,
   [switch]$CuratedOnly,
-  [switch]$SkipEnsure
+  [switch]$SkipEnsure,
+  [switch]$IncludeBrokenDominoNtf
 )
 
 $ErrorActionPreference = "Continue"
@@ -68,6 +73,24 @@ if ($CuratedOnly) {
       if (-not $p) { $p = $row.nsf }
       if ($p -and $nsfs -notcontains $p) { $nsfs += $p }
     }
+  }
+}
+
+# Domino/template export failures (docs/dxl-roundtrip-fixes.md) — not Kyber import gaps.
+$brokenDominoNtf = @(
+  "kyber_ref\rt_ntf_cppfbws.nsf",
+  "kyber_ref\rt_ntf_events4.nsf"
+)
+if (-not $IncludeBrokenDominoNtf) {
+  $before = $nsfs.Count
+  $nsfs = @($nsfs | Where-Object {
+    $n = $_ -replace '/', '\'
+    $brokenDominoNtf -notcontains $n
+  })
+  $skippedBroken = $before - $nsfs.Count
+  if ($skippedBroken -gt 0) {
+    Write-Host ("Skipping {0} Domino-broken NSF(s) (use -IncludeBrokenDominoNtf to force): {1}" -f `
+      $skippedBroken, ($brokenDominoNtf -join ", "))
   }
 }
 
