@@ -1,4 +1,4 @@
-# Kyber — Infoware REST API for HCL Domino design elements
+# Kyber — Infoware REST API for HCL Domino design elements, with the goal of a complete export/import DXL round-trip
 
 [![CI](https://github.com/infoware-se/kyber/actions/workflows/ci.yml/badge.svg)](https://github.com/infoware-se/kyber/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/infoware-se/kyber)](https://github.com/infoware-se/kyber/releases/latest)
