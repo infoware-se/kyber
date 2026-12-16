@@ -64,4 +64,5 @@ class DesignAclTest {
     assertFalse(DesignAcl.isProtectedEntry(null));
     assertFalse(DesignAcl.isProtectedEntry("  "));
   }
+
 }

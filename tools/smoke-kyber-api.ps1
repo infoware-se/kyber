@@ -1449,7 +1449,7 @@ if ([string]$broken.type -ne "form" -or [string]::IsNullOrWhiteSpace([string]$br
 if ($null -eq $broken.index -or [string]$broken.code -ne "invalid_dxl") {
   Fail "POST /validate error missing index/code=invalid_dxl (index=$($broken.index) code=$($broken.code))"
 }
-[IO.File]::WriteAllText($validateFile, '{"elements":[{"type":"form","dxl":"<form name=''SmokeValidate'' xmlns=''http://www.lotus.com/dxl''/>"}]}')
+[IO.File]::WriteAllText($validateFile, '{"elements":[{"type":"form","dxl":"<form name=''SmokeValidate'' xmlns=''http://www.lotus.com/dxl''><body><richtext/></body></form>"}]}')
 $code = Invoke-Design POST (Design-Url "validate") -BodyFile $validateFile `
   -ContentType "application/json" -OutFile $out
 Assert-Code "POST /validate form" $code @("200")
@@ -1689,7 +1689,7 @@ $code = Invoke-Design GET (Design-Url "acl/roles") -OutFile $out
 Assert-Code "GET /acl/roles" $code @("200")
 $roleList = Get-ResponseText | ConvertFrom-Json
 $roleHit = @($roleList.roles) | Where-Object { [string]$_ -eq $smokeAclRole }
-if ($roleHit.Count -lt 1) { Fail "GET /acl/roles missing $smokeAclRole: $(Get-ResponseText)" }
+if ($roleHit.Count -lt 1) { Fail "GET /acl/roles missing ${smokeAclRole}: $(Get-ResponseText)" }
 Ok "GET /acl/roles count=$($roleList.count)"
 
 $code = Invoke-Design GET (Design-Url "acl/roles/$encRole") -OutFile $out
@@ -1719,7 +1719,7 @@ $code = Invoke-Design GET (Design-Url "acl/entries/$encEntry") -OutFile $out
 Assert-Code "GET /acl/entries/{name}" $code @("200")
 $entryGot = Get-ResponseText | ConvertFrom-Json
 $assigned = @($entryGot.roles) | Where-Object { [string]$_ -eq $smokeAclRole }
-if ($assigned.Count -lt 1) { Fail "GET entry missing role $smokeAclRole: $(Get-ResponseText)" }
+if ($assigned.Count -lt 1) { Fail "GET entry missing role ${smokeAclRole}: $(Get-ResponseText)" }
 Ok "GET /acl/entries/$smokeAclEntry roles ok"
 
 $code = Invoke-Design DELETE (Design-Url "acl/entries/$encDefault") -OutFile $out

@@ -124,7 +124,7 @@ final class DesignAcl {
     JsonArray roles = new JsonArray();
     for (String role : acl.getRoles()) {
       if (role != null && !role.isBlank()) {
-        roles.add(role);
+        roles.add(stripRoleBrackets(role));
       }
     }
     out.put("roles", roles);
@@ -151,7 +151,7 @@ final class DesignAcl {
       if (entry.getRoles() != null) {
         for (String role : entry.getRoles()) {
           if (role != null && !role.isBlank()) {
-            entryRoles.add(role);
+            entryRoles.add(stripRoleBrackets(role));
           }
         }
       }
@@ -213,13 +213,17 @@ final class DesignAcl {
     List<String> roles = parseRoleList(in.getJsonArray("roles"));
     Acl acl = db.getACL();
     requireRolesExist(acl, roles);
+    List<String> storedRoles = new ArrayList<>(roles.size());
+    for (String role : roles) {
+      storedRoles.add(rawRole(acl, role));
+    }
     Optional<AclEntry> existing = acl.getEntry(n);
     boolean created = existing.isEmpty();
     if (created) {
-      acl.addEntry(n, level, roles, flags);
+      acl.addEntry(n, level, storedRoles, flags);
     } else {
       // Keep the path name; do not rename protected entries away via body.name.
-      acl.updateEntry(n, n, level, roles, flags);
+      acl.updateEntry(n, n, level, storedRoles, flags);
     }
     acl.save();
     JsonObject out = getEntry(db, n).put("success", true).put("created", created);
@@ -281,15 +285,16 @@ final class DesignAcl {
     if (!roleExists(acl, n)) {
       throw new KeepExceptionNotFound("ACL role not found: " + n);
     }
-    String canonical = canonicalRole(acl, n);
-    List<String> holders = entriesHoldingRole(acl, canonical);
+    String display = canonicalRole(acl, n);
+    List<String> holders = entriesHoldingRole(acl, display);
     if (!holders.isEmpty()) {
       throw new KeepExceptionWrongDataRequest(
           "ACL role is still assigned to entries: " + String.join(", ", holders));
     }
-    acl.removeRole(canonical);
+    // removeRole needs the name Domino/JNX stored (often [Role]).
+    acl.removeRole(rawRole(acl, n));
     acl.save();
-    return new JsonObject().put("success", true).put("name", canonical);
+    return new JsonObject().put("success", true).put("name", display);
   }
 
   static boolean isProtectedEntry(String name) {
@@ -392,7 +397,7 @@ final class DesignAcl {
     if (entry.getRoles() != null) {
       for (String role : entry.getRoles()) {
         if (role != null && !role.isBlank()) {
-          entryRoles.add(role);
+          entryRoles.add(stripRoleBrackets(role));
         }
       }
     }
@@ -411,13 +416,21 @@ final class DesignAcl {
     if (name == null || name.isBlank()) {
       throw new KeepExceptionWrongDataRequest("role name is required");
     }
-    String n = name.trim();
-    // Domino stores roles without surrounding brackets in JNX getRoles(); strip if client sends them.
-    if (n.length() >= 2 && n.charAt(0) == '[' && n.charAt(n.length() - 1) == ']') {
-      n = n.substring(1, n.length() - 1).trim();
-    }
+    String n = stripRoleBrackets(name.trim());
     if (n.isEmpty()) {
       throw new KeepExceptionWrongDataRequest("role name is required");
+    }
+    return n;
+  }
+
+  /** Domino / JNX may return {@code [Role]} while the API path uses {@code Role}. */
+  private static String stripRoleBrackets(String name) {
+    if (name == null) {
+      return "";
+    }
+    String n = name.trim();
+    if (n.length() >= 2 && n.charAt(0) == '[' && n.charAt(n.length() - 1) == ']') {
+      return n.substring(1, n.length() - 1).trim();
     }
     return n;
   }
@@ -463,31 +476,42 @@ final class DesignAcl {
     if (acl == null || name == null) {
       return false;
     }
+    String want = stripRoleBrackets(name);
     for (String role : acl.getRoles()) {
-      if (role != null && role.equalsIgnoreCase(name)) {
+      if (role != null && stripRoleBrackets(role).equalsIgnoreCase(want)) {
         return true;
       }
     }
     return false;
   }
 
+  /** Role name without brackets for JSON responses. */
   private static String canonicalRole(Acl acl, String name) {
-    for (String role : acl.getRoles()) {
-      if (role != null && role.equalsIgnoreCase(name)) {
-        return role;
+    return stripRoleBrackets(rawRole(acl, name));
+  }
+
+  /** Role name as stored by Domino/JNX (may include brackets). */
+  private static String rawRole(Acl acl, String name) {
+    String want = stripRoleBrackets(name);
+    if (acl != null) {
+      for (String role : acl.getRoles()) {
+        if (role != null && stripRoleBrackets(role).equalsIgnoreCase(want)) {
+          return role;
+        }
       }
     }
-    return name;
+    return want;
   }
 
   private static List<String> entriesHoldingRole(Acl acl, String role) {
     List<String> holders = new ArrayList<>();
+    String want = stripRoleBrackets(role);
     for (AclEntry entry : acl.getEntries()) {
       if (entry == null || entry.getRoles() == null) {
         continue;
       }
       for (String assigned : entry.getRoles()) {
-        if (assigned != null && assigned.equalsIgnoreCase(role)) {
+        if (assigned != null && stripRoleBrackets(assigned).equalsIgnoreCase(want)) {
           holders.add(entry.getName());
           break;
         }

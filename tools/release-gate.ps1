@@ -59,7 +59,14 @@ $buildArgs = @{}
 if (-not $SkipInstall) {
   $buildArgs["InstallToDrapi"] = $true
 }
-& $build @buildArgs
+# Maven may write benign Fatal Error lines to stderr; with Stop that becomes NativeCommandError.
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+try {
+  & $build @buildArgs
+} finally {
+  $ErrorActionPreference = $prevEap
+}
 if ($LASTEXITCODE -ne 0) {
   # Fallback: PowerShell sometimes surfaces Maven stderr as a native error while exit is 0.
   # Re-check jar presence.
