@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 # Full jar build needs HCL DRAPI keep-* JARs on a Domino host.
 # verify = metadata; unit = optional self-hosted when vars.KYBER_SELF_HOSTED_UNIT=true.
 # CodeQL covers static analysis. Smoke stays in tools/release-gate.ps1 (Kyber lab host).
