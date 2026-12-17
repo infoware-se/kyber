@@ -148,6 +148,71 @@ class DesignDiffTest {
   }
 
   @Test
+  void normalizeStripsInjectedViewDefaultChrome() {
+    String with =
+        "<view name='V' allowcustomizations='false' allownewdocuments='false'"
+            + " boldunreadrows='false' evaluateactions='false' hidemarginborder='false'"
+            + " marginwidth='0px' bgcolor='white'/>";
+    String without = "<view name='V' bgcolor='white'/>";
+    assertEquals(DesignDiff.normalizeForDiff(with), DesignDiff.normalizeForDiff(without));
+  }
+
+  @Test
+  void normalizeStripsActionButtonStyleSystemBgcolor() {
+    String with = "<form><actionbar><actionbuttonstyle bgcolor='system'/></actionbar></form>";
+    String without = "<form><actionbar><actionbuttonstyle/></actionbar></form>";
+    assertEquals(DesignDiff.normalizeForDiff(with), DesignDiff.normalizeForDiff(without));
+  }
+
+  @Test
+  void normalizeStripsInjectedHideV3V4Strict() {
+    String with = "<sharedactions hide='v3 v4strict' language='en' maxid='2'/>";
+    String without = "<sharedactions language='en' maxid='2'/>";
+    assertEquals(DesignDiff.normalizeForDiff(with), DesignDiff.normalizeForDiff(without));
+  }
+
+  @Test
+  void normalizeRemapsSectiontitlePardefRefs() {
+    // Non-empty pardef (empty id-only shells are collapsed before remap).
+    String left =
+        "<form><pardef id='34' leftmargin='1in'/><sectiontitle pardef='34'>"
+            + "<text>Advanced</text></sectiontitle></form>";
+    String right =
+        "<form><pardef id='36' leftmargin='1in'/><sectiontitle pardef='36'>"
+            + "<text>Advanced</text></sectiontitle></form>";
+    assertEquals(DesignDiff.normalizeForDiff(left), DesignDiff.normalizeForDiff(right));
+  }
+
+  @Test
+  void normalizeMapsPaleCyanButtonText() {
+    String with = "<font color='#d0fff7' style='bold'/>";
+    String without = "<font color='#e0ffff' style='bold'/>";
+    assertEquals(DesignDiff.normalizeForDiff(with), DesignDiff.normalizeForDiff(without));
+  }
+
+  @Test
+  void normalizeStripsEmptyLotusscriptAndPopuptext() {
+    String with =
+        "<databasescript><code event='declarations'><lotusscript/></code>"
+            + "<popup><popuptext/><run>X</run></popup></databasescript>";
+    String without = "<databasescript><popup><run>X</run></popup></databasescript>";
+    assertEquals(DesignDiff.normalizeForDiff(with), DesignDiff.normalizeForDiff(without));
+  }
+
+  @Test
+  void normalizeStripsFormulaDntRemWithoutEatingRestOfDocument() {
+    // Single-line DXL (post whitespace-collapse): REM {DNT} must not swallow body.
+    String with =
+        "<page name='P'><code event='htmlbody'><formula>REM {DNT Begin}; \"class='navpage'\""
+            + "</formula></code><body><richtext><par>Hi</par></richtext></body></page>";
+    String without =
+        "<page name='P'><code event='htmlbody'><formula>\"class='navpage'\"</formula></code>"
+            + "<body><richtext><par>Hi</par></richtext></body></page>";
+    assertEquals(DesignDiff.normalizeForDiff(with), DesignDiff.normalizeForDiff(without));
+    assertTrue(DesignDiff.normalizeForDiff(with).contains("<par>Hi</par>"));
+  }
+
+  @Test
   void normalizeCollapsesInjectedEmptyCompositedata() {
     String src = "<form><button/><compositedata/><button/></form>";
     String tgt = "<form><button/><compositedata/><compositedata/><button/></form>";

@@ -10,7 +10,7 @@ Kyber runs as a JAR inside HCL Domino REST API (KEEP / DRAPI). It is an Infoware
 
 | | |
 |--|--|
-| **Version** | 0.26.21 |
+| **Version** | 0.26.22 |
 | **API** | `/api/kyber-v1` |
 | **JAR** | `infoware-kyber.jar` |
 | **Catalog** | OpenAPI version id `kyber` (the Admin UI card) |
@@ -269,6 +269,12 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 ## Improvements
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
+
+**Shipped in 0.26.22**
+
+1. Fix `REM {DNT Begin/End};` normalize — no longer eats the rest of single-line DXL after whitespace collapse (was false `dxl_changed` on certstore/admin chrome).
+2. More full-mode strip: view default chrome, `actionbuttonstyle bgcolor='system'`, `hide='v3 v4strict'`, pale-cyan `#d0fff7`→`#e0ffff`, empty `lotusscript`/`popuptext`, `sectiontitle pardef=` remap.
+3. Corpus `CompareMode=full`: **84/111** green (was 63); 27 NSF still have residual `dxl_changed`.
 
 **Shipped in 0.26.21**
 

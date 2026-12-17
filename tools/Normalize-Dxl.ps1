@@ -35,6 +35,18 @@ function Normalize-Dxl([string]$Dxl) {
   }
   # Domino injects table leftmargin='0' when source omitted it
   $s = [regex]::Replace($s, "\s+leftmargin=(['""])0(?:\.0+)?(?:in|px)?\1", '', 'IgnoreCase')
+  # Domino injects default false/zero view(folder) chrome attrs when source omitted them
+  foreach ($attr in @(
+      'allowcustomizations', 'allownewdocuments', 'boldunreadrows',
+      'evaluateactions', 'hidemarginborder'
+    )) {
+    $s = [regex]::Replace($s, "\s+$attr=(['""])false\1", '', 'IgnoreCase')
+  }
+  $s = [regex]::Replace($s, "\s+marginwidth=(['""])0(?:\.0+)?(?:px|in)?\1", '', 'IgnoreCase')
+  # Domino injects bgcolor='system' on empty <actionbuttonstyle/>
+  $s = [regex]::Replace($s, "(<actionbuttonstyle\b[^>]*?)\s+bgcolor=(['""])system\2", '$1', 'IgnoreCase')
+  # Domino injects Notes v3/v4-strict hide on sharedactions roots
+  $s = [regex]::Replace($s, "\s+hide=(['""])v3\s+v4strict\1", '', 'IgnoreCase')
 
   foreach ($tag in @(
       'noteinfo', 'revisions', 'updatedby', 'wassignedby', 'revision', 'creation', 'modified',
@@ -108,6 +120,7 @@ function Normalize-Dxl([string]$Dxl) {
   if ($idMap.Count -gt 0) {
     $s = Invoke-RemapAttrValues $s '(?i)(<pardef\b[^>]*\bid=)([''"])([^''"]+)\2' $idMap
     $s = Invoke-RemapAttrValues $s '(?i)(<par\b[^>]*\bdef=)([''"])([^''"]+)\2' $idMap
+    $s = Invoke-RemapAttrValues $s '(?i)(\bpardef=)([''"])([^''"]+)\2' $idMap
   }
 
   $s = [regex]::Replace($s, "(?i)(<font\b[^>]*?)\s+size=(['""])9pt\2", '$1')
@@ -116,9 +129,16 @@ function Normalize-Dxl([string]$Dxl) {
   $s = [regex]::Replace($s, "(?is)<cellbackground\b[^>]*/\s*>", '')
   $s = [regex]::Replace($s, "(?is)<cellbackground\b[^>]*>\s*</cellbackground>", '')
   $s = [regex]::Replace($s, "(?i)(<outlineentry\b[^>]*?)\s+type=(['""])[^'""]*\2", '$1')
-  $s = [regex]::Replace($s, '(?is)(?<=<formula>)(?:\s*REM\b[^\n]*\n?)+', '')
+  # Domino drops REM {DNT Begin/End}; — never use [^\n]* without requiring a newline after
+  # whitespace collapse (that would eat the rest of a single-line DXL document).
+  $s = [regex]::Replace($s, '(?i)REM\s*\{DNT\s+(?:Begin|End)\}\s*;\s*', '')
+  $s = [regex]::Replace($s, '(?is)(?<=<formula>)(?:[ \t]*REM\b[^\n]*\n)+', '')
+  $s = [regex]::Replace($s, '(?is)(<formula\b[^>]*>)\s+', '$1')
+  $s = [regex]::Replace($s, '(?is)\s+(</formula>)', '$1')
   $s = [regex]::Replace($s, '(?is)<frameset(\b[^>]*)>\s*</frameset>', '<frameset$1/>')
   $s = [regex]::Replace($s, "color=(['""])(?:gray|#80807[fF])\1", 'color=$1gray$1')
+  # Domino remaps designer pale-cyan button text #d0fff7 → #e0ffff
+  $s = [regex]::Replace($s, "color=(['""])#d0fff7\1", 'color=$1#e0ffff$1', 'IgnoreCase')
   $s = [regex]::Replace($s, '\s+itemname=([''"])\$\d+\1', '')
   $s = [regex]::Replace(
     $s,
@@ -148,9 +168,12 @@ function Normalize-Dxl([string]$Dxl) {
   # Empty opaque rawitemdata items (non-_O) Domino reorders
   $s = [regex]::Replace($s, '(?is)<item\b[^>]*>\s*<rawitemdata\s*/>\s*</item>', '')
   $s = [regex]::Replace($s, '(?is)<item\b[^>]*>\s*<rawitemdata\b[^>]*>\s*</rawitemdata>\s*</item>', '')
-  # Empty web/javascript code shells Domino drops on import
+  # Empty web/javascript / lotusscript code shells Domino drops on import
   $s = [regex]::Replace($s, '(?is)<code\b[^>]*>\s*<javascript\b[^>]*>\s*</javascript>\s*</code>', '')
   $s = [regex]::Replace($s, '(?is)<javascript\b[^>]*>\s*</javascript>', '')
+  $s = [regex]::Replace($s, '(?is)<code\b[^>]*>\s*<lotusscript\b[^>]*(?:/>|>\s*</lotusscript>)\s*</code>', '')
+  $s = [regex]::Replace($s, '(?is)<lotusscript\b[^>]*(?:/>|>\s*</lotusscript>)', '')
+  $s = [regex]::Replace($s, '(?is)<popuptext\s*/>', '')
   # Domino drops web <javascript> that is actually Java (e.g. ($Replication) Check Syntax)
   $s = [regex]::Replace(
       $s,

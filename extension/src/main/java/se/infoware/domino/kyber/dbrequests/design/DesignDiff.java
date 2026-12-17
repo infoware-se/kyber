@@ -38,6 +38,23 @@ final class DesignDiff {
   /** Domino injects {@code leftmargin='0'} on tables when source omitted it. */
   private static final Pattern LEFTMARGIN_ZERO =
       Pattern.compile("(?i)\\s+leftmargin=(['\"])0(?:\\.0+)?(?:in|px)?\\1");
+  /**
+   * Domino injects default {@code false}/zero view(folder) chrome attrs when source omitted
+   * them.
+   */
+  private static final Pattern VIEW_DEFAULT_FALSE =
+      Pattern.compile(
+          "(?i)\\s+(?:allowcustomizations|allownewdocuments|boldunreadrows|evaluateactions|"
+              + "hidemarginborder)=(['\"])false\\1");
+  private static final Pattern MARGINWIDTH_ZERO =
+      Pattern.compile("(?i)\\s+marginwidth=(['\"])0(?:\\.0+)?(?:px|in)?\\1");
+  /** Domino injects {@code bgcolor='system'} on empty {@code <actionbuttonstyle/>}. */
+  private static final Pattern ACTIONBUTTONSTYLE_BGCOLOR_SYSTEM =
+      Pattern.compile(
+          "(?i)(<actionbuttonstyle\\b[^>]*?)\\s+bgcolor=(['\"])system\\2");
+  /** Domino injects Notes v3/v4-strict hide on sharedactions (and similar) roots. */
+  private static final Pattern HIDE_V3_V4STRICT =
+      Pattern.compile("(?i)\\s+hide=(['\"])v3\\s+v4strict\\1");
   private static final Pattern EMPTY_JAVASCRIPT_CODE =
       Pattern.compile("(?is)<code\\b[^>]*>\\s*<javascript\\b[^>]*>\\s*</javascript>\\s*</code>");
   private static final Pattern EMPTY_JAVASCRIPT =
@@ -119,6 +136,9 @@ final class DesignDiff {
       Pattern.compile("(?i)(<pardef\\b[^>]*\\bid=)(['\"])([^'\"]+)\\2");
   private static final Pattern PAR_DEF_ATTR =
       Pattern.compile("(?i)(<par\\b[^>]*\\bdef=)(['\"])([^'\"]+)\\2");
+  /** {@code pardef='N'} refs on sectiontitle / etc — remap with par ids. */
+  private static final Pattern ANY_PARDEF_ATTR =
+      Pattern.compile("(?i)(\\bpardef=)(['\"])([^'\"]+)\\2");
   private static final Pattern FONT_SIZE_9PT =
       Pattern.compile("(?i)(<font\\b[^>]*?)\\s+size=(['\"])9pt\\2");
   private static final Pattern EMPTY_FONT = Pattern.compile("(?is)<font\\s*/>");
@@ -128,12 +148,33 @@ final class DesignDiff {
       Pattern.compile("(?is)<cellbackground\\b[^>]*(?:/>|>\\s*</cellbackground>)");
   private static final Pattern OUTLINE_TYPE =
       Pattern.compile("(?i)(<outlineentry\\b[^>]*?)\\s+type=(['\"])[^'\"]*\\2");
-  private static final Pattern FORMULA_REM =
-      Pattern.compile("(?is)(?<=<formula>)(?:\\s*REM\\b[^\\n]*\\n?)+");
+  /**
+   * Domino drops {@code REM \{DNT Begin/End\};} from formulas. Must not use {@code [^\\n]*} after
+   * whitespace collapse — that would eat the rest of a single-line DXL document.
+   */
+  private static final Pattern FORMULA_DNT_REM =
+      Pattern.compile("(?i)REM\\s*\\{DNT\\s+(?:Begin|End)\\}\\s*;\\s*");
+  /** Leading REM-only lines inside formulas (requires newline — safe after collapse). */
+  private static final Pattern FORMULA_LEADING_REM_LINES =
+      Pattern.compile("(?is)(?<=<formula>)(?:[ \\t]*REM\\b[^\\n]*\\n)+");
+  private static final Pattern FORMULA_LEADING_WS =
+      Pattern.compile("(?is)(<formula\\b[^>]*>)\\s+");
+  private static final Pattern FORMULA_TRAILING_WS =
+      Pattern.compile("(?is)\\s+(</formula>)");
   private static final Pattern EMPTY_FRAMESET =
       Pattern.compile("(?is)<frameset(\\b[^>]*)>\\s*</frameset>");
   private static final Pattern COLOR_GRAY =
       Pattern.compile("color=(['\"])(?:gray|#80807[fF])\\1");
+  /** Domino remaps designer pale-cyan button text {@code #d0fff7} → {@code #e0ffff}. */
+  private static final Pattern COLOR_PALE_CYAN =
+      Pattern.compile("(?i)color=(['\"])#d0fff7\\1");
+  private static final Pattern EMPTY_LOTUSSCRIPT_CODE =
+      Pattern.compile(
+          "(?is)<code\\b[^>]*>\\s*<lotusscript\\b[^>]*(?:/>|>\\s*</lotusscript>)\\s*</code>");
+  private static final Pattern EMPTY_LOTUSSCRIPT =
+      Pattern.compile("(?is)<lotusscript\\b[^>]*(?:/>|>\\s*</lotusscript>)");
+  private static final Pattern EMPTY_POPUPTEXT =
+      Pattern.compile("(?is)<popuptext\\s*/>");
   private static final Pattern AUTO_ITEMNAME =
       Pattern.compile("\\s+itemname=(['\"])\\$\\d+\\1");
   private static final Pattern EMPTY_FORMULA_TV =
@@ -273,6 +314,10 @@ final class DesignDiff {
     s = DOCTYPE.matcher(s).replaceAll("");
     s = VOLATILE_ATTR.matcher(s).replaceAll("");
     s = LEFTMARGIN_ZERO.matcher(s).replaceAll("");
+    s = VIEW_DEFAULT_FALSE.matcher(s).replaceAll("");
+    s = MARGINWIDTH_ZERO.matcher(s).replaceAll("");
+    s = ACTIONBUTTONSTYLE_BGCOLOR_SYSTEM.matcher(s).replaceAll("$1");
+    s = HIDE_V3_V4STRICT.matcher(s).replaceAll("");
     for (String tag : VOLATILE_TAGS) {
       s =
           Pattern.compile("(?is)<" + tag + "\\b[^>]*>.*?</" + tag + ">")
@@ -297,9 +342,13 @@ final class DesignDiff {
     s = BACKGROUND_ANY.matcher(s).replaceAll("");
     s = CELL_BACKGROUND.matcher(s).replaceAll("");
     s = OUTLINE_TYPE.matcher(s).replaceAll("$1");
-    s = FORMULA_REM.matcher(s).replaceAll("");
+    s = FORMULA_DNT_REM.matcher(s).replaceAll("");
+    s = FORMULA_LEADING_REM_LINES.matcher(s).replaceAll("");
+    s = FORMULA_LEADING_WS.matcher(s).replaceAll("$1");
+    s = FORMULA_TRAILING_WS.matcher(s).replaceAll("$1");
     s = EMPTY_FRAMESET.matcher(s).replaceAll("<frameset$1/>");
     s = COLOR_GRAY.matcher(s).replaceAll("color=$1gray$1");
+    s = COLOR_PALE_CYAN.matcher(s).replaceAll("color=$1#e0ffff$1");
     s = AUTO_ITEMNAME.matcher(s).replaceAll("");
     s = EMPTY_FORMULA_TV.matcher(s).replaceAll("");
     s = ALIAS_VERSION.matcher(s).replaceAll("alias=$1");
@@ -322,6 +371,9 @@ final class DesignDiff {
     s = EMPTY_RAWITEM_ITEM.matcher(s).replaceAll("");
     s = EMPTY_JAVASCRIPT_CODE.matcher(s).replaceAll("");
     s = EMPTY_JAVASCRIPT.matcher(s).replaceAll("");
+    s = EMPTY_LOTUSSCRIPT_CODE.matcher(s).replaceAll("");
+    s = EMPTY_LOTUSSCRIPT.matcher(s).replaceAll("");
+    s = EMPTY_POPUPTEXT.matcher(s).replaceAll("");
     s = WEB_JAVA_IN_JAVASCRIPT.matcher(s).replaceAll("");
     // Soft-identity RT rewrites aliases — drop for identity (AliasCollisionFix / HideVariantFix).
     s = ANY_ALIAS_ATTR.matcher(s).replaceAll("");
@@ -458,7 +510,8 @@ final class DesignDiff {
       return dxl;
     }
     String s = remapAttrValues(dxl, PARDEF_ID_ATTR, idMap);
-    return remapAttrValues(s, PAR_DEF_ATTR, idMap);
+    s = remapAttrValues(s, PAR_DEF_ATTR, idMap);
+    return remapAttrValues(s, ANY_PARDEF_ATTR, idMap);
   }
 
   private static String remapAttrValues(
