@@ -24,7 +24,7 @@ public class GetScriptLibrary extends KyberRequest {
       throw new KeepExceptionNotFound("ScriptLibrary not found: " + name);
     }
     ScriptLibrary el = opt.get();
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(el.getDocument());
     request.emit(DesignPayload.note(name, dxl));
   }

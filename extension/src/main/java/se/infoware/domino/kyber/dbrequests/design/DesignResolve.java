@@ -71,7 +71,7 @@ final class DesignResolve {
     Set<String> typeFilter = parseTypes(typesCsv);
 
     JsonArray elements = new JsonArray();
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     // Prefer bulk residual scan + typed exportAll so names and types stay consistent with /export.
     JsonArray exported = DesignElementExport.exportAll(db);
     for (int i = 0; i < exported.size() && elements.size() < limit; i++) {
@@ -142,7 +142,7 @@ final class DesignResolve {
       String unid = NoteIds.unidOf(doc);
       name = unid == null ? "unid:unknown" : "unid:" + unid;
     }
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(doc);
     String type = typeFromDxl(dxl);
     if (type == null) {

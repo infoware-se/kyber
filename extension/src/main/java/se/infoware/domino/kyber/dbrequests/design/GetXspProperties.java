@@ -23,7 +23,7 @@ public class GetXspProperties extends KyberRequest {
     if (entry.isEmpty()) {
       throw new KeepExceptionNotFound("Xsp Properties not found: " + NAME);
     }
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(entry.get().document());
     request.emit(
         DesignPayload.note(entry.get().name(), dxl).put("type", "xspproperties"));

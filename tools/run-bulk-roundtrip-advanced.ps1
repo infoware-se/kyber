@@ -113,8 +113,11 @@ function Test-PriorResultClean($prior, [string]$Mode) {
   if ($null -eq $prior) { return $false }
   if ([string]$prior.compareMode -ne $Mode) { return $false }
   if ([int]$prior.importFailed -gt 0) { return $false }
-  # Frameset size assert is tracked, not a presence/import clean gate (Domino rewrite).
+  # Frameset size assert + normalized DXL identity are the full-mode clean gate.
   if ($Mode -eq "full" -and [int]$prior.assertFailCount -gt 0) { return $false }
+  if ($Mode -eq "full" -and $null -ne $prior.dxlChangedCount -and [int]$prior.dxlChangedCount -gt 0) {
+    return $false
+  }
   if ($Mode -ne "import") {
     # Older JSON sometimes omitted missingAbsentCount; derive from arrays / missingCount.
     $absent = $prior.missingAbsentCount
@@ -142,6 +145,7 @@ function New-SmokeResultRow([string]$Nsf, $Code, $Row, [bool]$Skipped = $false) 
     missingAbsent = $Row.missingAbsentCount
     missingDup = $Row.missingDupCount
     assertFail = $Row.assertFailCount
+    dxlChanged = $Row.dxlChangedCount
     importFailed = $Row.importFailed
     seconds = $Row.seconds
     sourceElements = $Row.sourceElements
@@ -265,9 +269,14 @@ $fail = @($summary | Where-Object {
   if ($null -ne $_.missingAbsent -and "$($_.missingAbsent)" -ne "" -and "$($_.missingAbsent)" -ne "?") {
     try { $absentN = [int]$_.missingAbsent } catch { $absentN = 0 }
   }
-  # Assert fails the summary only in full mode; presence/import follow the release bar.
+  # Assert + dxl_changed fail the summary only in full mode; presence/import follow the release bar.
   $assertBad = ($CompareMode -eq "full" -and $assertN -gt 0)
-  $exitBad -or $importBad -or $assertBad -or (
+  $dxlN = 0
+  if ($null -ne $_.dxlChanged -and "$($_.dxlChanged)" -ne "") {
+    try { $dxlN = [int]$_.dxlChanged } catch { $dxlN = 0 }
+  }
+  $dxlBad = ($CompareMode -eq "full" -and $dxlN -gt 0)
+  $exitBad -or $importBad -or $assertBad -or $dxlBad -or (
     $CompareMode -ne "import" -and $absentN -gt 0
   )
 })

@@ -24,7 +24,7 @@ final class DesignSchedules {
     }
     boolean scheduledOnly = scheduledOnly(incoming);
 
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     List<JsonObject> rows = new ArrayList<>();
     var it = db.getDesign().getAgents().iterator();
     while (it.hasNext()) {

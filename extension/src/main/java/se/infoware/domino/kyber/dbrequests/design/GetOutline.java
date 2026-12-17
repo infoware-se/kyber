@@ -26,7 +26,7 @@ public class GetOutline extends KyberRequest {
     }
 
     Outline outline = outlineOpt.get();
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(outline.getDocument());
 
     request.emit(DesignPayload.note(name, dxl));

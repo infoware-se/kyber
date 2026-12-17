@@ -23,7 +23,7 @@ public class GetDatabaseScript extends KyberRequest {
       throw new KeepExceptionNotFound("DatabaseScript not found");
     }
     DatabaseScriptLibrary el = opt.get();
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(el.getDocument());
     request.emit(DesignPayload.note(null, dxl).put("type", "databasescript"));
   }

@@ -111,7 +111,7 @@ final class DesignElementLookup {
 
   static Optional<String> exportDxl(Database db, String type, String name) throws Exception {
     String t = DesignBulkTypes.normalize(type);
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     if ("dbicon".equals(t) || (name != null && DBICON_NAME.equalsIgnoreCase(name.trim()))) {
       Optional<? extends DesignElement> opt = db.getDesign().getImageResource(DBICON_NAME);
       return exportDoc(exporter, opt.map(DesignElement::getDocument));
@@ -337,7 +337,7 @@ final class DesignElementLookup {
   static String normalizeImageNameCheck(String name) throws KeepExceptionWrongDataRequest {
     if (isDbIconName(name)) {
       throw new KeepExceptionWrongDataRequest(
-          "$DBIcon is a singleton — use /dbicon instead of /images");
+          "$DBIcon is a singleton - use /dbicon instead of /images");
     }
     return name;
   }

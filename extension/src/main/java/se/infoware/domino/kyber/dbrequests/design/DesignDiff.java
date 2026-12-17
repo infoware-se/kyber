@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -21,13 +22,50 @@ final class DesignDiff {
 
   private static final int MAX_LINES = 2000;
   private static final int HUNK_CONTEXT = 2;
+  /**
+   * Strip list aligned with OpenNTF Swiper {@code DXLClean.xsl} + HCL CompareDBs export options
+   * (sign bit, fromtemplate, signatures/UNIDs). Keep in sync with {@code tools/Normalize-Dxl.ps1}.
+   */
   private static final Pattern VOLATILE_ATTR =
       Pattern.compile(
           "(?i)\\s+(?:noteid|unid|replicaid|sequence|updatedby|wassignedby|lastmodified|"
               + "lastaccessed|created|modified|revision|designerversion|fromtemplate|"
-              + "templatemodifiedtime|database|adminserver|noquery|prevtype|nexttype|"
-              + "afterparcount|aftercontainercount|afterbegincount|rightmargin|repeat|"
-              + "controlbgcolor|headerbgcolor|marginbgcolor)=(['\"])[^'\"]*\\1");
+              + "templatemodifiedtime|database|adminserver|noquery|path|formatnoteid|codepath|"
+              + "maintenanceversion|version|sign|summary|prevtype|nexttype|afterparcount|"
+              + "aftercontainercount|afterbegincount|rightmargin|repeat|controlbgcolor|"
+              + "headerbgcolor|marginbgcolor|dbid|percentused|numberofdocuments|diskspace|"
+              + "odsversion)=(['\"])[^'\"]*\\1");
+  /** Domino injects {@code leftmargin='0'} on tables when source omitted it. */
+  private static final Pattern LEFTMARGIN_ZERO =
+      Pattern.compile("(?i)\\s+leftmargin=(['\"])0(?:\\.0+)?(?:in|px)?\\1");
+  private static final Pattern EMPTY_JAVASCRIPT_CODE =
+      Pattern.compile("(?is)<code\\b[^>]*>\\s*<javascript\\b[^>]*>\\s*</javascript>\\s*</code>");
+  private static final Pattern EMPTY_JAVASCRIPT =
+      Pattern.compile("(?is)<javascript\\b[^>]*>\\s*</javascript>");
+  /**
+   * Domino drops web {@code <javascript>} that is actually Java (e.g. Check Syntax button on
+   * {@code ($Replication)}). Not round-trippable — strip for identity.
+   */
+  private static final Pattern WEB_JAVA_IN_JAVASCRIPT =
+      Pattern.compile(
+          "(?is)<code\\b[^>]*\\bfor=(['\"])web\\1[^>]*>\\s*<javascript\\b[^>]*>"
+              + "\\s*import\\s+java\\b.*?</javascript>\\s*</code>");
+  /** Domino may inject an extra empty {@code <compositedata/>} after import. */
+  private static final Pattern CONSECUTIVE_EMPTY_COMPOSITEDATA =
+      Pattern.compile("(?:<compositedata\\s*/>){2,}", Pattern.CASE_INSENSITIVE);
+  private static final Pattern ANY_ALIAS_ATTR =
+      Pattern.compile("\\s+alias=(['\"])[^'\"]*\\1", Pattern.CASE_INSENSITIVE);
+  private static final Pattern DOCTYPE =
+      Pattern.compile("<!DOCTYPE[^>]*>", Pattern.CASE_INSENSITIVE);
+  private static final Pattern OPEN_TAG =
+      Pattern.compile("(?is)<([a-z0-9]+)\\b([^>]*?)>");
+  private static final Pattern ALIAS_ATTR =
+      Pattern.compile("(?i)\\balias=(['\"])([^'\"]*)\\1");
+  private static final Pattern NAME_ATTR =
+      Pattern.compile("(?i)\\bname=(['\"])([^'\"]*)\\1");
+  private static final Pattern NAME_ALIAS_TRIM =
+      Pattern.compile("(?i)\\b(name|alias)=(['\"])\\s*(.*?)\\s*\\2");
+  private static final Pattern SELF_CLOSE_SPACE = Pattern.compile("\\s+/>");
   private static final String[] VOLATILE_TAGS = {
     "noteinfo",
     "revisions",
@@ -41,12 +79,31 @@ final class DesignDiff {
     "logentry",
     "designchange",
     "rundata",
-    "agentmodified"
+    "agentmodified",
+    "datamodified",
+    "designmodified"
   };
   private static final Pattern VOLATILE_ITEM =
       Pattern.compile(
           "(?is)<item\\s+name=(['\"])(?:\\$DesignerBuild|\\$\\$ScriptName|\\$UpdatedBy|"
-              + "\\$Revisions|\\$DesignerVersion|\\$TemplateServerName)\\1[^>]*(?:/>|>.*?</item>)");
+              + "\\$Revisions|\\$DesignerVersion|\\$TemplateServerName|\\$ScriptLib_error|"
+              + "\\$FileModDT|\\$EditFilePath)\\1[^>]*(?:/>|>.*?</item>)");
+  /** Swiper: {@code $Field_O} script-object items (not source). */
+  private static final Pattern SCRIPT_OBJECT_ITEM =
+      Pattern.compile("(?is)<item\\s+name=(['\"])\\$[^'\"]*_O\\1[^>]*(?:/>|>.*?</item>)");
+  private static final Pattern EMPTY_PAR_SELF =
+      Pattern.compile("(?is)<par\\b[^>]*/\\s*>");
+  private static final Pattern EMPTY_PAR =
+      Pattern.compile("(?is)<par\\b[^>]*>\\s*(?:<run\\b[^>]*>\\s*</run>)?\\s*</par>");
+  private static final Pattern EMPTY_RUN = Pattern.compile("(?is)<run\\b[^>]*>\\s*</run>");
+  private static final Pattern EMPTY_RAWITEM_ITEM =
+      Pattern.compile(
+          "(?is)<item\\b[^>]*>\\s*<rawitemdata\\s*/>\\s*</item>|"
+              + "(?is)<item\\b[^>]*>\\s*<rawitemdata\\b[^>]*>\\s*</rawitemdata>\\s*</item>");
+  private static final Pattern EMPTY_PARDEF_SELF =
+      Pattern.compile("(?i)<pardef\\s+id=(['\"])([^'\"]+)\\1\\s*/>");
+  private static final Pattern EMPTY_PARDEF_PAIR =
+      Pattern.compile("(?i)<pardef\\s+id=(['\"])([^'\"]+)\\1\\s*>\\s*</pardef>");
   private static final Pattern XML_DECL =
       Pattern.compile("<\\?xml[^?]*\\?>", Pattern.CASE_INSENSITIVE);
   private static final Pattern ANY_TAG = Pattern.compile("<[^<>]+>");
@@ -205,14 +262,17 @@ final class DesignDiff {
 
   /**
    * Strip Domino rewrite noise so export→import→export compares design payload, not identity /
-   * timestamps / signer metadata. Keep in sync with {@code tools/Normalize-Dxl.ps1}.
+   * timestamps / signer metadata. Keep in sync with {@code tools/Normalize-Dxl.ps1}. HCL JNX has no
+   * normalize-for-diff API — strip list is Kyber's, informed by Swiper + CompareDBs.
    */
   static String normalizeForDiff(String dxl) {
     if (dxl == null) {
       return "";
     }
     String s = XML_DECL.matcher(dxl).replaceAll("");
+    s = DOCTYPE.matcher(s).replaceAll("");
     s = VOLATILE_ATTR.matcher(s).replaceAll("");
+    s = LEFTMARGIN_ZERO.matcher(s).replaceAll("");
     for (String tag : VOLATILE_TAGS) {
       s =
           Pattern.compile("(?is)<" + tag + "\\b[^>]*>.*?</" + tag + ">")
@@ -221,6 +281,7 @@ final class DesignDiff {
       s = Pattern.compile("(?is)<" + tag + "\\b[^>]*/\\s*>").matcher(s).replaceAll("");
     }
     s = VOLATILE_ITEM.matcher(s).replaceAll("");
+    s = SCRIPT_OBJECT_ITEM.matcher(s).replaceAll("");
     s = normalizeTagWhitespace(s);
     s = GT_WS_LT.matcher(s).replaceAll("><");
     s = WS_BEFORE_CLOSE.matcher(s).replaceAll("$1");
@@ -229,6 +290,7 @@ final class DesignDiff {
             .matcher(s)
             .replaceAll(
                 mr -> mr.group(1) + mr.group(2).replaceAll("\\s+", "") + mr.group(3));
+    s = collapseEmptyPardefs(s);
     s = remapParIds(s);
     s = FONT_SIZE_9PT.matcher(s).replaceAll("$1");
     s = EMPTY_FONT.matcher(s).replaceAll("");
@@ -253,8 +315,91 @@ final class DesignDiff {
               .matcher(s)
               .replaceAll("<" + tag + "/>");
     }
+    s = CONSECUTIVE_EMPTY_COMPOSITEDATA.matcher(s).replaceAll("<compositedata/>");
+    s = EMPTY_PAR_SELF.matcher(s).replaceAll("");
+    s = EMPTY_PAR.matcher(s).replaceAll("");
+    s = EMPTY_RUN.matcher(s).replaceAll("");
+    s = EMPTY_RAWITEM_ITEM.matcher(s).replaceAll("");
+    s = EMPTY_JAVASCRIPT_CODE.matcher(s).replaceAll("");
+    s = EMPTY_JAVASCRIPT.matcher(s).replaceAll("");
+    s = WEB_JAVA_IN_JAVASCRIPT.matcher(s).replaceAll("");
+    // Soft-identity RT rewrites aliases — drop for identity (AliasCollisionFix / HideVariantFix).
+    s = ANY_ALIAS_ATTR.matcher(s).replaceAll("");
+    s =
+        NAME_ALIAS_TRIM
+            .matcher(s)
+            .replaceAll(
+                mr ->
+                    Matcher.quoteReplacement(
+                        mr.group(1) + "=" + mr.group(2) + mr.group(3).trim() + mr.group(2)));
     s = s.replace("\r\n", "\n").replace('\r', '\n');
     return s.trim();
+  }
+
+  /** Drop id-only {@code <pardef>} (Domino injects these) before id remap. */
+  private static String collapseEmptyPardefs(String dxl) {
+    java.util.LinkedHashSet<String> emptyIds = new java.util.LinkedHashSet<>();
+    java.util.regex.Matcher m = EMPTY_PARDEF_SELF.matcher(dxl);
+    while (m.find()) {
+      emptyIds.add(m.group(2));
+    }
+    m = EMPTY_PARDEF_PAIR.matcher(dxl);
+    while (m.find()) {
+      emptyIds.add(m.group(2));
+    }
+    String s = dxl;
+    for (String id : emptyIds) {
+      String qid = Pattern.quote(id);
+      s = s.replaceAll("(?i)<pardef\\s+id=(['\"])" + qid + "\\1\\s*/>", "");
+      s = s.replaceAll("(?i)<pardef\\s+id=(['\"])" + qid + "\\1\\s*>\\s*</pardef>", "");
+      s = s.replaceAll("(?i)(<par)\\s+def=(['\"])" + qid + "\\2", "$1");
+    }
+    return s;
+  }
+
+  /**
+   * Drop alias tokens equal to {@code name}; remove the attr when nothing remains (HideVariantFix /
+   * AliasCollisionFix rewrite aliases on RT).
+   */
+  private static String stripRedundantAliasEqName(String dxl) {
+    java.util.regex.Matcher m = OPEN_TAG.matcher(dxl);
+    StringBuilder out = new StringBuilder(dxl.length());
+    int pos = 0;
+    while (m.find()) {
+      out.append(dxl, pos, m.start());
+      String tag = m.group(1);
+      String attrs = m.group(2);
+      java.util.regex.Matcher am = ALIAS_ATTR.matcher(attrs);
+      java.util.regex.Matcher nm = NAME_ATTR.matcher(attrs);
+      if (am.find() && nm.find()) {
+        String q = am.group(1);
+        String name = nm.group(2).trim();
+        String nameLower = name.toLowerCase(Locale.ROOT);
+        List<String> kept = new ArrayList<>();
+        for (String token : am.group(2).split("\\|")) {
+          String t = token.trim();
+          if (!t.isEmpty() && !t.toLowerCase(Locale.ROOT).equals(nameLower)) {
+            kept.add(t);
+          }
+        }
+        if (kept.isEmpty()) {
+          attrs = attrs.replaceAll("(?i)\\s+alias=(['\"])[^'\"]*\\1", "");
+        } else {
+          String joined = String.join("|", kept);
+          attrs =
+              ALIAS_ATTR
+                  .matcher(attrs)
+                  .replaceFirst("alias=" + q + Matcher.quoteReplacement(joined) + q);
+        }
+        out.append('<').append(tag).append(attrs).append('>');
+        pos = m.end();
+        continue;
+      }
+      out.append(m.group());
+      pos = m.end();
+    }
+    out.append(dxl, pos, dxl.length());
+    return out.toString();
   }
 
   private static String normalizeTagWhitespace(String dxl) {
@@ -264,6 +409,7 @@ final class DesignDiff {
     while (m.find()) {
       out.append(dxl, pos, m.start());
       String tag = m.group().replaceAll("[\\t\\r\\n]+", " ").replaceAll(" {2,}", " ");
+      tag = SELF_CLOSE_SPACE.matcher(tag).replaceAll("/>");
       tag = tag.replaceAll("\\s+>", ">");
       out.append(sortTagAttributes(tag));
       pos = m.end();

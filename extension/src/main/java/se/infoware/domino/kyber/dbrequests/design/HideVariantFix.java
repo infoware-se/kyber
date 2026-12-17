@@ -326,7 +326,7 @@ final class HideVariantFix {
                   () ->
                       new KeepExceptionServer(
                           "%s %s missing before hide-variant body replace", type, stagingName));
-      DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+      DxlExporter exporter = DxlExportOptions.create(db);
       String twinDxl = exporter.exportDocument(twin);
       String body =
           DesignDxl.withName(DesignDxl.forNewNote(stagingDxl), finalName.trim(), dxlRoots(type));

@@ -26,7 +26,7 @@ public class GetView extends KyberRequest {
     }
 
     View view = viewOpt.get();
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(view.getDocument());
 
     request.emit(DesignPayload.note(name, dxl));

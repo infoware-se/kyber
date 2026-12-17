@@ -26,7 +26,7 @@ public class GetForm extends KyberRequest {
     }
 
     Form form = formOpt.get();
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(form.getDocument());
 
     request.emit(DesignPayload.note(name, dxl));

@@ -16,7 +16,7 @@ public class GetAcl extends KyberRequest {
   @Override
   public void process(DbRequestParameters<JsonObject> request) throws Exception {
     Database db = request.db();
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     StringWriter sw = new StringWriter();
     exporter.exportACL(db, sw);
     JsonObject out = DesignPayload.note(null, sw.toString()).put("type", "acl");

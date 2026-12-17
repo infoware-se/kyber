@@ -26,7 +26,7 @@ public class GetFolder extends KyberRequest {
     }
 
     Folder folder = folderOpt.get();
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(folder.getDocument());
 
     request.emit(DesignPayload.note(name, dxl));

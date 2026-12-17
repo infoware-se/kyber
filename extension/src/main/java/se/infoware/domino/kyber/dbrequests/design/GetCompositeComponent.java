@@ -24,7 +24,7 @@ public class GetCompositeComponent extends KyberRequest {
       throw new KeepExceptionNotFound("CompositeComponent not found: " + name);
     }
     DesignElement el = opt.get();
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(el.getDocument());
     request.emit(DesignPayload.note(name, dxl));
   }

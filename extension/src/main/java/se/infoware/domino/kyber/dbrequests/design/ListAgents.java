@@ -27,7 +27,7 @@ public class ListAgents extends KyberRequest {
   @Override
   public void process(DbRequestParameters<JsonObject> request) throws Exception {
     Database db = request.db();
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     List<JsonObject> rows = new ArrayList<>();
     var it = db.getDesign().getAgents().iterator();
     while (it.hasNext()) {

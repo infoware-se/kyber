@@ -24,7 +24,7 @@ public class GetSubform extends KyberRequest {
       throw new KeepExceptionNotFound("Subform not found: " + name);
     }
     Subform el = opt.get();
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(el.getDocument());
     request.emit(DesignPayload.note(name, dxl));
   }

@@ -18,7 +18,7 @@ public class GetSharedActions extends KyberRequest {
     String name = RequestParams.requireName(request.incoming);
     Database db = request.db();
     SharedActions el = SharedActionsNotes.require(db, name);
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(el.getDocument());
     request.emit(DesignPayload.note(name, dxl).put("type", "sharedactions"));
   }

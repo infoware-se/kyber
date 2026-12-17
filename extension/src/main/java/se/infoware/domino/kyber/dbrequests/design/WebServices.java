@@ -78,7 +78,7 @@ final class WebServices {
   }
 
   static String exportDxl(Database db, Document doc) throws Exception {
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     return exporter.exportDocument(doc);
   }
 

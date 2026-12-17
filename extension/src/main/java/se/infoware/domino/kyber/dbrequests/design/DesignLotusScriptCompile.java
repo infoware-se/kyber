@@ -95,7 +95,7 @@ final class DesignLotusScriptCompile {
       return;
     }
 
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     Map<String, ScriptLibrary> byName = new LinkedHashMap<>();
     Map<String, List<String>> uses = new HashMap<>();
 

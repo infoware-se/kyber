@@ -328,7 +328,7 @@ final class XPagesProject {
   }
 
   private static String readFilePayload(Database db, Document doc) throws Exception {
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(doc);
     Matcher matcher = FILE_DATA.matcher(dxl);
     if (!matcher.find()) {

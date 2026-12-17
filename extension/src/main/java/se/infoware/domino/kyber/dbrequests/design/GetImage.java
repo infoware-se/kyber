@@ -24,7 +24,7 @@ public class GetImage extends KyberRequest {
       throw new KeepExceptionNotFound("ImageResource not found: " + name);
     }
     ImageResource el = opt.get();
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(el.getDocument());
     request.emit(DesignPayload.note(name, dxl));
   }

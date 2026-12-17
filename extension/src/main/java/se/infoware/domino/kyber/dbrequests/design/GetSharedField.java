@@ -24,7 +24,7 @@ public class GetSharedField extends KyberRequest {
       throw new KeepExceptionNotFound("SharedField not found: " + name);
     }
     SharedField el = opt.get();
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(el.getDocument());
     request.emit(DesignPayload.note(name, dxl));
   }

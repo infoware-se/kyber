@@ -21,7 +21,7 @@ public class GetApplicationProperties extends KyberRequest {
     if (props == null || props.getDocument() == null) {
       throw new KeepExceptionNotFound("Application Properties not found");
     }
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(props.getDocument());
     request.emit(DesignPayload.note(null, dxl).put("type", "applicationproperties"));
   }

@@ -33,7 +33,7 @@ public class GetFrameset extends KyberRequest {
     }
 
     Frameset frameset = framesetOpt.get();
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(frameset.getDocument());
 
     request.emit(DesignPayload.note(name, dxl));

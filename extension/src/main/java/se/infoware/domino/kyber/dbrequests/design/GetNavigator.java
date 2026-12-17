@@ -24,7 +24,7 @@ public class GetNavigator extends KyberRequest {
       throw new KeepExceptionNotFound("Navigator not found: " + name);
     }
     Navigator el = opt.get();
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(el.getDocument());
     request.emit(DesignPayload.note(name, dxl));
   }

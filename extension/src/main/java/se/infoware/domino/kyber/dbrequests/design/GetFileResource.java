@@ -24,7 +24,7 @@ public class GetFileResource extends KyberRequest {
       throw new KeepExceptionNotFound("FileResource not found: " + name);
     }
     FileResource el = opt.get();
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(el.getDocument());
     request.emit(DesignPayload.note(name, dxl));
   }

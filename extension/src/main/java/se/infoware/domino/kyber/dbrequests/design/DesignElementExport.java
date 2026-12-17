@@ -41,7 +41,7 @@ final class DesignElementExport {
    *     is later exported (for example as {@code designnote}).
    */
   static JsonArray exportAll(Database db, JsonArray skipped) throws Exception {
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     JsonArray elements = new JsonArray();
     Set<String> exportedUnids = new HashSet<>();
 

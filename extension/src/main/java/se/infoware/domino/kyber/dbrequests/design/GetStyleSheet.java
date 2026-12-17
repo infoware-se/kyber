@@ -24,7 +24,7 @@ public class GetStyleSheet extends KyberRequest {
       throw new KeepExceptionNotFound("StyleSheet not found: " + name);
     }
     StyleSheet el = opt.get();
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(el.getDocument());
     request.emit(DesignPayload.note(name, dxl));
   }

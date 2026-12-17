@@ -43,7 +43,7 @@ final class WorkspaceIcon {
     if (note.isEmpty()) {
       return;
     }
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String current = exporter.exportDocument(note.get());
     String updated = withImage(current, image);
     String launch = launchSettings(current);

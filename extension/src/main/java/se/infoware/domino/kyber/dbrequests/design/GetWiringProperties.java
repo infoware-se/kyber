@@ -24,7 +24,7 @@ public class GetWiringProperties extends KyberRequest {
       throw new KeepExceptionNotFound("WiringProperties not found: " + name);
     }
     DesignElement el = opt.get();
-    DxlExporter exporter = db.getParentDominoClient().createDxlExporter();
+    DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(el.getDocument());
     request.emit(DesignPayload.note(name, dxl));
   }
