@@ -18,6 +18,12 @@ import org.junit.jupiter.api.Test;
 class HideVariantFixTest {
 
   @Test
+  void hideFinalNameMarkerIsDistinctFromImageSoftName() {
+    // Shared key let ImageSoftNameFix.finalizeIfStaged rename hide staging images away.
+    assertTrue(!HideVariantFix.FINAL_NAME.equals(ImageSoftNameFix.FINAL_NAME));
+  }
+
+  @Test
   void hideKeyNormalizesWhitespaceAndCase() {
     assertEquals(
         "web mobile",

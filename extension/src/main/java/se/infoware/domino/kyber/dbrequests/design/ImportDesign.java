@@ -227,7 +227,11 @@ public class ImportDesign extends KyberRequest {
                   session,
                   mode,
                   el.getString("name"));
-          ImageSoftNameFix.finalizeIfStaged(db, el);
+          // Hide/paren staging also set a final-name marker; do not let image soft-name
+          // finalize rename those notes before their own delayed finalize runs.
+          if (!HideVariantFix.needsFinalize(el) && !ParenSoftNameFix.needsFinalize(el)) {
+            ImageSoftNameFix.finalizeIfStaged(db, el);
+          }
           String finalName = el.getString(ImageSoftNameFix.FINAL_NAME);
           if (finalName != null
               && !finalName.isBlank()

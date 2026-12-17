@@ -41,7 +41,11 @@ final class HideVariantFix {
 
   private static final Logger LOG = KyberLog.of(HideVariantFix.class);
 
-  static final String FINAL_NAME = ImageSoftNameFix.FINAL_NAME;
+  /**
+   * Own marker (not {@link ImageSoftNameFix#FINAL_NAME}): image soft-name finalize runs
+   * immediately after CREATE and would rename hide staging notes away if the keys were shared.
+   */
+  static final String FINAL_NAME = "kyber.hideFinalName";
 
   /** Original root {@code alias} to put on the cloned note (may be blank). */
   static final String FINAL_ALIAS = "kyber.hideFinalAlias";
