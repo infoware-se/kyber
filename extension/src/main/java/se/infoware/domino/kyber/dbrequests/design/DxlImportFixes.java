@@ -56,6 +56,7 @@ final class DxlImportFixes {
     batch.put("shared_alias_collision", Set.of("*"));
     batch.put("image_fileresource_soft_name", Set.of("image", "fileresource"));
     batch.put("paren_soft_name", Set.of("view", "folder", "form", "subform"));
+    batch.put("hide_client_variant", Set.of("form", "frameset", "page"));
     BATCH_PREP_FIXES = Map.copyOf(batch);
   }
 

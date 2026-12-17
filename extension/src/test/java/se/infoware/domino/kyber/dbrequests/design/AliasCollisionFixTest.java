@@ -143,4 +143,32 @@ class AliasCollisionFixTest {
     assertEquals(List.of("AlternateMemo", "Memo"), DesignDxl.rootAliasTokens(dxl));
     assertEquals("AlternateMemo", DesignDxl.rootAlias(dxl));
   }
+
+  @Test
+  void prepareBatchDoesNotReintroduceNameAsAliasWhenNameWasTheCollision() {
+    // Hide-variant pairs often share name == alias; fallback-to-name would re-collide.
+    JsonObject a =
+        new JsonObject()
+            .put("type", "form")
+            .put("dxl", "<form name='$fmMiniSwitcher' alias='$fmMiniSwitcher' hide='web mobile'></form>");
+    JsonObject b =
+        new JsonObject()
+            .put("type", "form")
+            .put(
+                "dxl",
+                "<form name='$fmMiniSwitcher' alias='$fmMiniSwitcher' hide='notes mobile'></form>");
+
+    List<JsonObject> out = AliasCollisionFix.prepareBatch(List.of(a, b));
+    String aliasA = DesignDxl.rootAlias(out.get(0).getString("dxl"));
+    String aliasB = DesignDxl.rootAlias(out.get(1).getString("dxl"));
+    assertTrue(
+        (aliasA == null) ^ (aliasB == null),
+        "exactly one note should keep the shared alias token");
+    assertTrue(
+        aliasA == null || aliasA.equals("$fmMiniSwitcher"),
+        "kept alias must be the original token");
+    assertTrue(
+        aliasB == null || aliasB.equals("$fmMiniSwitcher"),
+        "kept alias must be the original token");
+  }
 }

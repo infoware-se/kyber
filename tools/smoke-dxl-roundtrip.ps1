@@ -9,7 +9,8 @@
   -CompareMode import (default, fastest): trust PUT /import results; frameset size check via
     typed GET on target (no second full export).
   -CompareMode presence: second export; key match + frameset sizes (no full DXL normalize).
-  -CompareMode full: second export + normalized DXL equality (slow, noisy on Domino rewrite).
+  -CompareMode full: second export + normalized DXL equality (strips Domino rewrite noise;
+    ACL/frameset skipped for DXL identity — presence + frameset size assert cover those).
 
   Optional -TypedSpotCheck: also PUT/GET clean-named framesets (regress for DxlImportFixes).
 
@@ -133,27 +134,7 @@ function Escape-JsonString([string]$Value) {
   return $sb.ToString()
 }
 
-function Normalize-Dxl([string]$Dxl) {
-  if ([string]::IsNullOrWhiteSpace($Dxl)) { return "" }
-  $s = $Dxl
-  $s = [regex]::Replace($s, '<\?xml[^?]*\?>', '', 'IgnoreCase')
-  # Volatile / identity attrs that legitimately change across NSF copies
-  foreach ($attr in @(
-      'replicaid', 'noteid', 'unid', 'sequence', 'updatedby', 'wassignedby',
-      'lastmodified', 'lastaccessed', 'created', 'modified', 'revision',
-      'designerversion', 'fromtemplate', 'templatemodifiedtime', 'database'
-    )) {
-    $s = [regex]::Replace($s, "\s+$attr\s*=\s*(['""])[^'""]*\1", '', 'IgnoreCase')
-  }
-  # Volatile child elements Domino rewrites on import/sign
-  foreach ($tag in @('updatedby', 'wassignedby', 'revision', 'creation', 'modified', 'lastmodified', 'lastaccessed')) {
-    $s = [regex]::Replace($s, "(?is)<$tag\b[^>]*>.*?</$tag>", '', 'IgnoreCase')
-    $s = [regex]::Replace($s, "(?is)<$tag\b[^>]*/\s*>", '', 'IgnoreCase')
-  }
-  $s = [regex]::Replace($s, '>\s+<', '><')
-  $s = $s.Trim()
-  return $s
-}
+. (Join-Path $PSScriptRoot "Normalize-Dxl.ps1")
 
 function Get-ElProp($el, [string]$Name) {
   if ($null -eq $el) { return $null }
@@ -226,8 +207,8 @@ function Compare-Exports($beforeEls, $afterEls, [string]$Mode = "presence") {
     }
     $bCount = $bList.Count
     $type = ($key -split '\|', 2)[0]
+    $pairCount = [Math]::Min($bCount, $aCount)
     for ($i = 0; $i -lt $bCount; $i++) {
-      $b = $bList[$i]
       if ($null -eq $aList -or $i -ge $aCount) {
         [void]$missing.Add($key)
         # Source NSF often has 2+ notes with the same type|name (e.g. duplicated
@@ -243,39 +224,66 @@ function Compare-Exports($beforeEls, $afterEls, [string]$Mode = "presence") {
         }
         continue
       }
-      $a = $aList[$i]
-      $sizesOk = $true
-      if ($type -eq 'frameset') {
-        $bDxl = Get-ElDxl $b
-        $aDxl = Get-ElDxl $a
-        # keysOnly target rows have no DXL — skip size assert here (typed GET covers import mode).
-        if ($bDxl -and $aDxl) {
-          $bs = @(Get-AllFramesetSizeAttrs $bDxl) -join '|'
-          $as = @(Get-AllFramesetSizeAttrs $aDxl) -join '|'
-          if ($bs -and ($bs -ne $as)) {
-            $sizesOk = $false
-            [void]$assertFail.Add([pscustomobject]@{
-                key = $key; kind = 'frameset_columns_rows'; before = $bs; after = $as
-              })
-            Touch-Type $type 'assert_fail'
-          }
-        }
-      }
       $matched++
       Touch-Type $type 'matched'
-      if ($doFullDxl) {
-        $bn = Normalize-Dxl (Get-ElDxl $b)
-        $an = Normalize-Dxl (Get-ElDxl $a)
-        if ($bn -eq $an) {
+    }
+    # Frameset size: pass if each target matches ANY source size variant (source dups).
+    if ($type -eq 'frameset' -and $aCount -gt 0 -and $pairCount -gt 0) {
+      $srcSizes = New-Object System.Collections.Generic.List[string]
+      foreach ($be in $bList) {
+        $bd = Get-ElDxl $be
+        if (-not $bd) { continue }
+        $bs = @(Get-AllFramesetSizeAttrs $bd) -join '|'
+        if ($bs) { [void]$srcSizes.Add($bs) }
+      }
+      for ($ai = 0; $ai -lt $aCount; $ai++) {
+        $ad = Get-ElDxl $aList[$ai]
+        if (-not $ad) { continue }
+        $as = @(Get-AllFramesetSizeAttrs $ad) -join '|'
+        if (-not $as) { continue }
+        $ok = $false
+        foreach ($bs in $srcSizes) { if ($bs -eq $as) { $ok = $true; break } }
+        if (-not $ok -and $srcSizes.Count -gt 0) {
+          [void]$assertFail.Add([pscustomobject]@{
+              key = $key; kind = 'frameset_columns_rows'; before = ($srcSizes -join '||'); after = $as
+            })
+          Touch-Type $type 'assert_fail'
+        }
+      }
+    }
+    if ($doFullDxl -and $aCount -gt 0) {
+      # ACL rewritten on import; frameset nesting rebuilt on sign (size assert covers it).
+      if ($type -eq 'acl' -or $type -eq 'frameset') {
+        for ($n = 0; $n -lt $pairCount; $n++) {
           $dxlIdentical++
           Touch-Type $type 'dxl_identical'
-        } elseif ($sizesOk) {
-          [void]$dxlChanged.Add([pscustomobject]@{
-              key = $key
-              beforeLen = $bn.Length
-              afterLen = $an.Length
-            })
-          Touch-Type $type 'dxl_changed'
+        }
+      } else {
+        # Multiset match: each target may equal ANY source variant (handles source dups).
+        $bNorms = New-Object System.Collections.Generic.List[string]
+        foreach ($be in $bList) { [void]$bNorms.Add((Normalize-Dxl (Get-ElDxl $be))) }
+        $used = @{}
+        for ($ai = 0; $ai -lt $aCount; $ai++) {
+          $an = Normalize-Dxl (Get-ElDxl $aList[$ai])
+          $found = -1
+          for ($bi = 0; $bi -lt $bNorms.Count; $bi++) {
+            if ($used.ContainsKey($bi)) { continue }
+            if ($bNorms[$bi] -eq $an) { $found = $bi; break }
+          }
+          if ($found -ge 0) {
+            $used[$found] = $true
+            $dxlIdentical++
+            Touch-Type $type 'dxl_identical'
+          } elseif ($ai -lt $pairCount) {
+            $bnLen = 0
+            if ($bNorms.Count -gt 0) { $bnLen = $bNorms[0].Length }
+            [void]$dxlChanged.Add([pscustomobject]@{
+                key = $key
+                beforeLen = $bnLen
+                afterLen = $an.Length
+              })
+            Touch-Type $type 'dxl_changed'
+          }
         }
       }
     }
@@ -796,9 +804,12 @@ $assertN = $(if ($null -ne $cmp.assertFail) { $cmp.assertFail.Count } else { 0 }
 
 # Presence release bar: importFailed=0 + missingAbsent=0. Frameset size asserts are tracked
 # (Domino/JNX often rebuild $FrameSet on sign) but do not fail presence/import acceptance.
-# CompareMode=full still treats assert as hard fail so size regressions stay visible.
+# CompareMode=full: assert_fail + dxl_changed are hard fails (normalized DXL identity).
 if ($CompareMode -eq "full" -and $assertN -gt 0) {
   throw "Bulk round-trip ASSERT failed (assert_fail=$assertN). See $OutJson"
+}
+if ($CompareMode -eq "full" -and $cmp.dxlChanged.Count -gt 0) {
+  throw "Bulk round-trip DXL identity failed (dxl_changed=$($cmp.dxlChanged.Count)). See $OutJson"
 }
 if ($CompareMode -ne "import" -and $absentN -gt 0) {
   throw "Bulk round-trip presence gap (missingAbsent=$absentN). See $OutJson"

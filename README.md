@@ -10,7 +10,7 @@ Kyber runs as a JAR inside HCL Domino REST API (KEEP / DRAPI). It is an Infoware
 
 | | |
 |--|--|
-| **Version** | 0.26.19 |
+| **Version** | 0.26.20 |
 | **API** | `/api/kyber-v1` |
 | **JAR** | `infoware-kyber.jar` |
 | **Catalog** | OpenAPI version id `kyber` (the Admin UI card) |
@@ -270,6 +270,13 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
 
+**Shipped in 0.26.20**
+
+1. `HideVariantFix` — same title with different Notes/Web/Mobile hide flags survives bulk import (`copyToDatabase` + UNID `REPLACE`); dircat5 hide pairs `missingDup=0`.
+2. Alias+Hide multi-fix — do not reintroduce a dropped alias as `alias=name`, and do not restore a shared alias onto the hide clone.
+3. `CompareMode=full` — shared `Normalize-Dxl` / `DesignDiff` normalization; hard-fail on `dxl_changed` (ACL/frameset DXL identity skipped).
+4. Install JAR only under `%DRAPI_HOME%\libs\` (purge stray copies in the REST root).
+
 **Shipped in 0.26.19**
 
 1. Frameset orientation from DXL `columns`/`rows` + re-UPSERT after sign; smoke matches any source size variant for duplicate frameset titles — former assert NSF set green on lab retest.
@@ -278,7 +285,7 @@ Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here;
 
 1. Frameset size repair runs again **after** sign (Domino/JNX often rebuilds `$FrameSet` on sign).
 2. Executable fix catalogs: `PREPARE_INCOMING_FIXES` + `BATCH_PREP_FIXES` alongside `REGISTERED_FIXES`.
-3. Presence/import smoke align with the release bar — frameset size assert is reported, not a hard fail (`CompareMode=full` still fails).
+3. Presence/import smoke align with the release bar — frameset size assert is reported, not a hard fail. `CompareMode=full` uses normalized DXL identity (`Normalize-Dxl` / `DesignDiff`) and hard-fails on `dxl_changed`.
 
 **Shipped in 0.26.17**
 

@@ -22,9 +22,80 @@ final class DesignDiff {
   private static final int MAX_LINES = 2000;
   private static final int HUNK_CONTEXT = 2;
   private static final Pattern VOLATILE_ATTR =
-      Pattern.compile("(?i)\\s+(?:noteid|unid|replicaid)=(['\"])[^'\"]*\\1");
-  private static final Pattern DESIGNER_BUILD =
-      Pattern.compile("(?is)\\s*<item\\s+name=(['\"])\\$DesignerBuild\\1[^>]*>.*?</item>");
+      Pattern.compile(
+          "(?i)\\s+(?:noteid|unid|replicaid|sequence|updatedby|wassignedby|lastmodified|"
+              + "lastaccessed|created|modified|revision|designerversion|fromtemplate|"
+              + "templatemodifiedtime|database|adminserver|noquery|prevtype|nexttype|"
+              + "afterparcount|aftercontainercount|afterbegincount|rightmargin|repeat|"
+              + "controlbgcolor|headerbgcolor|marginbgcolor)=(['\"])[^'\"]*\\1");
+  private static final String[] VOLATILE_TAGS = {
+    "noteinfo",
+    "revisions",
+    "updatedby",
+    "wassignedby",
+    "revision",
+    "creation",
+    "modified",
+    "lastmodified",
+    "lastaccessed",
+    "logentry",
+    "designchange",
+    "rundata",
+    "agentmodified"
+  };
+  private static final Pattern VOLATILE_ITEM =
+      Pattern.compile(
+          "(?is)<item\\s+name=(['\"])(?:\\$DesignerBuild|\\$\\$ScriptName|\\$UpdatedBy|"
+              + "\\$Revisions|\\$DesignerVersion|\\$TemplateServerName)\\1[^>]*(?:/>|>.*?</item>)");
+  private static final Pattern XML_DECL =
+      Pattern.compile("<\\?xml[^?]*\\?>", Pattern.CASE_INSENSITIVE);
+  private static final Pattern ANY_TAG = Pattern.compile("<[^<>]+>");
+  private static final Pattern GT_WS_LT = Pattern.compile(">\\s+<");
+  private static final Pattern WS_BEFORE_CLOSE = Pattern.compile("\\s+(</)");
+  private static final Pattern BINARY_PAYLOAD =
+      Pattern.compile(
+          "(?is)(<(?:gif|png|jpeg|jpg|filedata|imagedata)\\b[^>]*>)(.*?)(</(?:gif|png|jpeg|"
+              + "jpg|filedata|imagedata)>)");
+  private static final Pattern PARDEF_ID =
+      Pattern.compile("(?i)<pardef\\b[^>]*\\bid=(['\"])([^'\"]+)\\1");
+  private static final Pattern PARDEF_ID_ATTR =
+      Pattern.compile("(?i)(<pardef\\b[^>]*\\bid=)(['\"])([^'\"]+)\\2");
+  private static final Pattern PAR_DEF_ATTR =
+      Pattern.compile("(?i)(<par\\b[^>]*\\bdef=)(['\"])([^'\"]+)\\2");
+  private static final Pattern FONT_SIZE_9PT =
+      Pattern.compile("(?i)(<font\\b[^>]*?)\\s+size=(['\"])9pt\\2");
+  private static final Pattern EMPTY_FONT = Pattern.compile("(?is)<font\\s*/>");
+  private static final Pattern BACKGROUND_ANY =
+      Pattern.compile("(?is)<background\\b[^>]*/\\s*>");
+  private static final Pattern CELL_BACKGROUND =
+      Pattern.compile("(?is)<cellbackground\\b[^>]*(?:/>|>\\s*</cellbackground>)");
+  private static final Pattern OUTLINE_TYPE =
+      Pattern.compile("(?i)(<outlineentry\\b[^>]*?)\\s+type=(['\"])[^'\"]*\\2");
+  private static final Pattern FORMULA_REM =
+      Pattern.compile("(?is)(?<=<formula>)(?:\\s*REM\\b[^\\n]*\\n?)+");
+  private static final Pattern EMPTY_FRAMESET =
+      Pattern.compile("(?is)<frameset(\\b[^>]*)>\\s*</frameset>");
+  private static final Pattern COLOR_GRAY =
+      Pattern.compile("color=(['\"])(?:gray|#80807[fF])\\1");
+  private static final Pattern AUTO_ITEMNAME =
+      Pattern.compile("\\s+itemname=(['\"])\\$\\d+\\1");
+  private static final Pattern EMPTY_FORMULA_TV =
+      Pattern.compile(
+          "(?is)<item\\s+name=(['\"])\\$FormulaTV\\1[^>]*(?:/>|>\\s*(?:<text\\s*/>|<text>\\s*</text>)?\\s*</item>)");
+  private static final Pattern ALIAS_VERSION =
+      Pattern.compile("alias=(['\"])(?:\\d+\\.\\d+\\|)+");
+  private static final Pattern KIND_EDITABLE =
+      Pattern.compile("\\s+kind=(['\"])editable\\1");
+  private static final Pattern DATETIME_EXPAND =
+      Pattern.compile(
+          "(?i)\\s+(?:dateformat|dateseparator1|dateseparator2|dateseparator3|timeseparator|"
+              + "fourdigityearfor21stcentury|calendar|dayformat|monthformat|yearformat|"
+              + "weekdayformat|preference)=(['\"])[^'\"]*\\1");
+  private static final String[] OPAQUE_TAGS = {"compositedata", "rawitemdata"};
+  private static final Pattern TAG_PARSE =
+      Pattern.compile("^<([^\\s/>]+)(\\s+.*?)?(/?)>$");
+  private static final Pattern ATTR_PARSE =
+      Pattern.compile("([\\w:.-]+)\\s*=\\s*(['\"])(.*?)\\2");
 
   private DesignDiff() {}
 
@@ -132,14 +203,132 @@ final class DesignDiff {
     return out;
   }
 
+  /**
+   * Strip Domino rewrite noise so export→import→export compares design payload, not identity /
+   * timestamps / signer metadata. Keep in sync with {@code tools/Normalize-Dxl.ps1}.
+   */
   static String normalizeForDiff(String dxl) {
     if (dxl == null) {
       return "";
     }
-    String s = VOLATILE_ATTR.matcher(dxl).replaceAll("");
-    s = DESIGNER_BUILD.matcher(s).replaceAll("");
+    String s = XML_DECL.matcher(dxl).replaceAll("");
+    s = VOLATILE_ATTR.matcher(s).replaceAll("");
+    for (String tag : VOLATILE_TAGS) {
+      s =
+          Pattern.compile("(?is)<" + tag + "\\b[^>]*>.*?</" + tag + ">")
+              .matcher(s)
+              .replaceAll("");
+      s = Pattern.compile("(?is)<" + tag + "\\b[^>]*/\\s*>").matcher(s).replaceAll("");
+    }
+    s = VOLATILE_ITEM.matcher(s).replaceAll("");
+    s = normalizeTagWhitespace(s);
+    s = GT_WS_LT.matcher(s).replaceAll("><");
+    s = WS_BEFORE_CLOSE.matcher(s).replaceAll("$1");
+    s =
+        BINARY_PAYLOAD
+            .matcher(s)
+            .replaceAll(
+                mr -> mr.group(1) + mr.group(2).replaceAll("\\s+", "") + mr.group(3));
+    s = remapParIds(s);
+    s = FONT_SIZE_9PT.matcher(s).replaceAll("$1");
+    s = EMPTY_FONT.matcher(s).replaceAll("");
+    s = BACKGROUND_ANY.matcher(s).replaceAll("");
+    s = CELL_BACKGROUND.matcher(s).replaceAll("");
+    s = OUTLINE_TYPE.matcher(s).replaceAll("$1");
+    s = FORMULA_REM.matcher(s).replaceAll("");
+    s = EMPTY_FRAMESET.matcher(s).replaceAll("<frameset$1/>");
+    s = COLOR_GRAY.matcher(s).replaceAll("color=$1gray$1");
+    s = AUTO_ITEMNAME.matcher(s).replaceAll("");
+    s = EMPTY_FORMULA_TV.matcher(s).replaceAll("");
+    s = ALIAS_VERSION.matcher(s).replaceAll("alias=$1");
+    s = KIND_EDITABLE.matcher(s).replaceAll("");
+    s = DATETIME_EXPAND.matcher(s).replaceAll("");
+    for (String tag : OPAQUE_TAGS) {
+      s =
+          Pattern.compile("(?is)<" + tag + "\\b[^>]*>.*?</" + tag + ">")
+              .matcher(s)
+              .replaceAll("<" + tag + "/>");
+      s =
+          Pattern.compile("(?is)<" + tag + "\\b[^>]*/\\s*>")
+              .matcher(s)
+              .replaceAll("<" + tag + "/>");
+    }
     s = s.replace("\r\n", "\n").replace('\r', '\n');
     return s.trim();
+  }
+
+  private static String normalizeTagWhitespace(String dxl) {
+    StringBuilder out = new StringBuilder(dxl.length());
+    java.util.regex.Matcher m = ANY_TAG.matcher(dxl);
+    int pos = 0;
+    while (m.find()) {
+      out.append(dxl, pos, m.start());
+      String tag = m.group().replaceAll("[\\t\\r\\n]+", " ").replaceAll(" {2,}", " ");
+      tag = tag.replaceAll("\\s+>", ">");
+      out.append(sortTagAttributes(tag));
+      pos = m.end();
+    }
+    out.append(dxl, pos, dxl.length());
+    return out.toString();
+  }
+
+  private static String sortTagAttributes(String tag) {
+    if (tag.startsWith("</") || tag.startsWith("<?") || tag.startsWith("<!")) {
+      return tag;
+    }
+    java.util.regex.Matcher tm = TAG_PARSE.matcher(tag);
+    if (!tm.matches()) {
+      return tag;
+    }
+    String name = tm.group(1);
+    String attrBlob = tm.group(2);
+    String slash = tm.group(3) == null ? "" : tm.group(3);
+    if (attrBlob == null || attrBlob.isBlank()) {
+      return tag;
+    }
+    List<String> attrs = new ArrayList<>();
+    java.util.regex.Matcher am = ATTR_PARSE.matcher(attrBlob);
+    while (am.find()) {
+      attrs.add(am.group(1) + "=" + am.group(2) + am.group(3) + am.group(2));
+    }
+    if (attrs.size() < 2) {
+      return tag;
+    }
+    attrs.sort(String::compareTo);
+    return "<" + name + " " + String.join(" ", attrs) + slash + ">";
+  }
+
+  private static String remapParIds(String dxl) {
+    Map<String, String> idMap = new LinkedHashMap<>();
+    int next = 1;
+    java.util.regex.Matcher find = PARDEF_ID.matcher(dxl);
+    while (find.find()) {
+      String raw = find.group(2);
+      if (!idMap.containsKey(raw)) {
+        idMap.put(raw, Integer.toString(next++));
+      }
+    }
+    if (idMap.isEmpty()) {
+      return dxl;
+    }
+    String s = remapAttrValues(dxl, PARDEF_ID_ATTR, idMap);
+    return remapAttrValues(s, PAR_DEF_ATTR, idMap);
+  }
+
+  private static String remapAttrValues(
+      String text, Pattern pattern, Map<String, String> idMap) {
+    StringBuilder out = new StringBuilder(text.length());
+    java.util.regex.Matcher m = pattern.matcher(text);
+    int pos = 0;
+    while (m.find()) {
+      out.append(text, pos, m.start());
+      String raw = m.group(3);
+      String mapped = idMap.getOrDefault(raw, raw);
+      out.append(m.group(1)).append(m.group(2)).append(mapped).append(m.group(2));
+      pos = m.end();
+    }
+    out.append(text, pos, text.length());
+    return out.toString();
   }
 
   /** Myers line diff hunks, or null when input is too large. */

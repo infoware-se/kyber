@@ -582,10 +582,19 @@ final class DesignElementImport {
         trace.warningOnly(e.getMessage() == null ? e.toString() : e.getMessage());
       }
       // Sign rebuilds $FrameSet. Re-import DXL (unsigned OK) then re-apply sizes+orientation.
+      // Prefer REPLACE with preserved noteinfo UNID so same-title hide siblings are not collapsed
+      // by name-matched UPSERT.
       try {
         String prepared = FramesetDxlFix.prepareIncomingDxl(dxl);
-        DxlDesignPatch.importDesign(importer, prepared, db, DxlDesignPatch.Mode.UPSERT);
-        DxlImportFixes.afterImport(db, t, name, prepared);
+        String existing = DesignElementLookup.exportDxl(db, t, name).orElse(null);
+        String toImport =
+            existing != null ? DesignUpsert.preserveIdentity(prepared, existing) : prepared;
+        DxlDesignPatch.Mode repairMode =
+            NoteIds.unidFromDxl(toImport) != null
+                ? DxlDesignPatch.Mode.REPLACE
+                : DxlDesignPatch.Mode.UPSERT;
+        DxlDesignPatch.importDesign(importer, toImport, db, repairMode);
+        DxlImportFixes.afterImport(db, t, name, toImport);
       } catch (Exception e) {
         DxlImportFixes.afterImport(db, t, name, dxl);
         trace.warningOnly(e.getMessage() == null ? e.toString() : e.getMessage());

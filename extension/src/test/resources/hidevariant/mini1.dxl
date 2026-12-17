@@ -1,0 +1,40 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!DOCTYPE form SYSTEM 'xmlschemas/domino_14_5_1.dtd'>
+<form name='$fmMiniSwitcher' alias='$fmMiniSwitcher' xmlns='http://www.lotus.com/dxl'
+ version='14.5' maintenanceversion='1.0' replicaid='C1258EA3005DC835' hide='notes mobile'
+ nocompose='true' noquery='true' publicaccess='true' designerversion='8.5.3'
+ language='en' noinitialfocus='true' renderpassthrough='true' nofieldindex='true'>
+<noteinfo noteid='156' unid='8BBDF8AADB55E94F85256EFD007B98C4' sequence='17'>
+<created><datetime dst='true'>20040827T183000,36-04</datetime></created>
+<modified><datetime>20261102T180421,34+01</datetime></modified>
+<revised><datetime>20251105T064600,74+00</datetime></revised>
+<lastaccessed><datetime>20261102T180421,33+01</datetime></lastaccessed>
+<addedtofile><datetime>20261102T180421,33+01</datetime></addedtofile></noteinfo>
+<updatedby><name>CN=Domino Template Development/O=Domino</name></updatedby>
+<revisions><datetime dst='true'>20060907T133934,79-04</datetime><datetime
+ dst='true'>20070327T132123,85-04</datetime><datetime dst='true'>20070502T071400,78-04</datetime><datetime
+ dst='true'>20080416T105922,33-04</datetime><datetime>20121205T135559,01-05</datetime></revisions>
+<wassignedby><name>CN=Domino Template Development/O=Domino</name></wassignedby><code
+ event='windowtitle'><formula>""</formula></code>
+<actionbar borderstyle='none' bgcolor='#d2d2e6' bordercolor='black'><actionbarstyle
+ height='19px' repeat='centertile'><font size='9pt' style='bold' name='multilingual'/><imageref
+ name='$MiniSwitcher'/></actionbarstyle>
+<actionbuttonstyle showdropdown='true' bgcolor='none' displayborder='never'/><border
+ color='none'/>
+<action title='SwitcherTitle' showinmenu='false'><code event='click'><formula
+>""</formula></code><code event='label'><formula>@Subset(@DbName; -1)</formula></code></action></actionbar>
+<background allowoverride='false'/>
+<body><richtext>
+<pardef id='1' leftmargin='1in' hide='notes web mobile'/>
+<par def='1'><run><font size='9pt' name='user-interface' color='gray'/>// SaveOptions: </run><run
+><font size='9pt' name='user-interface'/><field type='text' kind='computed'
+ name='SaveOptions'><code event='defaultvalue'><formula>"0"</formula></code></field></run><compositedata
+ type='98' prevtype='65418' nexttype='222' afterparcount='10' containertype='65418'
+ aftercontainercount='1' afterbegincount='3'>
+Yg4BAIQAAAAAAAAAAAA=
+</compositedata><run><font size='9pt'
+ name='user-interface'/></run></par></richtext></body>
+<item name='DEBUG_SIG' sign='true'><text>1</text></item>
+<item name='$$ScriptName' summary='false' sign='true'><text>$fmMiniSwitcher</text></item>
+<item name='$DesignerBuild' sign='true'><text>Build V1451_10022025</text></item></form>
+

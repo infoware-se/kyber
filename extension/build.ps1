@@ -275,13 +275,16 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "restart-restapi-com.ps1 -QuitOnly failed" }
 
         $libs = Join-Path $installRoot "libs"
-        # Remove previous Kyber builds and known legacy design-extension JAR names
-        foreach ($pattern in @("infoware-kyber*.jar", "keep-design-*.jar", "iws-design-*.jar")) {
-            Get-ChildItem -Path $libs -Filter $pattern -File -ErrorAction SilentlyContinue |
-                ForEach-Object {
-                    Write-Host "Removing previous JAR: $($_.FullName)" -ForegroundColor Yellow
-                    Remove-Item $_.FullName -Force
-                }
+        # Canonical install: %DRAPI_HOME%\libs\infoware-kyber.jar (see README). Also purge stray
+        # copies in the REST root so an old root JAR cannot shadow libs\.
+        foreach ($dir in @($libs, $installRoot)) {
+            foreach ($pattern in @("infoware-kyber*.jar", "keep-design-*.jar", "iws-design-*.jar")) {
+                Get-ChildItem -Path $dir -Filter $pattern -File -ErrorAction SilentlyContinue |
+                    ForEach-Object {
+                        Write-Host "Removing previous JAR: $($_.FullName)" -ForegroundColor Yellow
+                        Remove-Item $_.FullName -Force
+                    }
+            }
         }
         $dest = Join-Path $libs $jar.Name
         Copy-Item $jar.FullName $dest -Force

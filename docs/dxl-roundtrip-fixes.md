@@ -27,7 +27,8 @@ Registered `DxlImportFixes` / `prepareIncoming` first; related in-import cleanup
 | Paren soft-name collapse | `view` / `folder` / `form` / `subform` | Titles equal after stripping one outer `(…)` pair + lowercasing (`(Activities)`/`Activities`) → DXL upsert keeps one | `ParenSoftNameFix`: stage under unique names, then in-place `$TITLE` rename (preserves `\|` aliases) |
 | File soft-name collapse | `fileresource` | Same soft identity as images (lower + strip `_`); e.g. `dijit/_Calendar.js` / `dijit/Calendar.js` | `ImageSoftNameFix` stages `fileresource` too |
 | Picture/button hidewhen | `form` / `subform` / `page` | `<code event='hidewhen'>` under `<picture>`/`<button>` → importer 6942 | `PictureDxlFix` strips those code children (pardef hidewhen kept) |
-| Exact-title dups vs paren soft | `form` / `view` / … | Two notes with the **same** exact title share a soft key; staging+CREATE crashed Domino (dircat5 `$fmMiniSwitcher`×2) | `ParenSoftNameFix` stages only when **distinct** exact titles share a soft key (`(Name)`↔`Name`) |
+| Exact-title dups vs paren soft | `form` / `view` / … | Two notes with the **same** exact title share a soft key; staging+CREATE crashed Domino when they were true copies | `ParenSoftNameFix` stages only when **distinct** exact titles share a soft key (`(Name)`↔`Name`) |
+| Hide client variants | Named classic types (`form`, `frameset`, `page`, `view`, `folder`, `subform`, `agent`, `outline`, `navigator`, `scriptlibrary`, `sharedfield`, `sharedcolumn`, `image`) | Same title, different Designer hide flags (Notes / Web / Mobile → DXL `hide=…`) → UPSERT keeps one (`missingDup`) | `HideVariantFix`: UPSERT first under real title; stage rest; `Document.copyToDatabase` + UNID `REPLACE` body; delete staging |
 | View lookup | `view` | Folder-style names (`_Admin\…`) not found via `getView(name)` after import | Alias + title scan fallback in `DesignElementImport` |
 | View `$Readers` | `view` / `folder` | Source role readers → note missing/`0x1` on fresh NSF | `ViewDxlFix.prepareIncomingDxl` strips `$Readers` |
 | DNT Begin w/o End | `form` / `subform` / `page` | `REM {DNT Begin}; …` without End → importer 1301 | `FormulaDxlFix.prepareIncomingDxl` strips unmatched Begin |
@@ -109,7 +110,7 @@ Full corpus with `CompareMode=presence` (second export + type|name key match): *
 | `ias_servers` | 87 | 86 | 1 → **0** | **0.26.16:** skip empty `$ReplFormula` / `REPLFORMULA` class; outline-image dups remain informational. |
 | `mail145` | 9 → **2** | 2 | 7 → **0** | **0.26.14/16 green:** alias + image soft-name + paren form/subform staging (`CREATE`). |
 | `decsadm` / `dominodla` | — | — | paren views → **0** | **0.26.16:** `ParenSoftNameFix` + `CREATE` import for staged `(Name)`/`Name` pairs. |
-| `dircat5` | — | 7 | Person hidewhen → **0** | **0.26.17:** exact-dup titles no longer paren-staged; `PictureDxlFix`. Remaining `missingDup` = `$fm*` / frameset / page pairs. Frameset size assert may still fire (Domino rewrite). |
+| `dircat5` | — | 7 → **0** | Person hidewhen → **0** | **HideVariantFix:** Notes/Web hide pairs (`$fm*` / frameset / page) survive via clone+UNID replace. |
 
 `smoke-dxl-roundtrip.ps1` now reports `missingAbsentCount` / `missingDupCount`. Bulk fail for presence uses **absent only**.
 
@@ -129,10 +130,10 @@ Full corpus with `CompareMode=presence` (second export + type|name key match): *
 
 1. **Must:** `importFailed=0` on the default corpus (excluding Domino-broken). **Met.**
 2. **Presence KPI:** `missingAbsentCount=0` (unique type\|name gone after RT). **Met on 0.26.17 (111 NSF).** `missingDupCount` is informational (source had 2+ notes with the same key; Domino keeps one).
-3. **Frameset size assert:** `FramesetDxlFix` sets JNX orientation from DXL `columns`/`rows`, re-applies sizes, and re-UPSERTs after sign. Smoke compares unique frameset names against **any** source size variant (source dups). Former ~10-NSF assert set is green on 0.26.18 lab retest; presence/import still do not hard-fail on residual Domino rewrite (`CompareMode=full` does).
-4. **Not yet a bar:** `CompareMode=full` / `dxlIdentical` (Domino rewrite noise). Use `/diff` / `DesignDiff` for normalized semantic compare later.
+3. **Frameset size assert:** `FramesetDxlFix` sets JNX orientation from DXL `columns`/`rows`, re-applies sizes, and re-UPSERTs after sign. Smoke compares unique frameset names against **any** source size variant (source dups). Former ~10-NSF assert set is green on 0.26.18 lab retest; presence/import still do not hard-fail on residual Domino rewrite.
+4. **`CompareMode=full` / `dxlIdentical`:** normalized DXL identity via `tools/Normalize-Dxl.ps1` (kept in sync with `DesignDiff.normalizeForDiff`). Strips Domino rewrite noise (noteinfo/revisions/designchange/rundata, attr reorder, pardef remap, opaque `compositedata`/`rawitemdata`, datetimeformat expansion, …). **ACL** and **frameset** DXL identity are skipped (ACL policy rewrite on import; frameset nesting rebuilt on sign — covered by presence + size assert). Full smoke **hard-fails** on `dxl_changed>0`. Lab green on seed, bookmark (669), dircat5, activity.
 
-**Soft-identity lessons (0.26.14–0.26.17):** Domino collapses notes that look distinct in Designer but share a soft key — shared `|` aliases, `(Name)`↔`Name`, or underscore/case image/file titles. Fixes stage under a unique name (often `CREATE`), then rename in-place via `$TITLE` / `setTitle` so both survive. Exact same-title duplicates must **not** be staged (missingDup only). Chunked import needs NSF `claimsFrom` so later chunks do not overwrite earlier notes.
+**Soft-identity lessons (0.26.14–0.26.17):** Domino collapses notes that look distinct in Designer but share a soft key — shared `|` aliases, `(Name)`↔`Name`, or underscore/case image/file titles. Fixes stage under a unique name (often `CREATE`), then rename in-place via `$TITLE` / `setTitle` so both survive. Exact same-title copies with the **same** hide flags must **not** be staged (true `missingDup`). Same title with **different** Notes/Web/Mobile hide flags is handled by `HideVariantFix` (`copyToDatabase` + UNID `REPLACE`). Pipeline order: Alias → Image → Paren → Hide. Multi-fix: Alias must not reintroduce a dropped token as `alias=name` when `name` was the collision; Hide must not restore a shared alias onto the cloned sibling. Chunked import needs NSF `claimsFrom` so later chunks do not overwrite earlier notes.
 
 **OpenNTF probe-first (same day):** GitHub catalog refresh → download/probe → promote only on new/rare signal. Promoted `rt_ext_TodoBootstrap4` (`rare:theme`); presence green. `webdavconfig` probed (no promote; presence green on probe NSF). `xpagesFusion` skipped — Domino cannot open the GitHub raw NSF. Tooling: `tools/openntf-probe-first.ps1` (safe JSON array read/write; strict promoteRecommended; scalar `nsfPath` for VBS).
 
@@ -144,7 +145,7 @@ Earlier stratified/per-element probe: `ignore/roundtrip-advanced-results.json`. 
 
 | Layer | What |
 | --- | --- |
-| Unit | `FramesetDxlFixTest`, `TableDxlFixTest`, `ViewDxlFixTest`, `FormulaDxlFixTest`, `HollowDxlExportTest`, `DxlImportFixesTest`, `AliasCollisionFixTest`, `ImageSoftNameFixTest`, `ParenSoftNameFixTest`, `PictureDxlFixTest` |
+| Unit | `FramesetDxlFixTest`, `TableDxlFixTest`, `ViewDxlFixTest`, `FormulaDxlFixTest`, `HollowDxlExportTest`, `DxlImportFixesTest`, `AliasCollisionFixTest`, `ImageSoftNameFixTest`, `ParenSoftNameFixTest`, `PictureDxlFixTest`, `HideVariantFixTest` |
 | Live (default) | `tools/smoke-dxl-roundtrip.ps1` — **bulk** `GET /export` → chunked `PUT /import` (fresh target); `-CompareMode import` (acceptance) / `presence` (re-export key match) / `full` (normalized DXL). Multi-app: `tools/run-bulk-roundtrip-advanced.ps1` (`-CompareMode`, `-SkipCompleted`). Long runs: `tools/watch-roundtrip-progress.ps1` (**120 s** default). |
 | Broader smoke | `tools/smoke-kyber-api.ps1` still export/imports a full smoked NSF |
 
@@ -152,7 +153,7 @@ Do **not** use per-element HTTP for full-app fidelity — it is slow. Bulk impor
 
 **Typed CRUD and special names:** Vert.x/KEEP returns **404** when `(…)` (and similar) appear **raw** in a path segment. Proper percent-encoding (`%28`/`%29`) works; `.NET`/`EscapeDataString` does **not** encode parentheses. Prefer **`GET|PUT|DELETE /named/{type}?nsfPath=&name=`** for those Domino titles (e.g. subform `(SignatureOption)`). Path `/…/{name}` remains fine for ordinary names.
 
-**How to read the report:** `assert_fail` (frameset sizes) fails the script. `importFailed` is a real import gap. For `presence`/`full`, prefer **`missingAbsent`** (type\|name gone) over raw `missing`; **`missingDup`** means the source exported the same key more than once and Domino collapsed to one note. `extra` often includes blank-chrome notes (`$MainFrameset`, …) created with a new NSF. `dxl_changed` is common — Domino rewrites DXL on import/sign; use it for triage, not as a hard fail.
+**How to read the report:** `assert_fail` (frameset sizes) fails the script in `CompareMode=full` (presence/import report it only). `importFailed` is a real import gap. For `presence`/`full`, prefer **`missingAbsent`** (type\|name gone) over raw `missing`; **`missingDup`** means the source exported the same key more than once and Domino collapsed to one note. `extra` often includes blank-chrome notes (`$MainFrameset`, `$DBIcon`, …) created with a new NSF. In `CompareMode=full`, **`dxl_changed` is a hard fail** after `Normalize-Dxl` (Domino rewrite noise should already be stripped).
 
 **Alias collision:** Domino matches import by name or any alias token. Bulk import runs `AliasCollisionFix.prepareBatch` (all `\|` tokens + NSF claims for chunked imports) so shared aliases do not collapse notes (doclib8xl `MainFrameset*`; mail145 paren forms / `CalendarFS`). Smoke still flags `frameset_missing_after_import` if a name is absent after import.
 

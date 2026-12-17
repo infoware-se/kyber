@@ -82,4 +82,41 @@ class DesignDiffTest {
     assertFalse(n.contains("unid"));
     assertFalse(n.contains("DesignerBuild"));
   }
+
+  @Test
+  void normalizeStripsNoteinfoLogentryAndScriptName() {
+    String left =
+        "<form name='A'><noteinfo><created><datetime>20260101T000000,00+01</datetime></created>"
+            + "</noteinfo><body>Hi</body></form>";
+    String right =
+        "<form name='A'><noteinfo><created><datetime>20261217T120000,00+01</datetime></created>"
+            + "</noteinfo><item name='$$ScriptName'><text>A</text></item><body>Hi</body></form>";
+    assertEquals(DesignDiff.normalizeForDiff(left), DesignDiff.normalizeForDiff(right));
+    String aclLeft =
+        "<acl><logentry>2026/01/01 added X</logentry><aclentry name='-Default-'/></acl>";
+    String aclRight =
+        "<acl><logentry>2026/12/17 added X</logentry><aclentry name='-Default-'/></acl>";
+    assertEquals(DesignDiff.normalizeForDiff(aclLeft), DesignDiff.normalizeForDiff(aclRight));
+  }
+
+  @Test
+  void normalizeRemapsPardefIdsAndCompositeCounters() {
+    String left =
+        "<form><compositedata afterparcount='7' prevtype='1'/><pardef id='4'/><par def='4'>X</par></form>";
+    String right =
+        "<form><compositedata afterparcount='6' prevtype='9'/><pardef id='9'/><par def='9'>X</par></form>";
+    assertEquals(DesignDiff.normalizeForDiff(left), DesignDiff.normalizeForDiff(right));
+  }
+
+  @Test
+  void normalizeStripsOpaqueBinaryAndDatetimeExpansion() {
+    String left =
+        "<form><field type='datetime'><datetimeformat date='yearmonthday' show='datetime'/>"
+            + "</field><rawitemdata type='14'>AAAA</rawitemdata></form>";
+    String right =
+        "<form><field type='datetime'><datetimeformat date='yearmonthday' dayformat='twodigitday'"
+            + " preference='usersetting' show='datetime'/></field>"
+            + "<rawitemdata type='14'>BBBB</rawitemdata></form>";
+    assertEquals(DesignDiff.normalizeForDiff(left), DesignDiff.normalizeForDiff(right));
+  }
 }

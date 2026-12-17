@@ -153,24 +153,50 @@ public class ImportDesign extends KyberRequest {
             || importTypes.contains("folder")
             || importTypes.contains("form")
             || importTypes.contains("subform");
+    boolean hideVariants = importTypes.stream().anyMatch(HideVariantFix::supportsType);
     List<JsonObject> ordered =
-        ParenSoftNameFix.prepareBatch(
-            ImageSoftNameFix.prepareBatch(
-                AliasCollisionFix.prepareBatch(
-                    DesignElementImport.sortForImport(elements),
-                    AliasCollisionFix.claimsFrom(db, importTypes)),
-                softImages || softFiles
-                    ? ImageSoftNameFix.softClaimsFrom(db, softImages, softFiles)
-                    : Map.of()),
-            softParens ? ParenSoftNameFix.softClaimsFrom(db, importTypes) : Map.of());
+        HideVariantFix.prepareBatch(
+            ParenSoftNameFix.prepareBatch(
+                ImageSoftNameFix.prepareBatch(
+                    AliasCollisionFix.prepareBatch(
+                        DesignElementImport.sortForImport(elements),
+                        AliasCollisionFix.claimsFrom(db, importTypes)),
+                    softImages || softFiles
+                        ? ImageSoftNameFix.softClaimsFrom(db, softImages, softFiles)
+                        : Map.of()),
+                softParens ? ParenSoftNameFix.softClaimsFrom(db, importTypes) : Map.of()),
+            hideVariants ? HideVariantFix.hideClaimsFrom(db, importTypes) : Map.of());
+    int hideVariantStaged = 0;
+    int hideVariantCandidates = 0;
+    for (JsonObject el : ordered) {
+      if (el == null) {
+        continue;
+      }
+      if (HideVariantFix.supportsType(el.getString("type", ""))) {
+        hideVariantCandidates++;
+      }
+      if (HideVariantFix.needsFinalize(el)) {
+        hideVariantStaged++;
+      }
+    }
+    KyberLog.info(
+        LOG,
+        "hide-variant candidates="
+            + hideVariantCandidates
+            + " staged="
+            + hideVariantStaged
+            + " nsf="
+            + KyberLog.nsf(db));
     JsonArray results = new JsonArray();
     int ok = 0;
     int failed = 0;
     String aclError = null;
-    // Paren finalize must run after all staged imports in the chunk: getView("(x)") soft-matches
-    // a bare sibling, so renaming mid-loop can collapse the pair. Images finalize immediately.
+    // Paren/hide-variant finalize must run after all staged imports in the chunk: soft-match /
+    // title lookup can collapse siblings if we rename mid-loop. Images finalize immediately.
     List<JsonObject> parenFinalize = new ArrayList<>();
     List<Integer> parenFinalizeResultIdx = new ArrayList<>();
+    List<JsonObject> hideFinalize = new ArrayList<>();
+    List<Integer> hideFinalizeResultIdx = new ArrayList<>();
     for (JsonObject el : ordered) {
       String type = el.getString("type", "");
       String dxl = el.getString("dxl", "");
@@ -186,9 +212,10 @@ public class ImportDesign extends KyberRequest {
           one =
               DesignElementImport.deleteOne(db, type, el.getString("name"));
         } else {
-          // Paren-staged views must CREATE: UPSERT soft-matches (Name)↔Name and replaces the sibling.
+          // Staged soft-name / hide-variant notes must CREATE: UPSERT matches by title and
+          // replaces the sibling.
           DxlDesignPatch.Mode mode =
-              ParenSoftNameFix.needsFinalize(el)
+              ParenSoftNameFix.needsFinalize(el) || HideVariantFix.needsFinalize(el)
                   ? DxlDesignPatch.Mode.CREATE
                   : DxlDesignPatch.Mode.UPSERT;
           one =
@@ -202,12 +229,18 @@ public class ImportDesign extends KyberRequest {
                   el.getString("name"));
           ImageSoftNameFix.finalizeIfStaged(db, el);
           String finalName = el.getString(ImageSoftNameFix.FINAL_NAME);
-          if (finalName != null && !finalName.isBlank()) {
+          if (finalName != null
+              && !finalName.isBlank()
+              && !HideVariantFix.needsFinalize(el)
+              && !ParenSoftNameFix.needsFinalize(el)) {
             one.put("name", finalName);
           }
           if (ParenSoftNameFix.needsFinalize(el)) {
             parenFinalize.add(el);
             parenFinalizeResultIdx.add(results.size());
+          } else if (HideVariantFix.needsFinalize(el)) {
+            hideFinalize.add(el);
+            hideFinalizeResultIdx.add(results.size());
           }
         }
         results.add(one);
@@ -298,6 +331,45 @@ public class ImportDesign extends KyberRequest {
         }
       }
     }
+    for (int i = 0; i < hideFinalize.size(); i++) {
+      JsonObject el = hideFinalize.get(i);
+      try {
+        HideVariantFix.finalizeIfStaged(importer, db, el);
+        String finalName = el.getString(HideVariantFix.FINAL_NAME);
+        if (finalName != null && !finalName.isBlank()) {
+          int ri = hideFinalizeResultIdx.get(i);
+          if (ri >= 0 && ri < results.size()) {
+            results.getJsonObject(ri).put("name", finalName);
+          }
+        }
+      } catch (Exception e) {
+        failed++;
+        ok = Math.max(0, ok - 1);
+        String message = e.getMessage() == null ? e.toString() : e.getMessage();
+        KyberLog.warn(
+            LOG,
+            "import hide-variant finalize failed nsf="
+                + target
+                + " type="
+                + el.getString("type", "")
+                + " name="
+                + el.getString("name", "")
+                + " → "
+                + el.getString(HideVariantFix.FINAL_NAME, "")
+                + " "
+                + message);
+        int ri = hideFinalizeResultIdx.get(i);
+        if (ri >= 0 && ri < results.size()) {
+          results.set(
+              ri,
+              new JsonObject()
+                  .put("success", false)
+                  .put("type", el.getString("type", ""))
+                  .put("name", el.getString("name"))
+                  .put("message", message));
+        }
+      }
+    }
 
     if (hasAcl && aclError != null) {
       throw new KeepExceptionWrongDataRequest("ACL import failed: " + aclError);
@@ -352,6 +424,7 @@ public class ImportDesign extends KyberRequest {
                 db)
             .put("imported", ok)
             .put("failed", failed)
+            .put("hideVariantStaged", hideVariantStaged)
             .put("aclApplied", hasAcl)
             .put("results", results)
             .put("compile", compile);

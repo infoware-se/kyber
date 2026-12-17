@@ -185,8 +185,13 @@ final class AliasCollisionFix {
       }
       String name = names.get(i);
       if (remaining.isEmpty()) {
-        // Keep a single non-colliding alias so Domino still has a stable secondary key.
-        el.put("dxl", DesignDxl.withAlias(dxl, name.isEmpty() ? null : name));
+        // Prefer name as a secondary key only when it does not reintroduce a dropped token
+        // (same-title Notes/Web hide pairs often share name==alias; putting name back collapses).
+        String fallback = null;
+        if (!name.isEmpty() && !dropLower.contains(name.toLowerCase(Locale.ROOT))) {
+          fallback = name;
+        }
+        el.put("dxl", DesignDxl.withAlias(dxl, fallback));
       } else {
         el.put("dxl", DesignDxl.withAlias(dxl, String.join("|", remaining)));
       }
