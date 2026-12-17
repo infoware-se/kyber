@@ -35,19 +35,30 @@ final class DesignDxl {
 
   /** Root {@code alias} attribute when present (views/folders often use {@code Name\\Folder}). */
   static String rootAlias(String dxl) {
+    List<String> tokens = rootAliasTokens(dxl);
+    return tokens.isEmpty() ? null : tokens.get(0);
+  }
+
+  /**
+   * All tokens from the root {@code alias} attribute ({@code |} separated). Domino matches import
+   * identity on any token, not only the first.
+   */
+  static List<String> rootAliasTokens(String dxl) {
     if (dxl == null || dxl.isBlank()) {
-      return null;
+      return List.of();
     }
     try {
       Element root = parseRoot(dxl);
       String alias = root.getAttribute("alias");
       if (alias == null || alias.isBlank()) {
-        return null;
+        return List.of();
       }
-      int pipe = alias.indexOf('|');
-      return (pipe >= 0 ? alias.substring(0, pipe) : alias).trim();
+      return Arrays.stream(alias.split("\\|", -1))
+          .map(String::trim)
+          .filter(s -> !s.isEmpty())
+          .collect(Collectors.toList());
     } catch (Exception e) {
-      return null;
+      return List.of();
     }
   }
 

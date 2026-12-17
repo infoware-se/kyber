@@ -188,9 +188,42 @@ final class BulkOnlyNotes {
     }
   }
 
-  /** Replication formulas are not application design; Domino export/import is not reliable. */
+  /**
+   * Replication formulas are not application design; Domino export/import is not reliable. Prefer
+   * {@link DocumentClass#REPLFORMULA}; also treat any note that carries {@code $ReplFormula} (even
+   * empty text) as a formula — empty values make {@code itemText}/{@code hasItem} unreliable on
+   * some JNX builds, so fall back to {@link Document#allItems()}.
+   */
   private static boolean isReplicationFormula(Document doc) {
-    return itemText(doc, "$ReplFormula") != null;
+    try {
+      Set<DocumentClass> classes = doc.getDocumentClass();
+      if (classes != null && classes.contains(DocumentClass.REPLFORMULA)) {
+        return true;
+      }
+    } catch (Exception ignored) {
+      // fall through
+    }
+    try {
+      if (doc.hasItem("$ReplFormula")) {
+        return true;
+      }
+    } catch (Exception ignored) {
+      // fall through
+    }
+    try {
+      return doc.allItems()
+          .anyMatch(
+              item -> {
+                try {
+                  String n = item.getName();
+                  return n != null && n.equalsIgnoreCase("$ReplFormula");
+                } catch (Exception e) {
+                  return false;
+                }
+              });
+    } catch (Exception ignored) {
+      return false;
+    }
   }
 
   private static boolean isHandledElsewhere(Document doc) {

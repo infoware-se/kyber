@@ -1,11 +1,13 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.vertx.core.json.JsonObject;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class AliasCollisionFixTest {
@@ -27,9 +29,7 @@ class AliasCollisionFixTest {
     JsonObject notes =
         new JsonObject()
             .put("type", "frameset")
-            .put(
-                "name",
-                "MainFrameset Notes")
+            .put("name", "MainFrameset Notes")
             .put(
                 "dxl",
                 "<frameset name='MainFrameset Notes' alias='MainFrameset'></frameset>");
@@ -69,5 +69,78 @@ class AliasCollisionFixTest {
     List<JsonObject> out = AliasCollisionFix.prepareBatch(List.of(a, b));
     assertEquals("AliasA", DesignDxl.rootAlias(out.get(0).getString("dxl")));
     assertEquals("AliasB", DesignDxl.rootAlias(out.get(1).getString("dxl")));
+  }
+
+  @Test
+  void prepareBatchUniquifiesSharedPipeTokenNotOnlyFirst() {
+    // Domino matches any alias token; first-token-only grouping misses this pair.
+    JsonObject multi =
+        new JsonObject()
+            .put("type", "form")
+            .put(
+                "dxl",
+                "<form name='(wNonDelivery Report)' alias='DeliveryReport|NonDelivery Report'></form>");
+    JsonObject single =
+        new JsonObject()
+            .put("type", "form")
+            .put("dxl", "<form name='(NonDelivery Report)' alias='NonDelivery Report'></form>");
+
+    List<JsonObject> out = AliasCollisionFix.prepareBatch(List.of(multi, single));
+    List<String> multiTokens = DesignDxl.rootAliasTokens(out.get(0).getString("dxl"));
+    List<String> singleTokens = DesignDxl.rootAliasTokens(out.get(1).getString("dxl"));
+    assertFalse(
+        multiTokens.stream().anyMatch(t -> t.equalsIgnoreCase("NonDelivery Report"))
+            && singleTokens.stream().anyMatch(t -> t.equalsIgnoreCase("NonDelivery Report")),
+        "both notes must not keep the shared NonDelivery Report token");
+    assertTrue(
+        multiTokens.contains("DeliveryReport")
+            || multiTokens.stream().anyMatch(t -> t.equalsIgnoreCase("(wNonDelivery Report)")),
+        "non-colliding DeliveryReport (or name fallback) should remain on the multi-alias form");
+  }
+
+  @Test
+  void prepareBatchStripsAliasClaimedByPriorChunkInNsf() {
+    JsonObject web =
+        new JsonObject()
+            .put("type", "frameset")
+            .put("name", "WebInteriorCalendarFS")
+            .put(
+                "dxl",
+                "<frameset name='WebInteriorCalendarFS' alias='CalendarFS'></frameset>");
+    Map<String, String> claimed = Map.of("frameset\0calendarfs", "CalendarFS");
+
+    List<JsonObject> out = AliasCollisionFix.prepareBatch(List.of(web), claimed);
+    assertEquals(
+        "WebInteriorCalendarFS",
+        DesignDxl.rootAlias(out.get(0).getString("dxl")),
+        "later chunk must not keep an alias already owned by an earlier NSF note");
+  }
+
+  @Test
+  void prepareBatchStripsAliasWhenAnotherBatchNameOwnsToken() {
+    JsonObject named =
+        new JsonObject()
+            .put("type", "form")
+            .put("dxl", "<form name='Reply'></form>");
+    JsonObject aliased =
+        new JsonObject()
+            .put("type", "form")
+            .put(
+                "dxl",
+                "<form name='(wReply With History)' alias='ReplyWithHistory|Reply with History|Reply'></form>");
+
+    List<JsonObject> out = AliasCollisionFix.prepareBatch(List.of(named, aliased));
+    List<String> tokens = DesignDxl.rootAliasTokens(out.get(1).getString("dxl"));
+    assertFalse(
+        tokens.stream().anyMatch(t -> t.equalsIgnoreCase("Reply")),
+        "alias Reply must not collide with form name Reply");
+    assertTrue(tokens.stream().anyMatch(t -> t.equalsIgnoreCase("ReplyWithHistory")));
+  }
+
+  @Test
+  void rootAliasTokensSplitsPipeSeparatedAttribute() {
+    String dxl = "<form name='(wMemo)' alias='AlternateMemo|Memo'></form>";
+    assertEquals(List.of("AlternateMemo", "Memo"), DesignDxl.rootAliasTokens(dxl));
+    assertEquals("AlternateMemo", DesignDxl.rootAlias(dxl));
   }
 }

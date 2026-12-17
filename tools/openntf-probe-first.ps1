@@ -114,18 +114,59 @@ function Format-TypeHist($hist) {
   ($hist.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ", "
 }
 
+<#
+  PS 5.1 ConvertFrom-Json / ConvertTo-Json quirks this script hit in production:
+  - single-element JSON arrays deserialize as one object (not Object[])
+  - piping an array to ConvertTo-Json can wrap as { value: [...], Count: N }
+  - "$arrayVar" joins elements with spaces → VBS GetDatabase got two paths at once
+#>
+function Read-JsonArray([string]$Path) {
+  if (-not (Test-Path $Path)) { return @() }
+  $parsed = [IO.File]::ReadAllText($Path) | ConvertFrom-Json
+  $queue = New-Object System.Collections.Generic.Queue[object]
+  $items = New-Object System.Collections.Generic.List[object]
+  $queue.Enqueue($parsed)
+  while ($queue.Count -gt 0) {
+    $node = $queue.Dequeue()
+    if ($null -eq $node) { continue }
+    if ($node -is [System.Array]) {
+      foreach ($x in $node) { $queue.Enqueue($x) }
+      continue
+    }
+    # Corrupted wrapper from `$arr | ConvertTo-Json` → { value: [...], Count: N }
+    $names = @($node.PSObject.Properties.Name)
+    if (($names -contains "value") -and ($names -notcontains "id") -and ($names -notcontains "nsfPath")) {
+      $queue.Enqueue($node.value)
+      continue
+    }
+    [void]$items.Add($node)
+  }
+  # Return List (not Object[]) so PS 5.1 does not unwrap a single row, and does not
+  # nest a multi-row array behind unary-comma (which made callers see Count=1).
+  return $items
+}
+
+function Write-JsonArray([string]$Path, $Items) {
+  $arr = @($Items)
+  # -InputObject keeps a true JSON array (including 0/1 element); never pipe the array.
+  $json = ConvertTo-Json -InputObject $arr -Depth 8
+  [IO.File]::WriteAllText($Path, $json, [Text.UTF8Encoding]::new($false))
+}
+
+function Test-PromoteRecommended($row) {
+  # Strict bool — string "False" is truthy in PowerShell and previously matched wrongly.
+  if ($null -eq $row) { return $false }
+  $v = $row.promoteRecommended
+  if ($v -is [bool]) { return $v }
+  if ($v -is [int] -or $v -is [long]) { return $v -ne 0 }
+  $s = [string]$v
+  return $s -eq "true" -or $s -eq "True" -or $s -eq "1"
+}
+
 if (-not (Test-Path $CatalogPath)) {
   throw "Missing catalog $CatalogPath"
 }
-# PS 5.1: force array — ConvertFrom-Json can yield a single object for 1-element arrays;
-# also unwrap via .Count on Object[].
-$catalogJson = [IO.File]::ReadAllText($CatalogPath)
-$catalogParsed = $catalogJson | ConvertFrom-Json
-if ($catalogParsed -is [System.Array]) {
-  $catalog = @($catalogParsed)
-} else {
-  $catalog = @($catalogParsed)
-}
+$catalog = @(Read-JsonArray $CatalogPath)
 Write-Host ("Catalog rows: {0} from {1}" -f $catalog.Count, $CatalogPath)
 
 if ($RefreshCatalogFromGitHub) {
@@ -159,7 +200,7 @@ if ($RefreshCatalogFromGitHub) {
       Write-Host "  + $slug ($($row.repo))"
     }
   }
-  $catalog | ConvertTo-Json -Depth 6 | Set-Content $CatalogPath -Encoding UTF8
+  Write-JsonArray $CatalogPath $catalog
   Write-Host "Catalog now $($catalog.Count) rows → $CatalogPath"
 }
 
@@ -342,27 +383,38 @@ WScript.Echo "OK $probeNsf title=[" & dst.Title & "]"
 }
 
 if ($Promote) {
-  if (-not (Test-Path $ReportPath) -and $report.Count -eq 0) {
+  if (-not (Test-Path $ReportPath) -and @($report).Count -eq 0) {
     throw "No report to promote — run -Probe first"
   }
-  if ($report.Count -eq 0) {
-    $report = @(Get-Content $ReportPath -Raw | ConvertFrom-Json)
+  if (@($report).Count -eq 0) {
+    $report = @(Read-JsonArray $ReportPath)
   }
-  $extCopies = @()
-  if (Test-Path $ExtCopiesPath) {
-    $extParsed = [IO.File]::ReadAllText($ExtCopiesPath) | ConvertFrom-Json
-    if ($extParsed -is [System.Array]) { $extCopies = @($extParsed) }
-    else { $extCopies = @($extParsed) }
+  $extCopies = New-Object System.Collections.Generic.List[object]
+  foreach ($e in @(Read-JsonArray $ExtCopiesPath)) {
+    [void]$extCopies.Add($e)
   }
   $existingPaths = @{}
   foreach ($e in $extCopies) {
-    $p = $e.nsfPath; if (-not $p) { $p = $e.nsf }
+    $p = [string]$e.nsfPath
+    if (-not $p) { $p = [string]$e.nsf }
     if ($p) { $existingPaths[$p] = $true }
   }
 
-  foreach ($row in @($report | Where-Object { $_.promoteRecommended -and $_.status -eq "probed" })) {
-    $id = $row.id
-    $srcProbe = $row.nsfPath
+  $toPromote = @($report | Where-Object {
+      (Test-PromoteRecommended $_) -and [string]$_.status -eq "probed"
+    })
+  foreach ($row in $toPromote) {
+    # Force scalars — "$array" in a VBS here-string joins with spaces and breaks GetDatabase.
+    $id = [string]$row.id
+    $srcProbe = [string]$row.nsfPath
+    if ([string]::IsNullOrWhiteSpace($id) -or [string]::IsNullOrWhiteSpace($srcProbe)) {
+      Write-Host "PROMOTE skip bad row id=[$id] nsfPath=[$srcProbe]"
+      continue
+    }
+    if ($srcProbe -match "\s") {
+      Write-Host "PROMOTE skip multi-path nsfPath=[$srcProbe]"
+      continue
+    }
     $destExt = "$Folder\rt_ext_$id.nsf"
     if ($existingPaths.ContainsKey($destExt)) {
       Write-Host "PROMOTE skip exists $destExt"
@@ -381,7 +433,7 @@ On Error GoTo 0
 Set src = session.GetDatabase("$Server", "$srcProbe")
 If Not src.IsOpen Then Call src.Open("", "")
 If Not src.IsOpen Then
-  WScript.Echo "FAIL open $srcProbe"
+  WScript.Echo "FAIL open $srcProbe err=" & Err.Description
   WScript.Quit 2
 End If
 Set dst = src.CreateFromTemplate("$Server", "$destExt", False)
@@ -398,22 +450,29 @@ WScript.Echo "OK $destExt"
     $out = & cscript //nologo $vbsPath 2>&1 | Out-String
     Write-Host $out.Trim()
     if ($out -match "^OK " -or $out -match "^EXISTS ") {
-      $extCopies += [pscustomobject]@{
+      [void]$extCopies.Add([pscustomobject]@{
         nsfPath = $destExt
         origin = "openntf"
         promotedFrom = $srcProbe
-        reason = $row.reason
-        types = $row.types
-      }
+        reason = [string]$row.reason
+        types = [string]$row.types
+      })
       $existingPaths[$destExt] = $true
-      # archive source file under external-ntf root if from candidates
-      if ($row.file -and (Test-Path $row.file)) {
-        $arch = Join-Path $ExtDir ([IO.Path]::GetFileName($row.file))
-        if (-not (Test-Path $arch)) { Copy-Item $row.file $arch -Force }
+      if ($row.file -and (Test-Path ([string]$row.file))) {
+        $arch = Join-Path $ExtDir ([IO.Path]::GetFileName([string]$row.file))
+        if (-not (Test-Path $arch)) { Copy-Item ([string]$row.file) $arch -Force }
       }
+      # Mark catalog row so a later -Download/-Probe does not reprocess.
+      foreach ($c in $catalog) {
+        if ([string]$c.id -eq $id) {
+          $c.alreadyHave = $true
+          $c.note = "Promoted $destExt ($([string]$row.reason))"
+        }
+      }
+      Write-JsonArray $CatalogPath $catalog
     }
   }
-  $extCopies | ConvertTo-Json -Depth 6 | Set-Content $ExtCopiesPath -Encoding UTF8
+  Write-JsonArray $ExtCopiesPath $extCopies.ToArray()
   Write-Host "Updated $ExtCopiesPath ($($extCopies.Count) rows)"
 
   $srcLines = @()
@@ -422,19 +481,19 @@ WScript.Echo "OK $destExt"
   if ($srcLines -notcontains $banner.Trim()) {
     Add-Content $SourcesPath $banner
   }
-  foreach ($row in @($report | Where-Object { $_.promoteRecommended })) {
-    $line = "- $($row.id): $($row.repo) $($row.url) — $($row.reason)"
+  foreach ($row in $toPromote) {
+    $line = "- $([string]$row.id): $([string]$row.repo) $([string]$row.url) — $([string]$row.reason)"
     Add-Content $SourcesPath $line
   }
 }
 
-if ($report.Count -gt 0) {
-  $report | ConvertTo-Json -Depth 6 | Set-Content $ReportPath -Encoding UTF8
+if (@($report).Count -gt 0) {
+  Write-JsonArray $ReportPath $report
   Write-Host ""
   Write-Host "======== PROBE REPORT ========"
   $report | Select-Object id, status, elements, newTypes, rareTypes, promoteRecommended, reason |
     Format-Table -AutoSize | Out-String | Write-Host
   Write-Host "Wrote $ReportPath"
-  $prom = @($report | Where-Object { $_.promoteRecommended }).Count
-  Write-Host "promoteRecommended=$prom / $($report.Count)"
+  $prom = @($report | Where-Object { Test-PromoteRecommended $_ }).Count
+  Write-Host "promoteRecommended=$prom / $(@($report).Count)"
 }

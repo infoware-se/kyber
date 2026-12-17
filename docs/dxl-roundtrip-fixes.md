@@ -23,11 +23,16 @@ Registered `DxlImportFixes` / `prepareIncoming` first; related in-import cleanup
 | Tablerow orphans | `subform` / `form` / `page` | Export puts `<par>` / `<compositedata>` under `<tablerow>`; importer error 6922 | `TableDxlFix.prepareIncomingDxl` wraps orphans in `<tablecell>` (skips rows that contain nested `<table>`) |
 | Empty tablerow | `subform` / `form` / `page` | Rowspan placeholders as `<tablerow/>` → "Expected end of tag tablerow" (mail `SignatureOption*`) | `TableDxlFix.prepareIncomingDxl` expands to `<tablerow></tablerow>` |
 | Template ACL gaps | `acl` | Template ACL DXL omits `-Default-` / `LocalDomainServers` → bulk import aborted | `DesignDxl.ensureProtectedAclEntries` in `DxlDesignPatch.importAcl` |
-| Replication formulas | `designnote` | `$ReplFormula` notes are not app design; RT find/sign fails | Skip export in `BulkOnlyNotes`; soft-warn if residual designnote missing after import |
+| Replication formulas | `designnote` | `$ReplFormula` notes are not app design; RT find/sign fails (incl. empty `$ReplFormula` text, e.g. ias_servers `CN=…`) | Skip export in `BulkOnlyNotes` via `hasItem("$ReplFormula")`; soft-warn if residual designnote missing after import |
+| Paren soft-name collapse | `view` / `folder` / `form` / `subform` | Titles equal after stripping one outer `(…)` pair + lowercasing (`(Activities)`/`Activities`) → DXL upsert keeps one | `ParenSoftNameFix`: stage under unique names, then in-place `$TITLE` rename (preserves `\|` aliases) |
+| File soft-name collapse | `fileresource` | Same soft identity as images (lower + strip `_`); e.g. `dijit/_Calendar.js` / `dijit/Calendar.js` | `ImageSoftNameFix` stages `fileresource` too |
+| Picture/button hidewhen | `form` / `subform` / `page` | `<code event='hidewhen'>` under `<picture>`/`<button>` → importer 6942 | `PictureDxlFix` strips those code children (pardef hidewhen kept) |
+| Exact-title dups vs paren soft | `form` / `view` / … | Two notes with the **same** exact title share a soft key; staging+CREATE crashed Domino (dircat5 `$fmMiniSwitcher`×2) | `ParenSoftNameFix` stages only when **distinct** exact titles share a soft key (`(Name)`↔`Name`) |
 | View lookup | `view` | Folder-style names (`_Admin\…`) not found via `getView(name)` after import | Alias + title scan fallback in `DesignElementImport` |
 | View `$Readers` | `view` / `folder` | Source role readers → note missing/`0x1` on fresh NSF | `ViewDxlFix.prepareIncomingDxl` strips `$Readers` |
 | DNT Begin w/o End | `form` / `subform` / `page` | `REM {DNT Begin}; …` without End → importer 1301 | `FormulaDxlFix.prepareIncomingDxl` strips unmatched Begin |
-| Shared alias collapse | named types (e.g. `frameset`) | Two notes share DXL `alias` → Domino import keeps one; typed GET 400 | `AliasCollisionFix.prepareBatch` before bulk import: keep original alias on one note, set others' alias to their `name` |
+| Shared alias collapse | named types (e.g. `frameset`, mail `form`) | Two notes share a DXL `alias` token (including a later `\|`-separated token, or a token already claimed by an earlier chunk / NSF note) → Domino import keeps one; presence `missingAbsent` | `AliasCollisionFix.prepareBatch` before bulk import: split all alias tokens, keep the colliding token on one note (prefer `name==token` / NSF owner), strip it from others; `claimsFrom(db)` so chunked PUT /import does not collapse across requests |
+| Image soft-name collapse | `image` | Titles equal after lowercasing + stripping `_` (e.g. `V14Folder_Grey.png` / `V14foldergrey.png`) → DXL upsert keeps one; source NSF can hold both | `ImageSoftNameFix`: stage under unique names, then in-place `$TITLE` rename (no DxlImporter); same path for `fileresource` |
 
 ### Live coverage set (2026-11-02)
 
@@ -78,11 +83,60 @@ Optional `-RefreshCatalogFromGitHub` merges NSF/NTF blobs from the OpenNTF GitHu
 - `dbicon` is a singleton (`GET`/`PUT /dbicon`); it is not a separate bulk type row (often appears as `image`).
 - `designnote` is bulk-only (no typed list/get/put/delete).
 - Mail `SignatureOption*` empty `<tablerow/>` is repaired by `TableDxlFix` (verified on `mail145` / `mailjrn` in live RT). Odd notes in shipped NTFs may still `importFailed` — keep them as regress signal; record outcomes under `ignore/roundtrip-bulk-*.json` / `ignore/roundtrip-all-domino-ntf-*.log`.
-- Full AllDominoNtf + OpenNTF-ext pass3 (**108** NSF): `failedOrImportIssues=5/108` (`ignore/roundtrip-bulk-summary.json`, log `ignore/roundtrip-all-domino-ntf-3.log`). Follow-ups (Kyber-side **verified green** on later per-NSF re-smoke):
+- Full AllDominoNtf + OpenNTF-ext pass3 (**108** NSF, **2026-11-02**, `CompareMode=import`): `failedOrImportIssues=5/108` (historical log `ignore/roundtrip-all-domino-ntf-3.log`). Follow-ups (Kyber-side **verified green** on later per-NSF re-smoke):
   - `rt_ext_sbtplayground` form `GlobalOptions` tablerow+`compositedata` **6922** → `TableDxlFix` on **form/page** (`prepareIncomingWrapsOrphanCompositedataInTablerow`); re-smoke `importFailed=0`.
   - `gadgetSnippets.js` / `profileNoPhoto-118px.png`: Domino DXLExporter returns **named shells with no payload** (or unimportable image shell). Bulk export omits them in `skipped[]` (`HOLLOW_DXL_SKIP`) — **source NSF unchanged**; hollow check on `scriptlibrary` / `imageresource` (`HollowDxlExportTest`). Re-smoke: sbtplayground / XPagesExt `importFailed=0` with fewer `sourceElements`.
   - `rt_ntf_teamrm145` PUT `/import` **408** → smoke retries 408/502/503; bulk runner default `-MaxElementsPerChunk 75` (re-smoke `importFailed=0`, 2976 elements).
   - `rt_ntf_cppfbws` export **0x1b38** (hidden design) and `rt_ntf_events4` **0x1b7a** (inconsistent data) — Domino/template; **not a Kyber DXL fix**. `tools/run-bulk-roundtrip-advanced.ps1` skips them by default (`-IncludeBrokenDominoNtf` to force).
+
+### Presence baseline (0.26.13, 2026-12-17)
+
+Full corpus with `CompareMode=presence` (second export + type|name key match): **110** NSF (Domino-broken skipped), summary in `ignore/roundtrip-bulk-summary.json`, resume log `ignore/roundtrip-presence-0.26.13-resume.log`.
+
+| Metric | Result |
+| --- | --- |
+| NSF | 110 |
+| `importFailed` rows | **0** |
+| NSF with raw `missing > 0` | **34** / 110 (76 with missing=0) |
+| Large clean | `teamrm145` missing=0 matched=2961 (~31 min) |
+
+**Triage (2026-12-17):** almost all large “path resource” gaps are **source duplicate titles**, not Kyber import loss.
+
+| NSF | Raw missing | `dup_collapse` | `absent` (true gap) | Notes |
+| --- | ---: | ---: | ---: | --- |
+| `dominoblog` | 280 | 278 → **6** | 2 → **0** | **0.26.16:** file soft-name staging; remaining `missingDup` are exact-title pairs. |
+| `pernames` | 89 | 89 | 0 | 279 `image` → 192 unique; 87 outline theme dup pairs. |
+| `ias_servers` | 87 | 86 | 1 → **0** | **0.26.16:** skip empty `$ReplFormula` / `REPLFORMULA` class; outline-image dups remain informational. |
+| `mail145` | 9 → **2** | 2 | 7 → **0** | **0.26.14/16 green:** alias + image soft-name + paren form/subform staging (`CREATE`). |
+| `decsadm` / `dominodla` | — | — | paren views → **0** | **0.26.16:** `ParenSoftNameFix` + `CREATE` import for staged `(Name)`/`Name` pairs. |
+| `dircat5` | — | 7 | Person hidewhen → **0** | **0.26.17:** exact-dup titles no longer paren-staged; `PictureDxlFix`. Remaining `missingDup` = `$fm*` / frameset / page pairs. Frameset size assert may still fire (Domino rewrite). |
+
+`smoke-dxl-roundtrip.ps1` now reports `missingAbsentCount` / `missingDupCount`. Bulk fail for presence uses **absent only**.
+
+**mail145 presence complete (0.26.14):** `missingAbsentCount=0`, `importFailed=0` (`ignore/roundtrip-bulk-rt_ntf_mail145-0.26.14.json`). `AliasCollisionFix` (all `\|` tokens + NSF claims) + `ImageSoftNameFix` (underscore/case soft titles).
+
+**Presence complete (0.26.17 deep re-run, 2026-12-17):** full corpus **111** NSF — Domino NTF copies + IAS + OpenNTF `rt_ext_*` (incl. `TodoBootstrap4`) + seed. Log: `ignore/roundtrip-presence-deep-0.26.17.log`.
+
+| Metric | Result |
+| --- | --- |
+| NSF | **111** (2 Domino-broken skipped) |
+| `importFailed` | **0** |
+| `missingAbsent` | **0** on every DONE line |
+| `missingDup` | informational only (e.g. `pernames` 89 outline-theme pairs) |
+| Real frameset `assertFail` strings | **0** in this pass |
+
+**Release bar (working definition)**
+
+1. **Must:** `importFailed=0` on the default corpus (excluding Domino-broken). **Met.**
+2. **Presence KPI:** `missingAbsentCount=0` (unique type\|name gone after RT). **Met on 0.26.17 (111 NSF).** `missingDupCount` is informational (source had 2+ notes with the same key; Domino keeps one).
+3. **Frameset size assert:** may still fire on some NSF after Domino rewrites `columns`/`rows`. Tracked but **not** a presence fail; `FramesetDxlFix` already re-applies sizes where JNX allows.
+4. **Not yet a bar:** `CompareMode=full` / `dxlIdentical` (Domino rewrite noise). Use `/diff` / `DesignDiff` for normalized semantic compare later.
+
+**Soft-identity lessons (0.26.14–0.26.17):** Domino collapses notes that look distinct in Designer but share a soft key — shared `|` aliases, `(Name)`↔`Name`, or underscore/case image/file titles. Fixes stage under a unique name (often `CREATE`), then rename in-place via `$TITLE` / `setTitle` so both survive. Exact same-title duplicates must **not** be staged (missingDup only). Chunked import needs NSF `claimsFrom` so later chunks do not overwrite earlier notes.
+
+**OpenNTF probe-first (same day):** GitHub catalog refresh → download/probe → promote only on new/rare signal. Promoted `rt_ext_TodoBootstrap4` (`rare:theme`); presence green. `webdavconfig` probed (no promote; presence green on probe NSF). `xpagesFusion` skipped — Domino cannot open the GitHub raw NSF. Tooling: `tools/openntf-probe-first.ps1` (safe JSON array read/write; strict promoteRecommended; scalar `nsfPath` for VBS).
+
+Fast corpus: `tools/run-bulk-roundtrip-advanced.ps1 -CompareMode presence -Parallel 3 -SkipCompleted -SkipEnsure -SkipCertificateCheck` (adaptive import chunks; presence uses `GET /export?keysOnly=true` on the target). Deep re-verify: omit `-SkipCompleted`.
 
 Earlier stratified/per-element probe: `ignore/roundtrip-advanced-results.json`. Frameset size retest: `ignore/roundtrip-frameset-retest.json`.
 
@@ -90,17 +144,17 @@ Earlier stratified/per-element probe: `ignore/roundtrip-advanced-results.json`. 
 
 | Layer | What |
 | --- | --- |
-| Unit | `FramesetDxlFixTest`, `TableDxlFixTest`, `ViewDxlFixTest`, `FormulaDxlFixTest`, `HollowDxlExportTest`, `DxlImportFixesTest` (registry ↔ all bulk types) |
-| Live (default) | `tools/smoke-dxl-roundtrip.ps1` — **bulk** `GET /export` → chunked `PUT /import` (fresh target); default `-CompareMode import` (import results + frameset size GET). Multi-app regress: `tools/run-bulk-roundtrip-advanced.ps1`. Long runs: progress ticks via `tools/watch-roundtrip-progress.ps1` (**120 s** default). |
+| Unit | `FramesetDxlFixTest`, `TableDxlFixTest`, `ViewDxlFixTest`, `FormulaDxlFixTest`, `HollowDxlExportTest`, `DxlImportFixesTest`, `AliasCollisionFixTest`, `ImageSoftNameFixTest`, `ParenSoftNameFixTest`, `PictureDxlFixTest` |
+| Live (default) | `tools/smoke-dxl-roundtrip.ps1` — **bulk** `GET /export` → chunked `PUT /import` (fresh target); `-CompareMode import` (acceptance) / `presence` (re-export key match) / `full` (normalized DXL). Multi-app: `tools/run-bulk-roundtrip-advanced.ps1` (`-CompareMode`, `-SkipCompleted`). Long runs: `tools/watch-roundtrip-progress.ps1` (**120 s** default). |
 | Broader smoke | `tools/smoke-kyber-api.ps1` still export/imports a full smoked NSF |
 
 Do **not** use per-element HTTP for full-app fidelity — it is slow. Bulk import is the product round-trip path. Large NSFs are imported in ~3.5 MB chunks to avoid HTTP 413.
 
 **Typed CRUD and special names:** Vert.x/KEEP returns **404** when `(…)` (and similar) appear **raw** in a path segment. Proper percent-encoding (`%28`/`%29`) works; `.NET`/`EscapeDataString` does **not** encode parentheses. Prefer **`GET|PUT|DELETE /named/{type}?nsfPath=&name=`** for those Domino titles (e.g. subform `(SignatureOption)`). Path `/…/{name}` remains fine for ordinary names.
 
-**How to read the report:** `assert_fail` (frameset sizes) fails the script. `missing` / `importFailed` are real gaps. `extra` often includes blank-chrome notes (`$MainFrameset`, …) created with a new NSF. `dxl_changed` is common — Domino rewrites DXL on import/sign; use it for triage, not as a hard fail.
+**How to read the report:** `assert_fail` (frameset sizes) fails the script. `importFailed` is a real import gap. For `presence`/`full`, prefer **`missingAbsent`** (type\|name gone) over raw `missing`; **`missingDup`** means the source exported the same key more than once and Domino collapsed to one note. `extra` often includes blank-chrome notes (`$MainFrameset`, …) created with a new NSF. `dxl_changed` is common — Domino rewrites DXL on import/sign; use it for triage, not as a hard fail.
 
-**Alias collision:** Domino matches import by name or alias. Bulk import runs `AliasCollisionFix.prepareBatch` so shared aliases in the payload do not collapse notes (verified intent: doclib8xl `MainFrameset Notes` + `MainFramesetWeb`). Smoke still flags `frameset_missing_after_import` if a name is absent after import.
+**Alias collision:** Domino matches import by name or any alias token. Bulk import runs `AliasCollisionFix.prepareBatch` (all `\|` tokens + NSF claims for chunked imports) so shared aliases do not collapse notes (doclib8xl `MainFrameset*`; mail145 paren forms / `CalendarFS`). Smoke still flags `frameset_missing_after_import` if a name is absent after import.
 
 ## Adding a fix
 

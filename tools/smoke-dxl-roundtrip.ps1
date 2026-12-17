@@ -30,7 +30,8 @@ param(
   [string]$OutJson = "",
   [ValidateSet("import", "presence", "full")]
   [string]$CompareMode = "import",
-  [int]$MaxElementsPerChunk = 150,
+  # 0 = adaptive after source export (200 / 100 / 75 by element count).
+  [int]$MaxElementsPerChunk = 0,
   [int]$MaxChunkBytes = 7000000,
   [switch]$SkipCertificateCheck,
   [switch]$KeepTarget,
@@ -211,6 +212,9 @@ function Compare-Exports($beforeEls, $afterEls, [string]$Mode = "presence") {
     $byType[$Type][$Field] = [int]$byType[$Type][$Field] + 1
   }
 
+  $missingAbsent = New-Object System.Collections.Generic.List[string]
+  $missingDup = New-Object System.Collections.Generic.List[string]
+
   foreach ($key in @($beforeMap.Keys | Sort-Object)) {
     $bList = $beforeMap[$key]
     # Do not assign List via `if (...)` — PS unwraps single-element collections.
@@ -226,20 +230,35 @@ function Compare-Exports($beforeEls, $afterEls, [string]$Mode = "presence") {
       $b = $bList[$i]
       if ($null -eq $aList -or $i -ge $aCount) {
         [void]$missing.Add($key)
-        Touch-Type $type 'missing'
+        # Source NSF often has 2+ notes with the same type|name (e.g. duplicated
+        # dijit fileresources / outline theme images). Domino import keeps one —
+        # multiplicity loss is not a Kyber DXL gap. True gaps: key absent entirely.
+        if ($aCount -eq 0) {
+          [void]$missingAbsent.Add($key)
+          Touch-Type $type 'missing'
+          Touch-Type $type 'missing_absent'
+        } else {
+          [void]$missingDup.Add($key)
+          Touch-Type $type 'missing_dup'
+        }
         continue
       }
       $a = $aList[$i]
       $sizesOk = $true
       if ($type -eq 'frameset') {
-        $bs = @(Get-AllFramesetSizeAttrs (Get-ElDxl $b)) -join '|'
-        $as = @(Get-AllFramesetSizeAttrs (Get-ElDxl $a)) -join '|'
-        if ($bs -and ($bs -ne $as)) {
-          $sizesOk = $false
-          [void]$assertFail.Add([pscustomobject]@{
-              key = $key; kind = 'frameset_columns_rows'; before = $bs; after = $as
-            })
-          Touch-Type $type 'assert_fail'
+        $bDxl = Get-ElDxl $b
+        $aDxl = Get-ElDxl $a
+        # keysOnly target rows have no DXL — skip size assert here (typed GET covers import mode).
+        if ($bDxl -and $aDxl) {
+          $bs = @(Get-AllFramesetSizeAttrs $bDxl) -join '|'
+          $as = @(Get-AllFramesetSizeAttrs $aDxl) -join '|'
+          if ($bs -and ($bs -ne $as)) {
+            $sizesOk = $false
+            [void]$assertFail.Add([pscustomobject]@{
+                key = $key; kind = 'frameset_columns_rows'; before = $bs; after = $as
+              })
+            Touch-Type $type 'assert_fail'
+          }
         }
       }
       $matched++
@@ -281,6 +300,8 @@ function Compare-Exports($beforeEls, $afterEls, [string]$Mode = "presence") {
     matched = $matched
     dxlIdentical = $dxlIdentical
     missing = $missing
+    missingAbsent = $missingAbsent
+    missingDup = $missingDup
     extra = $extra
     dxlChanged = $dxlChanged
     assertFail = $assertFail
@@ -451,7 +472,7 @@ function Invoke-ImportPut([string]$Uri, [string]$JsonBody, [string]$Bearer) {
   return ($importRaw | ConvertFrom-Json)
 }
 
-function Get-ExportElements([string]$Nsf, $headers) {
+function Get-ExportElements([string]$Nsf, $headers, [switch]$KeysOnly) {
   # File + JavaScriptSerializer avoids Invoke-RestMethod's 2 MB MaxJsonLength default.
   Add-Type -AssemblyName System.Web.Extensions -ErrorAction Stop
   $ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
@@ -459,11 +480,16 @@ function Get-ExportElements([string]$Nsf, $headers) {
   $tmp = Join-Path $env:TEMP ("kyber-export-" + [IO.Path]::GetFileNameWithoutExtension($Nsf) + "-" + [guid]::NewGuid().ToString('n') + ".json")
   Enable-InsecureSsl
   $uri = "$RestUrl/api/kyber-v1/export?nsfPath=$([uri]::EscapeDataString($Nsf))"
+  if ($KeysOnly) { $uri += "&keysOnly=true" }
   $p = @{ Uri = $uri; Headers = $headers; OutFile = $tmp; TimeoutSec = $TimeoutSec; UseBasicParsing = $true }
   if ($SkipCertificateCheck -and $PSVersionTable.PSVersion.Major -ge 6) { $p.SkipCertificateCheck = $true }
   Invoke-WebRequest @p | Out-Null
   $bytes = (Get-Item -LiteralPath $tmp).Length
-  Write-Host ("  export file {0:N0} bytes" -f $bytes)
+  if ($KeysOnly) {
+    Write-Host ("  export keys {0:N0} bytes" -f $bytes)
+  } else {
+    Write-Host ("  export file {0:N0} bytes" -f $bytes)
+  }
   $obj = $ser.DeserializeObject([IO.File]::ReadAllText($tmp))
   Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
   return ,@($obj["elements"])
@@ -570,6 +596,13 @@ $tq = "nsfPath=$([uri]::EscapeDataString($TargetNsfPath))"
 Write-Host "DELETE $TargetNsfPath (fresh target)"
 try { Invoke-Drapi -Method DELETE -Uri "$RestUrl/api/kyber-v1/database?$tq" -Headers $headers | Out-Null } catch {}
 
+if ($MaxElementsPerChunk -le 0) {
+  $n = $beforeEls.Count
+  if ($n -ge 2000) { $MaxElementsPerChunk = 75 }
+  elseif ($n -ge 800) { $MaxElementsPerChunk = 120 }
+  else { $MaxElementsPerChunk = 200 }
+  Write-Host ("adaptive MaxElementsPerChunk={0} (sourceElements={1})" -f $MaxElementsPerChunk, $n)
+}
 $chunkList = Split-ImportChunks $beforeEls -MaxElements $MaxElementsPerChunk -MaxBodyBytes $MaxChunkBytes
 Write-Host "PUT /import → $TargetNsfPath ($($beforeEls.Count) elements in $($chunkList.Count) chunk(s), CompareMode=$CompareMode)"
 $importUri = "$RestUrl/api/kyber-v1/import?$tq&dbTitle=$([uri]::EscapeDataString($TargetNsfPath))"
@@ -614,11 +647,22 @@ if ($CompareMode -eq "import") {
     matched = $imported
     dxlIdentical = 0
     missing = $missing
+    missingAbsent = $missing
+    missingDup = (New-Object System.Collections.Generic.List[string])
     extra = (New-Object System.Collections.Generic.List[string])
     dxlChanged = (New-Object System.Collections.Generic.List[object])
     assertFail = $fsCheck.assertFail
     byType = @{}
   }
+} elseif ($CompareMode -eq "presence") {
+  Write-Host "GET /export?keysOnly=true ← $TargetNsfPath"
+  $afterEls = Get-ExportElements $TargetNsfPath $headers -KeysOnly
+  Write-Host ("target keys={0}" -f $afterEls.Count)
+  $cmp = Compare-Exports $beforeEls $afterEls -Mode "presence"
+  $fsCheck = Assert-FramesetsFromSource $TargetNsfPath $beforeEls $headers
+  # Presence compare has no after-DXL, so cmp.assertFail stays empty; use typed GET results.
+  # (Do not .Add onto cmp.assertFail — PS unwraps Generic.List from [ordered] and .Add throws.)
+  $cmp.assertFail = $fsCheck.assertFail
 } else {
   Write-Host "GET /export ← $TargetNsfPath"
   $afterEls = Get-ExportElements $TargetNsfPath $headers
@@ -630,8 +674,10 @@ $sw.Stop()
 Write-Host ""
 Write-Host "======== BULK ROUND-TRIP ========"
 Write-Host ("source={0} target={1} mode={2}" -f $NsfPath, $TargetNsfPath, $CompareMode)
-Write-Host ("matched={0} dxl_identical={1} missing={2} extra={3} dxl_changed={4} assert_fail={5} import_failed={6} sec={7}" -f `
-    $cmp.matched, $cmp.dxlIdentical, $cmp.missing.Count, $cmp.extra.Count, $cmp.dxlChanged.Count, $cmp.assertFail.Count, $failedImport, [int]$sw.Elapsed.TotalSeconds)
+$absentShown = $(if ($cmp.missingAbsent) { $cmp.missingAbsent.Count } else { 0 })
+$dupShown = $(if ($cmp.missingDup) { $cmp.missingDup.Count } else { 0 })
+Write-Host ("matched={0} dxl_identical={1} missing={2} (absent={3} dup_collapse={4}) extra={5} dxl_changed={6} assert_fail={7} import_failed={8} sec={9}" -f `
+    $cmp.matched, $cmp.dxlIdentical, $cmp.missing.Count, $absentShown, $dupShown, $cmp.extra.Count, $cmp.dxlChanged.Count, $cmp.assertFail.Count, $failedImport, [int]$sw.Elapsed.TotalSeconds)
 
 $shown = 0
 foreach ($m in $cmp.missing) {
@@ -689,11 +735,16 @@ $payload = [pscustomobject]@{
   sourceTypes = ($byType -join ", ")
   matched = [int]$cmp.matched
   dxlIdentical = [int]$cmp.dxlIdentical
-  missingCount = $cmp.missing.Count
-  extraCount = $cmp.extra.Count
-  dxlChangedCount = $cmp.dxlChanged.Count
-  assertFailCount = $cmp.assertFail.Count
+  missingCount = [int]$cmp.missing.Count
+  # Always emit ints (empty List is falsy in PS — do not use `if ($list)`).
+  missingAbsentCount = $(if ($null -ne $cmp.missingAbsent) { [int]$cmp.missingAbsent.Count } else { 0 })
+  missingDupCount = $(if ($null -ne $cmp.missingDup) { [int]$cmp.missingDup.Count } else { 0 })
+  extraCount = [int]$cmp.extra.Count
+  dxlChangedCount = [int]$cmp.dxlChanged.Count
+  assertFailCount = [int]$cmp.assertFail.Count
   missing = @(Cap-List $cmp.missing $MaxDiffs)
+  missingAbsent = $(if ($cmp.missingAbsent) { @(Cap-List $cmp.missingAbsent $MaxDiffs) } else { @() })
+  missingDup = $(if ($cmp.missingDup) { @(Cap-List $cmp.missingDup $MaxDiffs) } else { @() })
   extra = @(Cap-List $cmp.extra $MaxDiffs)
   dxlChanged = @(Cap-List $cmp.dxlChanged $MaxDiffs)
   assertFail = @(Cap-List $cmp.assertFail $MaxDiffs)
@@ -730,5 +781,7 @@ if ($createdBlankSource -and -not $KeepTarget) {
 if ($cmp.assertFail.Count -gt 0) {
   throw "Bulk round-trip ASSERT failed (assert_fail=$($cmp.assertFail.Count)). See $OutJson"
 }
-Write-Host ("DONE bulk round-trip matched={0} dxl_identical={1} missing={2} extra={3} dxl_changed={4} assert_fail=0 import_failed={5}" -f `
-    $cmp.matched, $cmp.dxlIdentical, $cmp.missing.Count, $cmp.extra.Count, $cmp.dxlChanged.Count, $failedImport)
+$absentN = $(if ($cmp.missingAbsent) { $cmp.missingAbsent.Count } else { 0 })
+$dupN = $(if ($cmp.missingDup) { $cmp.missingDup.Count } else { 0 })
+Write-Host ("DONE bulk round-trip matched={0} dxl_identical={1} missing={2} (absent={3} dup_collapse={4}) extra={5} dxl_changed={6} assert_fail=0 import_failed={7}" -f `
+    $cmp.matched, $cmp.dxlIdentical, $cmp.missing.Count, $absentN, $dupN, $cmp.extra.Count, $cmp.dxlChanged.Count, $failedImport)

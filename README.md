@@ -10,7 +10,7 @@ Kyber runs as a JAR inside HCL Domino REST API (KEEP / DRAPI). It is an Infoware
 
 | | |
 |--|--|
-| **Version** | 0.26.13 |
+| **Version** | 0.26.17 |
 | **API** | `/api/kyber-v1` |
 | **JAR** | `infoware-kyber.jar` |
 | **Catalog** | OpenAPI version id `kyber` (the Admin UI card) |
@@ -269,6 +269,27 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 ## Improvements
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
+
+**Shipped in 0.26.17**
+
+1. Paren soft-name: stage only distinct `(Name)`↔`Name` pairs — not exact duplicate titles (`$fmMiniSwitcher`×2); avoids CREATE/import crashes on dircat5.
+2. `PictureDxlFix` — strip illegal `hidewhen` code children from `picture`/`button` (Domino 6942).
+3. **Presence round-trip complete** on the default corpus (**111** NSF deep re-run: Domino NTF copies + IAS + OpenNTF ext + seed) — `importFailed=0`, `missingAbsent=0`. See `docs/dxl-roundtrip-fixes.md`.
+
+**Shipped in 0.26.16**
+
+1. Paren soft-name fix — Domino collapses `view`/`folder`/`form`/`subform` titles `(Name)`↔`Name`; stage + in-place `$TITLE` rename (decsadm / dominodla / mail145 paren notes).
+2. File-resource soft-name fix — same underscore/case soft identity as images (`dijit/_Calendar.js` vs `dijit/Calendar.js`).
+3. Skip replication-formula notes with empty `$ReplFormula` text (`ias_servers` `CN=…` residual).
+
+**Shipped in 0.26.15**
+
+1. `GET /export?keysOnly=true` — type/name inventory without DXL (fast presence second pass).
+
+**Shipped in 0.26.14**
+
+1. Alias collision fix for presence RT — split all `\|` alias tokens and honor NSF-claimed tokens across chunked `PUT /import` (mail145 paren forms / `CalendarFS`).
+2. Image soft-name fix — Domino collapses image titles that match ignoring case/underscores; stage + in-place `$TITLE` rename so both survive (`V14Folder_Grey.png`).
 
 **Shipped in 0.26.13**
 

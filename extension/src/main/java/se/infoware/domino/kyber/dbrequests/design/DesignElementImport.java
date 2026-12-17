@@ -151,6 +151,7 @@ final class DesignElementImport {
       case "subform", "form", "page" -> {
         dxl = TableDxlFix.prepareIncomingDxl(dxl);
         dxl = FormulaDxlFix.prepareIncomingDxl(dxl);
+        dxl = PictureDxlFix.prepareIncomingDxl(dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
       }
       case "frameset" -> {
@@ -337,6 +338,7 @@ final class DesignElementImport {
         // Nested <table> inside <tablerow> is left alone by TableDxlFix (see wrapOrphanRuns).
         dxl = TableDxlFix.prepareIncomingDxl(dxl);
         dxl = FormulaDxlFix.prepareIncomingDxl(dxl);
+        dxl = PictureDxlFix.prepareIncomingDxl(dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         trace.accept(signNamed(db.getDesign().getSubform(name), "Subform", name, dxl, comments));
       }
@@ -345,6 +347,7 @@ final class DesignElementImport {
         // Same tablerow orphans as subforms (e.g. OpenNTF GlobalOptions + <compositedata>).
         dxl = TableDxlFix.prepareIncomingDxl(dxl);
         dxl = FormulaDxlFix.prepareIncomingDxl(dxl);
+        dxl = PictureDxlFix.prepareIncomingDxl(dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         trace.accept(signNamed(db.getDesign().getForm(name), "Form", name, dxl, comments));
       }
@@ -352,6 +355,7 @@ final class DesignElementImport {
         name = DesignDxl.requireRootName(dxl, "page");
         dxl = TableDxlFix.prepareIncomingDxl(dxl);
         dxl = FormulaDxlFix.prepareIncomingDxl(dxl);
+        dxl = PictureDxlFix.prepareIncomingDxl(dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         trace.accept(signNamed(db.getDesign().getPage(name), "Page", name, dxl, comments));
       }

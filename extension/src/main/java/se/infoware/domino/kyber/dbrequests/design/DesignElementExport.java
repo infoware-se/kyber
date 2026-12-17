@@ -158,6 +158,180 @@ final class DesignElementExport {
     return elements;
   }
 
+  /**
+   * Type + name inventory without DXL bodies. Used for presence round-trip (second pass) so Domino
+   * does not re-serialize every note. Keys align with {@link #exportAll} naming; hollow notes that
+   * full export would skip may still appear here (harmless extras for presence KPI).
+   */
+  static JsonArray exportKeys(Database db) throws Exception {
+    JsonArray elements = new JsonArray();
+    Set<String> seenUnids = new HashSet<>();
+
+    elements.add(keyElement("acl", null));
+    try {
+      DbProperties props = db.getDesign().getDatabaseProperties();
+      if (props != null && props.getDocument() != null) {
+        trackUnid(seenUnids, props.getDocument());
+        elements.add(keyElement("applicationproperties", null));
+      }
+    } catch (RuntimeException ignored) {
+      // continue
+    }
+    try {
+      Optional<AboutDocument> about = db.getDesign().getAboutDocument();
+      if (about.isPresent()) {
+        trackUnid(seenUnids, about.get().getDocument());
+        elements.add(keyElement("about", null));
+      }
+    } catch (RuntimeException ignored) {
+      // continue
+    }
+    try {
+      Optional<UsingDocument> using = db.getDesign().getUsingDocument();
+      if (using.isPresent()) {
+        trackUnid(seenUnids, using.get().getDocument());
+        elements.add(keyElement("using", null));
+      }
+    } catch (RuntimeException ignored) {
+      // continue
+    }
+    try {
+      Optional<DatabaseScriptLibrary> script = db.getDesign().getDatabaseScriptLibrary();
+      if (script.isPresent()) {
+        trackUnid(seenUnids, script.get().getDocument());
+        elements.add(keyElement("databasescript", null));
+      }
+    } catch (RuntimeException ignored) {
+      // continue
+    }
+
+    for (SharedActions el : SharedActionsNotes.list(db)) {
+      trackUnid(seenUnids, el.getDocument());
+      elements.add(keyElement("sharedactions", SharedActionsNotes.nameOf(el)));
+    }
+
+    addNamedKeys(elements, "image", db.getDesign().getImageResources(), seenUnids, false);
+    addNamedKeys(elements, "fileresource", db.getDesign().getFileResources(), seenUnids, false);
+    addNamedKeys(elements, "stylesheet", db.getDesign().getStyleSheets(), seenUnids, false);
+    addNamedKeys(elements, "theme", db.getDesign().getThemes(), seenUnids, false);
+    addNamedKeys(elements, "scriptlibrary", db.getDesign().getScriptLibraries(), seenUnids, true);
+    addNamedKeys(elements, "sharedfield", db.getDesign().getSharedFields(), seenUnids, false);
+    addNamedKeys(elements, "sharedcolumn", db.getDesign().getSharedColumns(), seenUnids, false);
+    addNamedKeys(elements, "subform", db.getDesign().getSubforms(), seenUnids, false);
+    addNamedKeys(elements, "form", db.getDesign().getForms(), seenUnids, false);
+    addNamedKeys(elements, "page", db.getDesign().getPages(), seenUnids, false);
+    addNamedKeys(elements, "outline", db.getDesign().getOutlines(), seenUnids, false);
+    addNamedKeysSafe(elements, "navigator", db.getDesign().getNavigators(), seenUnids);
+    addNamedKeysSafe(elements, "frameset", db.getDesign().getFramesets(), seenUnids);
+    addNamedKeys(elements, "view", db.getDesign().getViews(), seenUnids, false);
+    addNamedKeys(elements, "folder", db.getDesign().getFolders(), seenUnids, false);
+    addNamedKeys(elements, "agent", db.getDesign().getAgents(), seenUnids, false);
+    addNamedKeys(elements, "xpage", db.getDesign().getXPages(), seenUnids, false);
+    addNamedKeysSafe(
+        elements, "wiringproperties", db.getDesign().getWiringPropertiesElements(), seenUnids);
+    addNamedKeysSafe(
+        elements, "compositeapplication", db.getDesign().getCompositeApplications(), seenUnids);
+    addNamedKeysSafe(
+        elements, "compositecomponent", db.getDesign().getCompositeComponents(), seenUnids);
+
+    for (CustomControls.Entry entry : CustomControls.list(db)) {
+      trackUnid(seenUnids, entry.document());
+      elements.add(keyElement("customcontrol", entry.name()));
+    }
+    for (WebServices.Entry entry : WebServices.list(db, WebServices.Kind.PROVIDER)) {
+      trackUnid(seenUnids, entry.document());
+      elements.add(keyElement("webservice", entry.name()));
+    }
+    for (WebServices.Entry entry : WebServices.list(db, WebServices.Kind.CONSUMER)) {
+      trackUnid(seenUnids, entry.document());
+      elements.add(keyElement("webserviceconsumer", entry.name()));
+    }
+
+    for (BulkOnlyNotes.Entry entry : BulkOnlyNotes.list(db, seenUnids)) {
+      trackUnid(seenUnids, entry.document());
+      elements.add(keyElement(entry.type(), entry.name()));
+    }
+    return elements;
+  }
+
+  private static JsonObject keyElement(String type, String name) {
+    JsonObject row = new JsonObject().put("type", type);
+    if (name != null && !name.isBlank()) {
+      row.put("name", name);
+    }
+    return row;
+  }
+
+  private static void addNamedKeys(
+      JsonArray elements,
+      String type,
+      Stream<? extends DesignElement.NamedDesignElement> stream,
+      Set<String> seenUnids,
+      boolean skipWebServiceConsumers) {
+    if (stream == null) {
+      return;
+    }
+    List<? extends DesignElement.NamedDesignElement> list;
+    try {
+      Stream<? extends DesignElement.NamedDesignElement> filtered =
+          stream.filter(el -> el.getTitle() != null && !el.getTitle().isBlank());
+      if (skipWebServiceConsumers) {
+        filtered = filtered.filter(el -> !WebServices.isConsumer(el.getDocument()));
+      }
+      list =
+          filtered
+              .sorted(
+                  Comparator.comparing(
+                      DesignElement.NamedDesignElement::getTitle, String.CASE_INSENSITIVE_ORDER))
+              .toList();
+    } catch (RuntimeException ex) {
+      return;
+    }
+    for (DesignElement.NamedDesignElement el : list) {
+      String title = el.getTitle();
+      if ("agent".equals(type)) {
+        title = DesignDxl.unwrapAgentTitle(title);
+      }
+      if (title == null || title.isBlank()) {
+        continue;
+      }
+      trackUnid(seenUnids, el.getDocument());
+      elements.add(keyElement(type, title));
+    }
+  }
+
+  private static void addNamedKeysSafe(
+      JsonArray elements,
+      String type,
+      Stream<? extends DesignElement.NamedDesignElement> stream,
+      Set<String> seenUnids) {
+    if (stream == null) {
+      return;
+    }
+    var it = stream.iterator();
+    while (true) {
+      DesignElement.NamedDesignElement el;
+      try {
+        if (!it.hasNext()) {
+          break;
+        }
+        el = it.next();
+      } catch (RuntimeException skipped) {
+        continue;
+      }
+      try {
+        if (el == null || el.getTitle() == null || el.getTitle().isBlank()) {
+          continue;
+        }
+        String title = el.getTitle();
+        trackUnid(seenUnids, el.getDocument());
+        elements.add(keyElement(type, title));
+      } catch (RuntimeException skipped) {
+        // continue
+      }
+    }
+  }
+
   @FunctionalInterface
   private interface SingletonExport {
     Optional<String> export() throws Exception;

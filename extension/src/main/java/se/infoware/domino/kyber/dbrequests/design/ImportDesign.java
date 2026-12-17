@@ -12,8 +12,11 @@ import com.hcl.domino.keep.security.acl.MinimumAcl;
 import com.hcl.domino.security.AclLevel;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.logging.Logger;
 import se.infoware.domino.kyber.KyberLog;
@@ -132,12 +135,42 @@ public class ImportDesign extends KyberRequest {
     }
     DxlImporter importer = session.getDxlImporter();
 
+    LinkedHashSet<String> importTypes = new LinkedHashSet<>();
+    for (int i = 0; i < elements.size(); i++) {
+      JsonObject el = elements.getJsonObject(i);
+      if (el == null) {
+        continue;
+      }
+      String t = DesignBulkTypes.normalize(el.getString("type", ""));
+      if (!t.isEmpty()) {
+        importTypes.add(t);
+      }
+    }
+    boolean softImages = importTypes.contains("image");
+    boolean softFiles = importTypes.contains("fileresource");
+    boolean softParens =
+        importTypes.contains("view")
+            || importTypes.contains("folder")
+            || importTypes.contains("form")
+            || importTypes.contains("subform");
     List<JsonObject> ordered =
-        AliasCollisionFix.prepareBatch(DesignElementImport.sortForImport(elements));
+        ParenSoftNameFix.prepareBatch(
+            ImageSoftNameFix.prepareBatch(
+                AliasCollisionFix.prepareBatch(
+                    DesignElementImport.sortForImport(elements),
+                    AliasCollisionFix.claimsFrom(db, importTypes)),
+                softImages || softFiles
+                    ? ImageSoftNameFix.softClaimsFrom(db, softImages, softFiles)
+                    : Map.of()),
+            softParens ? ParenSoftNameFix.softClaimsFrom(db, importTypes) : Map.of());
     JsonArray results = new JsonArray();
     int ok = 0;
     int failed = 0;
     String aclError = null;
+    // Paren finalize must run after all staged imports in the chunk: getView("(x)") soft-matches
+    // a bare sibling, so renaming mid-loop can collapse the pair. Images finalize immediately.
+    List<JsonObject> parenFinalize = new ArrayList<>();
+    List<Integer> parenFinalizeResultIdx = new ArrayList<>();
     for (JsonObject el : ordered) {
       String type = el.getString("type", "");
       String dxl = el.getString("dxl", "");
@@ -153,6 +186,11 @@ public class ImportDesign extends KyberRequest {
           one =
               DesignElementImport.deleteOne(db, type, el.getString("name"));
         } else {
+          // Paren-staged views must CREATE: UPSERT soft-matches (Name)↔Name and replaces the sibling.
+          DxlDesignPatch.Mode mode =
+              ParenSoftNameFix.needsFinalize(el)
+                  ? DxlDesignPatch.Mode.CREATE
+                  : DxlDesignPatch.Mode.UPSERT;
           one =
               DesignElementImport.importOne(
                   importer,
@@ -160,8 +198,17 @@ public class ImportDesign extends KyberRequest {
                   type,
                   dxl,
                   session,
-                  DxlDesignPatch.Mode.UPSERT,
+                  mode,
                   el.getString("name"));
+          ImageSoftNameFix.finalizeIfStaged(db, el);
+          String finalName = el.getString(ImageSoftNameFix.FINAL_NAME);
+          if (finalName != null && !finalName.isBlank()) {
+            one.put("name", finalName);
+          }
+          if (ParenSoftNameFix.needsFinalize(el)) {
+            parenFinalize.add(el);
+            parenFinalizeResultIdx.add(results.size());
+          }
         }
         results.add(one);
         ok++;
@@ -192,6 +239,62 @@ public class ImportDesign extends KyberRequest {
         // ACL in payload must be applied; stop so we do not leave a half-imported ACL state unclear
         if (isAcl) {
           break;
+        }
+      }
+    }
+    // Parenthesized titles first while bare siblings still use staging names, then bare titles.
+    List<int[]> parenOrder = new ArrayList<>(parenFinalize.size());
+    for (int i = 0; i < parenFinalize.size(); i++) {
+      parenOrder.add(new int[] {i});
+    }
+    parenOrder.sort(
+        (ia, ib) -> {
+          String fa = parenFinalize.get(ia[0]).getString(ParenSoftNameFix.FINAL_NAME);
+          String fb = parenFinalize.get(ib[0]).getString(ParenSoftNameFix.FINAL_NAME);
+          boolean ap = ParenSoftNameFix.isParenthesized(fa);
+          boolean bp = ParenSoftNameFix.isParenthesized(fb);
+          if (ap == bp) {
+            return 0;
+          }
+          return ap ? -1 : 1;
+        });
+    for (int[] slot : parenOrder) {
+      int i = slot[0];
+      JsonObject el = parenFinalize.get(i);
+      try {
+        ParenSoftNameFix.finalizeIfStaged(db, el);
+        String finalName = el.getString(ParenSoftNameFix.FINAL_NAME);
+        if (finalName != null && !finalName.isBlank()) {
+          int ri = parenFinalizeResultIdx.get(i);
+          if (ri >= 0 && ri < results.size()) {
+            results.getJsonObject(ri).put("name", finalName);
+          }
+        }
+      } catch (Exception e) {
+        failed++;
+        ok = Math.max(0, ok - 1);
+        String message = e.getMessage() == null ? e.toString() : e.getMessage();
+        KyberLog.warn(
+            LOG,
+            "import paren finalize failed nsf="
+                + target
+                + " type="
+                + el.getString("type", "")
+                + " name="
+                + el.getString("name", "")
+                + " → "
+                + el.getString(ParenSoftNameFix.FINAL_NAME, "")
+                + " "
+                + message);
+        int ri = parenFinalizeResultIdx.get(i);
+        if (ri >= 0 && ri < results.size()) {
+          results.set(
+              ri,
+              new JsonObject()
+                  .put("success", false)
+                  .put("type", el.getString("type", ""))
+                  .put("name", el.getString("name"))
+                  .put("message", message));
         }
       }
     }
