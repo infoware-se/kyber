@@ -13,8 +13,10 @@ import java.util.Set;
  * from {@link #afterImport}, document it in {@code docs/dxl-roundtrip-fixes.md}, and cover the
  * fragile attribute in round-trip smoke.
  *
- * <p>In-import cleanups that must run before/during sign (for example XPage orphan {@code
- * $ClassData*} removal) stay next to that sign path but are listed in the same doc catalog.
+ * <p>Pre-import DXL rewrites ({@code prepareIncomingDxl}) and bulk batch staging (alias / soft-name)
+ * live next to the import path but are listed in {@link #PREPARE_INCOMING_FIXES} / {@link
+ * #BATCH_PREP_FIXES} so the catalog stays executable. In-sign cleanups (for example XPage orphan
+ * {@code $ClassData*} removal) stay next to that sign path and remain in the same doc catalog.
  */
 final class DxlImportFixes {
 
@@ -26,10 +28,35 @@ final class DxlImportFixes {
    */
   static final Map<String, Set<String>> REGISTERED_FIXES;
 
+  /**
+   * Pre-import DXL rewrites applied in {@link DesignElementImport} before {@code DxlImporter}.
+   * Ids match {@code docs/dxl-roundtrip-fixes.md}.
+   */
+  static final Map<String, Set<String>> PREPARE_INCOMING_FIXES;
+
+  /**
+   * Bulk-batch staging / claims applied in {@link ImportDesign} before chunked {@code PUT /import}.
+   */
+  static final Map<String, Set<String>> BATCH_PREP_FIXES;
+
   static {
     Map<String, Set<String>> fixes = new LinkedHashMap<>();
     fixes.put("frameset_columns_rows", Set.of("frameset"));
     REGISTERED_FIXES = Map.copyOf(fixes);
+
+    Map<String, Set<String>> prepare = new LinkedHashMap<>();
+    prepare.put("frameset_empty_cells", Set.of("frameset"));
+    prepare.put("tablerow_orphans_empty", Set.of("form", "subform", "page"));
+    prepare.put("formula_dnt_begin", Set.of("form", "subform", "page"));
+    prepare.put("picture_button_hidewhen", Set.of("form", "subform", "page"));
+    prepare.put("view_readers_strip", Set.of("view", "folder"));
+    PREPARE_INCOMING_FIXES = Map.copyOf(prepare);
+
+    Map<String, Set<String>> batch = new LinkedHashMap<>();
+    batch.put("shared_alias_collision", Set.of("*"));
+    batch.put("image_fileresource_soft_name", Set.of("image", "fileresource"));
+    batch.put("paren_soft_name", Set.of("view", "folder", "form", "subform"));
+    BATCH_PREP_FIXES = Map.copyOf(batch);
   }
 
   /** Run every registered post-import fix that matches {@code type}. */

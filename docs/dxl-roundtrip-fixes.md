@@ -16,7 +16,7 @@ Registered `DxlImportFixes` / `prepareIncoming` first; related in-import cleanup
 | Fix id / area | Type | Symptom | Fix |
 | --- | --- | --- | --- |
 | `frameset_empty_cells` | `frameset` | Domino export emits nested `<frameset …/>` with no children; importer error 6925 | Pre-import: expand to N `<frame/>` from `columns`/`rows` (`FramesetDxlFix.prepareIncomingDxl`) |
-| `frameset_columns_rows` | `frameset` | `columns` / `rows` (e.g. `239px 1`) wrong after import; `$FrameSet` rebuilt badly; nested framesets need the same repair in document order | Re-apply sizes from DXL via JNX `FramesetLayout` tree walk (`FramesetDxlFix`) |
+| `frameset_columns_rows` | `frameset` | `columns` / `rows` (e.g. `239px 1`) wrong after import; `$FrameSet` rebuilt badly; nested framesets need the same repair in document order; **sign can rebuild `$FrameSet` again** | Re-apply sizes from DXL via JNX `FramesetLayout` tree walk (`FramesetDxlFix` / `DxlImportFixes.afterImport`) **before and after** frameset sign |
 | Orphan XPage classes | `xpage` / `customcontrol` | HTTP 404 when `$ClassData0` missing but index items remain | `DesignElementImport.dropOrphanXspClasses` before/after sign |
 | LotusScript compile | `agent` / `scriptlibrary` | Empty module until compile; per-note compile often fails before `Use` deps exist | Soft-fail in `DesignElementImport.compileLotusScript`; ordered retry via `DesignLotusScriptCompile.compileAll` after bulk import |
 | Shared Actions identity | `sharedactions` | Domino DXL omits `name` / `$TITLE` / `$$ScriptName` while live note is `$ACTIONS` | `DesignDxl.ensureSharedActionsDxl` before import |
@@ -129,7 +129,7 @@ Full corpus with `CompareMode=presence` (second export + type|name key match): *
 
 1. **Must:** `importFailed=0` on the default corpus (excluding Domino-broken). **Met.**
 2. **Presence KPI:** `missingAbsentCount=0` (unique type\|name gone after RT). **Met on 0.26.17 (111 NSF).** `missingDupCount` is informational (source had 2+ notes with the same key; Domino keeps one).
-3. **Frameset size assert:** may still fire on some NSF after Domino rewrites `columns`/`rows`. Tracked but **not** a presence fail; `FramesetDxlFix` already re-applies sizes where JNX allows.
+3. **Frameset size assert:** may still fire on ~10 NSF after Domino/JNX rebuilds `$FrameSet` on sign (e.g. `20px`→`0%`). `FramesetDxlFix` re-applies sizes before **and** after sign. Tracked in JSON; **presence/import smoke do not fail** on it (`CompareMode=full` still does).
 4. **Not yet a bar:** `CompareMode=full` / `dxlIdentical` (Domino rewrite noise). Use `/diff` / `DesignDiff` for normalized semantic compare later.
 
 **Soft-identity lessons (0.26.14–0.26.17):** Domino collapses notes that look distinct in Designer but share a soft key — shared `|` aliases, `(Name)`↔`Name`, or underscore/case image/file titles. Fixes stage under a unique name (often `CREATE`), then rename in-place via `$TITLE` / `setTitle` so both survive. Exact same-title duplicates must **not** be staged (missingDup only). Chunked import needs NSF `claimsFrom` so later chunks do not overwrite earlier notes.

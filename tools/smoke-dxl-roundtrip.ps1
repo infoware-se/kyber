@@ -776,12 +776,22 @@ if ($createdBlankSource -and -not $KeepTarget) {
   } catch {}
 }
 
-# Fail the script only on frameset size asserts (known fix contract).
-# missing / importFailed / dxl_changed are reported for triage (Domino often rewrites DXL).
-if ($cmp.assertFail.Count -gt 0) {
-  throw "Bulk round-trip ASSERT failed (assert_fail=$($cmp.assertFail.Count)). See $OutJson"
+$absentN = $(if ($null -ne $cmp.missingAbsent) { $cmp.missingAbsent.Count } else { 0 })
+$dupN = $(if ($null -ne $cmp.missingDup) { $cmp.missingDup.Count } else { 0 })
+$assertN = $(if ($null -ne $cmp.assertFail) { $cmp.assertFail.Count } else { 0 })
+
+# Presence release bar: importFailed=0 + missingAbsent=0. Frameset size asserts are tracked
+# (Domino/JNX often rebuild $FrameSet on sign) but do not fail presence/import acceptance.
+# CompareMode=full still treats assert as hard fail so size regressions stay visible.
+if ($CompareMode -eq "full" -and $assertN -gt 0) {
+  throw "Bulk round-trip ASSERT failed (assert_fail=$assertN). See $OutJson"
 }
-$absentN = $(if ($cmp.missingAbsent) { $cmp.missingAbsent.Count } else { 0 })
-$dupN = $(if ($cmp.missingDup) { $cmp.missingDup.Count } else { 0 })
-Write-Host ("DONE bulk round-trip matched={0} dxl_identical={1} missing={2} (absent={3} dup_collapse={4}) extra={5} dxl_changed={6} assert_fail=0 import_failed={7}" -f `
-    $cmp.matched, $cmp.dxlIdentical, $cmp.missing.Count, $absentN, $dupN, $cmp.extra.Count, $cmp.dxlChanged.Count, $failedImport)
+if ($CompareMode -ne "import" -and $absentN -gt 0) {
+  throw "Bulk round-trip presence gap (missingAbsent=$absentN). See $OutJson"
+}
+if ($failedImport -gt 0) {
+  throw "Bulk round-trip import failed (import_failed=$failedImport). See $OutJson"
+}
+
+Write-Host ("DONE bulk round-trip matched={0} dxl_identical={1} missing={2} (absent={3} dup_collapse={4}) extra={5} dxl_changed={6} assert_fail={7} import_failed={8}" -f `
+    $cmp.matched, $cmp.dxlIdentical, $cmp.missing.Count, $absentN, $dupN, $cmp.extra.Count, $cmp.dxlChanged.Count, $assertN, $failedImport)

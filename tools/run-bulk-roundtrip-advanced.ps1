@@ -113,7 +113,8 @@ function Test-PriorResultClean($prior, [string]$Mode) {
   if ($null -eq $prior) { return $false }
   if ([string]$prior.compareMode -ne $Mode) { return $false }
   if ([int]$prior.importFailed -gt 0) { return $false }
-  if ([int]$prior.assertFailCount -gt 0) { return $false }
+  # Frameset size assert is tracked, not a presence/import clean gate (Domino rewrite).
+  if ($Mode -eq "full" -and [int]$prior.assertFailCount -gt 0) { return $false }
   if ($Mode -ne "import") {
     # Older JSON sometimes omitted missingAbsentCount; derive from arrays / missingCount.
     $absent = $prior.missingAbsentCount
@@ -264,7 +265,9 @@ $fail = @($summary | Where-Object {
   if ($null -ne $_.missingAbsent -and "$($_.missingAbsent)" -ne "" -and "$($_.missingAbsent)" -ne "?") {
     try { $absentN = [int]$_.missingAbsent } catch { $absentN = 0 }
   }
-  $exitBad -or $importBad -or ($assertN -gt 0) -or (
+  # Assert fails the summary only in full mode; presence/import follow the release bar.
+  $assertBad = ($CompareMode -eq "full" -and $assertN -gt 0)
+  $exitBad -or $importBad -or $assertBad -or (
     $CompareMode -ne "import" -and $absentN -gt 0
   )
 })

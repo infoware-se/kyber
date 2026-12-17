@@ -10,7 +10,7 @@ Kyber runs as a JAR inside HCL Domino REST API (KEEP / DRAPI). It is an Infoware
 
 | | |
 |--|--|
-| **Version** | 0.26.17 |
+| **Version** | 0.26.18 |
 | **API** | `/api/kyber-v1` |
 | **JAR** | `infoware-kyber.jar` |
 | **Catalog** | OpenAPI version id `kyber` (the Admin UI card) |
@@ -270,6 +270,12 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
 
+**Shipped in 0.26.18**
+
+1. Frameset size repair runs again **after** sign (Domino/JNX often rebuilds `$FrameSet` on sign).
+2. Executable fix catalogs: `PREPARE_INCOMING_FIXES` + `BATCH_PREP_FIXES` alongside `REGISTERED_FIXES`.
+3. Presence/import smoke align with the release bar — frameset size assert is reported, not a hard fail (`CompareMode=full` still fails).
+
 **Shipped in 0.26.17**
 
 1. Paren soft-name: stage only distinct `(Name)`↔`Name` pairs — not exact duplicate titles (`$fmMiniSwitcher`×2); avoids CREATE/import crashes on dircat5.
@@ -372,7 +378,7 @@ Also shipped earlier. Bulk DXL round-trip + typed CRUD (applet/dataconnection, a
 
 **Next (high value for agents / Aldhani)**
 
-Agent helpers through **Upsert** (0.26.12) and structured **ACL entry/role CRUD** (0.26.13) are shipped. Medium backlog for Kyber design routes is empty; further work is DXL round-trip quality, Aldhani MCP wrapping/policy for ACL writes, and Yavin deploy.
+Agent helpers through **Upsert** (0.26.12) and structured **ACL entry/role CRUD** (0.26.13) are shipped. **Presence** DXL round-trip is complete on the default corpus (0.26.17). Medium backlog for Kyber design routes is empty; remaining Kyber polish is frameset size assert / fix-catalog hygiene. Aldhani MCP policy and Yavin multi-host deploy stay outside this repo.
 
 Out of scope for Kyber. Application documents, DQL, running agents as a general automation API, server console, directory user/group admin (outside the NSF ACL), Aldhani MCP policy, and Yavin host deploy / post-deploy smoke.
 

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
@@ -45,6 +46,28 @@ class DxlImportFixesTest {
         assertFalse(DxlImportFixes.fixIdFor(type).isBlank(), type);
       } else {
         assertEquals("", DxlImportFixes.fixIdFor(type), type);
+      }
+    }
+  }
+
+  @Test
+  void prepareIncomingAndBatchCatalogsAreNonEmptyAndTyped() {
+    assertFalse(DxlImportFixes.PREPARE_INCOMING_FIXES.isEmpty());
+    assertFalse(DxlImportFixes.BATCH_PREP_FIXES.isEmpty());
+    for (Set<String> types : DxlImportFixes.PREPARE_INCOMING_FIXES.values()) {
+      for (String type : types) {
+        assertTrue(
+            DesignBulkTypes.isKnown(type), "prepareIncoming fix for unknown type: " + type);
+      }
+    }
+    for (Map.Entry<String, Set<String>> e : DxlImportFixes.BATCH_PREP_FIXES.entrySet()) {
+      for (String type : e.getValue()) {
+        if ("*".equals(type)) {
+          continue;
+        }
+        assertTrue(
+            DesignBulkTypes.isKnown(type),
+            "batch prep " + e.getKey() + " for unknown type: " + type);
       }
     }
   }

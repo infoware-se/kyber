@@ -575,11 +575,14 @@ final class DesignElementImport {
     DxlImportFixes.afterImport(db, t, name, dxl);
     if ("frameset".equals(t) && name != null) {
       try {
+        // Sign after the first size repair so the signature covers repaired layout when possible.
         trace.accept(signNamed(db.getDesign().getFrameset(name), "Frameset", name, dxl, comments));
       } catch (RuntimeException e) {
         // JNX FramesetImpl Optional.empty version — import succeeded, sign skipped
         trace.warningOnly(e.getMessage() == null ? e.toString() : e.getMessage());
       }
+      // Domino/JNX sign often rebuilds $FrameSet and drops columns/rows — re-apply from DXL.
+      DxlImportFixes.afterImport(db, t, name, dxl);
     }
 
     JsonObject result = new JsonObject().put("success", true).put("type", t);
