@@ -581,8 +581,15 @@ final class DesignElementImport {
         // JNX FramesetImpl Optional.empty version — import succeeded, sign skipped
         trace.warningOnly(e.getMessage() == null ? e.toString() : e.getMessage());
       }
-      // Domino/JNX sign often rebuilds $FrameSet and drops columns/rows — re-apply from DXL.
-      DxlImportFixes.afterImport(db, t, name, dxl);
+      // Sign rebuilds $FrameSet. Re-import DXL (unsigned OK) then re-apply sizes+orientation.
+      try {
+        String prepared = FramesetDxlFix.prepareIncomingDxl(dxl);
+        DxlDesignPatch.importDesign(importer, prepared, db, DxlDesignPatch.Mode.UPSERT);
+        DxlImportFixes.afterImport(db, t, name, prepared);
+      } catch (Exception e) {
+        DxlImportFixes.afterImport(db, t, name, dxl);
+        trace.warningOnly(e.getMessage() == null ? e.toString() : e.getMessage());
+      }
     }
 
     JsonObject result = new JsonObject().put("success", true).put("type", t);

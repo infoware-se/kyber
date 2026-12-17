@@ -181,6 +181,11 @@ final class FramesetDxlFix {
     if (layout == null || list == null || list.sizes().isEmpty()) {
       return;
     }
+    // DXL uses columns= vs rows=; JNX needs matching orientation or setSize lands on the wrong axis.
+    layout.setOrientation(
+        list.columns()
+            ? FramesetLayout.FramesetOrientation.LEFT_TO_RIGHT
+            : FramesetLayout.FramesetOrientation.TOP_TO_BOTTOM);
     int n = Math.min(layout.getCount(), list.sizes().size());
     for (int i = 0; i < n; i++) {
       Size size = list.sizes().get(i);

@@ -327,10 +327,13 @@ function Get-KyberNamedUri([string]$Type, [string]$Name, [string]$NsfQuery) {
 
 function Assert-FramesetsFromSource([string]$Nsf, $beforeEls, $headers) {
   # Cheap contract check without a second full export.
+  # Source NSFs often have 2+ framesets with the same title (missingDup). Domino keeps one —
+  # pass if the target sizes match ANY source variant for that name.
   $q = "nsfPath=$([uri]::EscapeDataString($Nsf))"
   $assertFail = New-Object System.Collections.Generic.List[object]
   $checked = 0
   $skipped = 0
+  $byName = @{}
   foreach ($el in @($beforeEls)) {
     if ((Get-ElProp $el 'type') -ne 'frameset') { continue }
     $name = [string](Get-ElProp $el 'name')
@@ -341,18 +344,29 @@ function Assert-FramesetsFromSource([string]$Nsf, $beforeEls, $headers) {
     $before = Get-ElDxl $el
     $bs = [string]::Join('|', @((Get-AllFramesetSizeAttrs $before) | ForEach-Object { $_ }))
     if (-not $bs) { $skipped++; continue }
+    if (-not $byName.ContainsKey($name)) {
+      $byName[$name] = New-Object System.Collections.Generic.List[string]
+    }
+    if (-not $byName[$name].Contains($bs)) {
+      [void]$byName[$name].Add($bs)
+    }
+  }
+  foreach ($name in @($byName.Keys | Sort-Object)) {
+    $variants = @($byName[$name])
     $uri = Get-KyberNamedUri 'frameset' $name $q
     try {
       $afterObj = Invoke-Drapi -Method GET -Uri $uri -Headers $headers
       $as = [string]::Join('|', @((Get-AllFramesetSizeAttrs ([string]$afterObj.dxl)) | ForEach-Object { $_ }))
       $checked++
-      if ($bs -ne $as) {
-        [void]$assertFail.Add([pscustomobject]@{
-            key = "frameset|$name"; kind = 'frameset_columns_rows'; before = $bs; after = $as
-          })
-        Write-Host "ASSERT frameset|$name before=[$bs] after=[$as]"
-      } else {
+      if ($variants -contains $as) {
         Write-Host "OK     frameset|$name"
+      } else {
+        $bsShow = $variants[0]
+        [void]$assertFail.Add([pscustomobject]@{
+            key = "frameset|$name"; kind = 'frameset_columns_rows'; before = $bsShow; after = $as
+            sourceVariants = $variants.Count
+          })
+        Write-Host "ASSERT frameset|$name before=[$bsShow] after=[$as] variants=$($variants.Count)"
       }
     } catch {
       $msg = $_.Exception.Message
@@ -362,7 +376,7 @@ function Assert-FramesetsFromSource([string]$Nsf, $beforeEls, $headers) {
         $msg = "missing on target after import (often Domino alias collision): $msg"
       }
       [void]$assertFail.Add([pscustomobject]@{
-          key = "frameset|$name"; kind = $kind; before = $bs; after = $msg; uri = $uri
+          key = "frameset|$name"; kind = $kind; before = $variants[0]; after = $msg; uri = $uri
         })
       Write-Host "ASSERT frameset|$name :: $msg"
     }
