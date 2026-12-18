@@ -124,7 +124,8 @@ final class DesignAccess {
       String server = client.getIDUserName();
       return client.getServerInfo(server, server).getAclInfo(ServerAclType.CREATE_DATABASE);
     } catch (IllegalStateException missing) {
-      return List.of();
+      // Same as other read failures: do not treat "cannot read" as a blank (everyone) field.
+      return null;
     } catch (RuntimeException failed) {
       return null;
     } finally {

@@ -10,7 +10,7 @@ Kyber runs as a JAR inside HCL Domino REST API (KEEP / DRAPI). It is an Infoware
 
 | | |
 |--|--|
-| **Version** | 0.26.24 |
+| **Version** | 0.26.25 |
 | **API** | `/api/kyber-v1` |
 | **JAR** | `infoware-kyber.jar` |
 | **Catalog** | OpenAPI version id `kyber` (the Admin UI card) |
@@ -269,6 +269,13 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 ## Improvements
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
+
+**Shipped in 0.26.25**
+
+1. `ViewDxlFix` — strip `$Readers` only when a bracketed ACL role is missing on the target (keep readers after ACL import).
+2. `DesignAccess.readCreateAccess` — `IllegalStateException` falls back to KEEP (no fail-open “everyone”).
+3. Smoke round-trip JSON records `kyberVersion` from `pom.xml`.
+4. Hosted CI `unit-hosted` — DXL fix unit tests via `pom-hosted-unit.xml` (JNX from Maven Central, no KEEP JARs).
 
 **Shipped in 0.26.24**
 

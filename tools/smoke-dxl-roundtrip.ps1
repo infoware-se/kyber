@@ -791,9 +791,19 @@ function Cap-List($list, [int]$n) {
   return ,$out.ToArray()
 }
 
+$kyberVersion = $null
+$pomPath = Join-Path $RepoRoot "extension\pom.xml"
+if (Test-Path $pomPath) {
+  $pomVer = Select-String -Path $pomPath -Pattern '<version>([^<]+)</version>' | Select-Object -First 1
+  if ($pomVer) {
+    $kyberVersion = $pomVer.Matches.Groups[1].Value
+  }
+}
+
 $payload = [pscustomobject]@{
   mode = "bulk_export_import_$CompareMode"
   compareMode = $CompareMode
+  kyberVersion = $kyberVersion
   source = $NsfPath
   target = $TargetNsfPath
   sourceElements = $beforeEls.Count

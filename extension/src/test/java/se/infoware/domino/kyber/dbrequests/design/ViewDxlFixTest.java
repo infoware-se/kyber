@@ -4,22 +4,72 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class ViewDxlFixTest {
 
+  private static final String WITH_READERS =
+      """
+      <view name='X'>
+      <item name='$Readers' sign='true' readers='true'><text>[SearchSiteAdmin]</text></item>
+      <code event='selection'><formula>SELECT @All</formula></code>
+      </view>
+      """;
+
   @Test
-  void stripsReadersItem() {
-    String dxl =
-        """
-        <view name='X'>
-        <item name='$Readers' sign='true' readers='true'><text>[SearchSiteAdmin]</text></item>
-        <code event='selection'><formula>SELECT @All</formula></code>
-        </view>
-        """;
-    String fixed = ViewDxlFix.prepareIncomingDxl(dxl);
+  void stripsReadersWhenAclUnknown() {
+    String fixed = ViewDxlFix.prepareIncomingDxl(WITH_READERS);
     assertFalse(fixed.contains("$Readers"));
     assertTrue(fixed.contains("SELECT @All"));
     assertEquals(fixed, ViewDxlFix.prepareIncomingDxl(fixed));
+  }
+
+  @Test
+  void stripsReadersWhenRoleMissingFromAcl() {
+    String fixed = ViewDxlFix.prepareIncomingDxl(WITH_READERS, Set.of("OtherRole"));
+    assertFalse(fixed.contains("$Readers"));
+    assertTrue(fixed.contains("SELECT @All"));
+  }
+
+  @Test
+  void keepsReadersWhenRoleExistsOnAcl() {
+    String fixed = ViewDxlFix.prepareIncomingDxl(WITH_READERS, Set.of("SearchSiteAdmin"));
+    assertTrue(fixed.contains("$Readers"));
+    assertTrue(fixed.contains("[SearchSiteAdmin]"));
+    assertEquals(WITH_READERS, fixed);
+  }
+
+  @Test
+  void keepsReadersWhenRoleListedWithBrackets() {
+    String fixed = ViewDxlFix.prepareIncomingDxl(WITH_READERS, Set.of("[SearchSiteAdmin]"));
+    assertTrue(fixed.contains("$Readers"));
+  }
+
+  @Test
+  void stripsWhenAnyBracketedRoleMissing() {
+    String dxl =
+        """
+        <view name='X'>
+        <item name='$Readers'><textlist>
+        <text>[KeepMe]</text><text>[Missing]</text>
+        </textlist></item>
+        </view>
+        """;
+    String fixed = ViewDxlFix.prepareIncomingDxl(dxl, Set.of("KeepMe"));
+    assertFalse(fixed.contains("$Readers"));
+  }
+
+  @Test
+  void keepsPersonReadersWithoutBracketedRoles() {
+    String dxl =
+        """
+        <view name='X'>
+        <item name='$Readers'><text>CN=Alice/O=Org</text></item>
+        </view>
+        """;
+    String fixed = ViewDxlFix.prepareIncomingDxl(dxl, Set.of());
+    assertTrue(fixed.contains("$Readers"));
+    assertTrue(fixed.contains("CN=Alice/O=Org"));
   }
 }

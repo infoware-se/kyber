@@ -333,7 +333,7 @@ final class HideVariantFix {
       // Do not restore FINAL_ALIAS on the sibling. AliasCollisionFix already kept any shared
       // token on the primary; putting it back here re-collapses the pair by alias match.
       body = DesignDxl.withAlias(body, null);
-      body = prepareIncomingBody(type, body);
+      body = prepareIncomingBody(db, type, body);
       String toImport = DesignUpsert.preserveIdentity(body, twinDxl);
       DxlDesignPatch.importDesign(importer, toImport, db, DxlDesignPatch.Mode.REPLACE);
       DxlImportFixes.afterImport(db, type, finalName.trim(), toImport);
@@ -360,13 +360,13 @@ final class HideVariantFix {
     }
   }
 
-  private static String prepareIncomingBody(String type, String dxl) {
+  private static String prepareIncomingBody(Database db, String type, String dxl) {
     if (dxl == null || dxl.isBlank()) {
       return dxl;
     }
     return switch (type) {
       case "frameset" -> FramesetDxlFix.prepareIncomingDxl(dxl);
-      case "view", "folder" -> ViewDxlFix.prepareIncomingDxl(dxl);
+      case "view", "folder" -> ViewDxlFix.prepareIncomingDxl(db, dxl);
       case "form", "page", "subform" ->
           PictureDxlFix.prepareIncomingDxl(
               FormulaDxlFix.prepareIncomingDxl(TableDxlFix.prepareIncomingDxl(dxl)));

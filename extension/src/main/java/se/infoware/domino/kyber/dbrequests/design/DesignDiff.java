@@ -202,9 +202,9 @@ final class DesignDiff {
   };
   /**
    * Designer / compile / ACL-export noise Domino drops or rewrites on RT. Includes XPage {@code
-   * $Class*} (compiled bytecode Domino omits on re-export), {@code $Readers} (ViewDxlFix strips on
-   * import), {@code $FileSize} (xpagesresource heal), and {@code $FILE} (webservice / attachment
-   * seal + timestamp churn).
+   * $Class*} (compiled bytecode Domino omits on re-export), {@code $Readers} (stripped for compare
+   * when Domino drops or ViewDxlFix removes missing ACL roles), {@code $FileSize} (xpagesresource
+   * heal), and {@code $FILE} (webservice / attachment seal + timestamp churn).
    */
   private static final Pattern VOLATILE_ITEM =
       Pattern.compile(

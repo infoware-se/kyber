@@ -39,6 +39,14 @@ if (-not (Select-String -Path $openapi -Pattern "`"version`"\s*:\s*`"$([regex]::
   throw "openapi.kyber.json info.version is not $pom"
 }
 
+$hostedPom = Join-Path $RepoRoot "extension\pom-hosted-unit.xml"
+if (Test-Path $hostedPom) {
+  $hostedVer = Select-String -Path $hostedPom -Pattern '<version>([^<]+)</version>' | Select-Object -First 1
+  if (-not $hostedVer -or $hostedVer.Matches.Groups[1].Value -ne $pom) {
+    throw "extension/pom-hosted-unit.xml version must match extension/pom.xml ($pom)"
+  }
+}
+
 foreach ($name in @("LICENSE", "SECURITY.md")) {
   $p = Join-Path $RepoRoot $name
   if (-not (Test-Path $p)) {

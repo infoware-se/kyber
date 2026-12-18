@@ -170,7 +170,7 @@ final class DesignElementImport {
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
       }
       case "view", "folder" -> {
-        dxl = ViewDxlFix.prepareIncomingDxl(dxl);
+        dxl = ViewDxlFix.prepareIncomingDxl(db, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
       }
       case "webcontent" -> {
@@ -384,7 +384,7 @@ final class DesignElementImport {
       }
       case "view" -> {
         name = DesignDxl.requireRootName(dxl, "view");
-        dxl = ViewDxlFix.prepareIncomingDxl(dxl);
+        dxl = ViewDxlFix.prepareIncomingDxl(db, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         Optional<? extends DesignElement> view = db.getDesign().getView(name);
         if (view.isEmpty()) {
@@ -400,7 +400,7 @@ final class DesignElementImport {
       }
       case "folder" -> {
         name = DesignDxl.requireRootName(dxl, "folder");
-        dxl = ViewDxlFix.prepareIncomingDxl(dxl);
+        dxl = ViewDxlFix.prepareIncomingDxl(db, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         trace.accept(signNamed(db.getDesign().getFolder(name), "Folder", name, dxl, comments));
       }

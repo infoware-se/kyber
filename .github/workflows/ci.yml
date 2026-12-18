@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 # Full jar build needs HCL DRAPI keep-* JARs on a Domino host.
-# verify = metadata; unit = optional self-hosted when vars.KYBER_SELF_HOSTED_UNIT=true.
+# verify = metadata; unit-hosted = DXL fix tests via pom-hosted-unit.xml (JNX Central, no KEEP);
+# unit = optional self-hosted full suite when vars.KYBER_SELF_HOSTED_UNIT=true.
 # CodeQL covers static analysis. Smoke stays in tools/release-gate.ps1 (Kyber lab host).
 # This workflow does not call Aldhani or Yavin.
 
@@ -22,6 +23,19 @@ jobs:
       - name: Version sync (pom / READMEs / OpenAPI)
         shell: pwsh
         run: ./tools/check-version-sync.ps1
+
+  unit-hosted:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Hosted DXL fix unit tests (no KEEP JARs)
+        shell: pwsh
+        run: ./tools/run-hosted-unit.ps1
 
   unit:
     if: ${{ vars.KYBER_SELF_HOSTED_UNIT == 'true' }}

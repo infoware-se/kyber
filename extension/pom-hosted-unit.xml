@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Hosted CI unit path: compile/run Domino-free (or JNX-only) DXL fix tests without HCL KEEP JARs.
+  keep-* stays proprietary; jnx-api is on Maven Central.
+
+  Usage:
+    mvn -f extension/pom-hosted-unit.xml test
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>se.infoware.domino</groupId>
+  <artifactId>infoware-kyber-hosted-unit</artifactId>
+  <version>0.26.25</version>
+  <packaging>jar</packaging>
+  <name>Kyber hosted-unit (DXL fixes without KEEP)</name>
+
+  <properties>
+    <java.version>21</java.version>
+    <domino.jnx.version>1.53.3</domino.jnx.version>
+    <maven.compiler.plugin.version>3.13.0</maven.compiler.plugin.version>
+    <maven.surefire.plugin.version>3.2.5</maven.surefire.plugin.version>
+    <junit.version>5.11.4</junit.version>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- ViewDxlFix.roleNames uses Database/Acl; API jar is Apache-2.0 on Central. -->
+    <dependency>
+      <groupId>com.hcl.domino</groupId>
+      <artifactId>domino-jnx-api-r145</artifactId>
+      <version>${domino.jnx.version}</version>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <sourceDirectory>src/main/java</sourceDirectory>
+    <testSourceDirectory>src/test/java</testSourceDirectory>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>${maven.compiler.plugin.version}</version>
+        <configuration>
+          <release>${java.version}</release>
+          <includes>
+            <include>**/ViewDxlFix.java</include>
+            <include>**/FormulaDxlFix.java</include>
+            <include>**/TableDxlFix.java</include>
+            <include>**/PictureDxlFix.java</include>
+          </includes>
+          <testIncludes>
+            <include>**/ViewDxlFixTest.java</include>
+            <include>**/FormulaDxlFixTest.java</include>
+            <include>**/TableDxlFixTest.java</include>
+            <include>**/PictureDxlFixTest.java</include>
+          </testIncludes>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>${maven.surefire.plugin.version}</version>
+        <configuration>
+          <includes>
+            <include>**/ViewDxlFixTest.java</include>
+            <include>**/FormulaDxlFixTest.java</include>
+            <include>**/TableDxlFixTest.java</include>
+            <include>**/PictureDxlFixTest.java</include>
+          </includes>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>
