@@ -117,6 +117,7 @@ public class ImportDesign extends KyberRequest {
           ReplicaIds.put(
                   new JsonObject()
                       .put("success", true)
+                      .put("partial", false)
                       .put("created", false)
                       .put("nsfPath", target)
                       .put("imported", 0)
@@ -424,6 +425,7 @@ public class ImportDesign extends KyberRequest {
         ReplicaIds.put(
                 new JsonObject()
                     .put("success", failed == 0)
+                    .put("partial", isPartial(ok, failed))
                     .put("created", created)
                     .put("nsfPath", target),
                 db)
@@ -471,6 +473,14 @@ public class ImportDesign extends KyberRequest {
               + failed);
     }
     request.emit(out);
+  }
+
+  /**
+   * HTTP stays 200 when KEEP processed the request. {@code partial} is true when some notes were
+   * written and later elements failed — earlier writes stay on the NSF.
+   */
+  static boolean isPartial(int imported, int failed) {
+    return imported > 0 && failed > 0;
   }
 
   static String truncateLog(String log, int max) {

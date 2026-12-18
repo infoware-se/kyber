@@ -10,7 +10,7 @@ Kyber runs as a JAR inside HCL Domino REST API (KEEP / DRAPI). It is an Infoware
 
 | | |
 |--|--|
-| **Version** | 0.26.28 |
+| **Version** | 0.26.29 |
 | **API** | `/api/kyber-v1` |
 | **JAR** | `infoware-kyber.jar` |
 | **Catalog** | OpenAPI version id `kyber` (the Admin UI card) |
@@ -221,7 +221,7 @@ Endpoint tables for each collection are in [extension/README.md](extension/READM
 
 ## Round trip
 
-The design export, `GET /api/kyber-v1/export?nsfPath=`, returns `{ nsfPath, elements: [{ type, name?, noteId?, unid?, dxl }], skipped }`. Each `skipped` row always has `type` and `message`; `name` when known. That shape is stable for clients. The design import is `PUT /import` of that document. `POST /validate` checks the same document without writing the target NSF: Kyber pre-checks each element, then runs Domino's DXL importer against a throwaway scratch NSF (JNX has no validate-only flag) and deletes that file. The response is `valid`, `errors`, `warnings`, and a truncated `importerLog` when the importer ran. Each error has `index`, `type`, `message`, and a stable `code` (for example `invalid_dxl`, `protected_acl`, `importer_error`, `dry_run_unavailable`). Scratch creation needs **Create databases & templates**. `POST /database` creates a missing NSF without importing design. `PUT /database?dbTitle=` sets the title on an existing NSF without rewriting application-properties DXL. Per-type create needs a database that already exists. On create, `dbTitle` sets the database title. The source `replicaid` is removed, so the target keeps its own. A new NSF receives the embedded Kyber database icon unless the payload already includes one, and a later design refresh is allowed to replace that icon. The ACL is `GET`/`PUT /acl`. GET returns DXL plus structured `entries` and `roles`. Replacing the ACL requires Manager. `-Default-` and `LocalDomainServers` must remain. A payload that omits either of them is **400**, and the ACL is left unchanged.
+The design export, `GET /api/kyber-v1/export?nsfPath=`, returns `{ nsfPath, elements: [{ type, name?, noteId?, unid?, dxl }], skipped }`. Each `skipped` row always has `type` and `message`; `name` when known. That shape is stable for clients. The design import is `PUT /import` of that document. The call is not transactional: HTTP stays **200** when KEEP processed the body; `success` is false when `failed` is greater than zero, and `partial` is true when some notes were written and later elements failed. Earlier writes stay on the NSF. `POST /validate` checks the same document without writing the target NSF: Kyber pre-checks each element, then runs Domino's DXL importer against a throwaway scratch NSF (JNX has no validate-only flag) and deletes that file. The response is `valid`, `errors`, `warnings`, and a truncated `importerLog` when the importer ran. Each error has `index`, `type`, `message`, and a stable `code` (for example `invalid_dxl`, `protected_acl`, `importer_error`, `dry_run_unavailable`). Scratch creation needs **Create databases & templates**. `POST /database` creates a missing NSF without importing design. `PUT /database?dbTitle=` sets the title on an existing NSF without rewriting application-properties DXL. Per-type create needs a database that already exists. On create, `dbTitle` sets the database title. The source `replicaid` is removed, so the target keeps its own. A new NSF receives the embedded Kyber database icon unless the payload already includes one, and a later design refresh is allowed to replace that icon. The ACL is `GET`/`PUT /acl`. GET returns DXL plus structured `entries` and `roles`. Replacing the ACL requires Manager. `-Default-` and `LocalDomainServers` must remain. A payload that omits either of them is **400**, and the ACL is left unchanged.
 
 The DXL DTD that ships with Designer, `xmlschemas/domino_14_5_1.dtd`, is the limit of a round trip. A design detail that the DTD does not define is left unhandled by the exporter and the importer.
 
@@ -269,6 +269,11 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 ## Improvements
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
+
+**Shipped in 0.26.29**
+
+1. `OpenApiContractTest` — OpenAPI ops extend `KyberRequest` (allowlist: templates, preview, category); `text/xml` writes use `AbstractImportDxlHandler`.
+2. `PUT /import` reports `partial: true` when some notes were written and later elements failed; HTTP stays 200; docs/OpenAPI say the write is not transactional.
 
 **Shipped in 0.26.28**
 
@@ -440,7 +445,7 @@ Also shipped earlier. Bulk DXL round-trip + typed CRUD (applet/dataconnection, a
 
 **Next (high value for agents / Aldhani)**
 
-Agent helpers through **Upsert** (0.26.12) and structured **ACL entry/role CRUD** (0.26.13) are shipped. **Presence** DXL round-trip is complete on the default corpus (0.26.17). Medium backlog for Kyber design routes is empty. Remaining Kyber polish is OpenAPI contract depth beyond `@MinimumAcl` and partial `PUT /import` semantics. Aldhani MCP policy and Yavin multi-host deploy stay outside this repo.
+Agent helpers through **Upsert** (0.26.12) and structured **ACL entry/role CRUD** (0.26.13) are shipped. **Presence** DXL round-trip is complete on the default corpus (0.26.17). Medium backlog for Kyber design routes is empty. Remaining Kyber polish is lab presence re-smoke to seed `missingDup` auto-baselines. Aldhani MCP policy and Yavin multi-host deploy stay outside this repo.
 
 Out of scope for Kyber. Application documents, DQL, running agents as a general automation API, server console, directory user/group admin (outside the NSF ACL), Aldhani MCP policy, and Yavin host deploy / post-deploy smoke.
 

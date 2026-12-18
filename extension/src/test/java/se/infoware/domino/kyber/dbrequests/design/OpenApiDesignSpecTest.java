@@ -312,6 +312,7 @@ class OpenApiDesignSpecTest {
             .getJsonObject("schema")
             .getJsonObject("properties");
     assertNotNull(putProps.getJsonObject("failed"));
+    assertNotNull(putProps.getJsonObject("partial"));
     assertNotNull(putProps.getJsonObject("results"));
     assertFalse(putProps.containsKey("lotusscript"));
     assertFalse(putProps.containsKey("log"));
