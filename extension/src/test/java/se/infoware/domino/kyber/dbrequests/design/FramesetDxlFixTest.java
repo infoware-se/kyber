@@ -75,6 +75,21 @@ class FramesetDxlFixTest {
   }
 
   @Test
+  void layoutNodeCountIsIndependentOfDxlParse() {
+    assertEquals(0, FramesetDxlFix.layoutNodeCount(null));
+  }
+
+  @Test
+  void hideKeyDistinguishesNotesAndWebFramesetSiblings() {
+    String notes =
+        "<frameset name='MailFS' columns='18% 82%'><frameset rows='36px 91'/></frameset>";
+    String web =
+        "<frameset name='MailFS' hide='web' rows='0px 1 0px'><frameset columns='0px 100 0px'/></frameset>";
+    assertEquals("", HideVariantFix.hideKey(notes));
+    assertEquals("web", HideVariantFix.hideKey(web));
+  }
+
+  @Test
   void sizeListsIncludeDeeplyNestedFramesets() {
     // Notebook JournalFrameset / BlogFrameset shape: four <frameset> opens in document order.
     String dxl =

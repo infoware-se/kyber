@@ -324,12 +324,17 @@ class OpenApiDesignSpecTest {
     assertFalse(resultRow.containsKey("log"));
     assertFalse(resultRow.containsKey("compiled"));
     boolean hasEncryption = false;
+    boolean hasCompile = false;
     for (Object p : imp.getJsonArray("parameters")) {
       if (p instanceof JsonObject param && "encryption".equals(param.getString("name"))) {
         hasEncryption = true;
       }
+      if (p instanceof JsonObject param && "compile".equals(param.getString("name"))) {
+        hasCompile = true;
+      }
     }
     assertTrue(hasEncryption);
+    assertTrue(hasCompile);
   }
 
   @Test

@@ -337,7 +337,23 @@ final class HideVariantFix {
       body = prepareIncomingBody(db, type, body);
       String toImport = DesignUpsert.preserveIdentity(body, twinDxl);
       DxlDesignPatch.importDesign(importer, toImport, db, DxlDesignPatch.Mode.REPLACE);
-      DxlImportFixes.afterImport(db, type, finalName.trim(), toImport);
+      if ("frameset".equals(type)) {
+        String warn =
+            DesignElementImport.finishFramesetRepair(
+                importer,
+                db,
+                finalName.trim(),
+                toImport,
+                CommentUpdate.preserve(
+                    DesignElementLookup.existingComment(db, type, finalName.trim())));
+        if (warn != null && !warn.isBlank()) {
+          KyberLog.warn(
+              KyberLog.of(HideVariantFix.class),
+              "hide-variant frameset repair name=" + finalName + " " + warn);
+        }
+      } else {
+        DxlImportFixes.afterImport(db, type, finalName.trim(), toImport);
+      }
     } catch (KeepExceptionServer e) {
       throw e;
     } catch (Exception e) {

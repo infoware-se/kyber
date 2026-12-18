@@ -7,7 +7,7 @@
   presence (second export + key match), or full (normalized DXL equality).
 
 .PARAMETER Parallel
-  How many NSF smokes to run at once (1 = serial). Default 3 for presence/import speed.
+  How many NSF smokes to run at once (1 = serial). Default 1 — parallel large NSF imports have returned Invalid memory access on this host.
 
 .PARAMETER MaxElementsPerChunk
   Passed to smoke. 0 = adaptive (recommended). Use 75 only for huge NSF debugging.
@@ -26,12 +26,14 @@
 .PARAMETER SkipCompleted
   Skip NSF when ignore/roundtrip-bulk-<name>.json already has matching compareMode
   and is clean (importFailed=0, assertFail=0, and for presence/full missingAbsent=0).
+  After each child smoke, OutJson must be rewritten by that job (mtime + compareMode);
+  a leftover file from an earlier run is treated as a fail, not as this NSF's result.
 #>
 param(
   [switch]$SkipCertificateCheck,
   [int]$TimeoutSec = 1200,
   [int]$MaxElementsPerChunk = 0,
-  [int]$Parallel = 3,
+  [int]$Parallel = 1,
   [ValidateSet("import", "presence", "full")]
   [string]$CompareMode = "import",
   [switch]$AllDominoNtf,
@@ -46,12 +48,53 @@ param(
   # Passed to every smoke when set (pins one known-good JSON for a small/debug run).
   [string]$MissingDupBaselineJson = "",
   # Directory of prior smoke JSON; each NSF gets roundtrip-bulk-<name>.json when present.
+  # When omitted, uses ignore/missingdup-baseline if that directory exists.
   [string]$MissingDupBaselineDir = ""
 )
 
 $ErrorActionPreference = "Continue"
 $RepoRoot = Split-Path $PSScriptRoot -Parent
 if ($Parallel -lt 1) { $Parallel = 1 }
+$seedMissingDupDir = Join-Path $RepoRoot "ignore\missingdup-baseline"
+if (
+  [string]::IsNullOrWhiteSpace($MissingDupBaselineDir) -and
+  [string]::IsNullOrWhiteSpace($MissingDupBaselineJson) -and
+  -not $SkipMissingDupBaseline -and
+  (Test-Path -LiteralPath $seedMissingDupDir)
+) {
+  $MissingDupBaselineDir = $seedMissingDupDir
+  Write-Host "missingDup baseline dir=$MissingDupBaselineDir"
+}
+
+function Get-EnvFileValue([string]$Path, [string]$Key) {
+  if (-not (Test-Path $Path)) { return $null }
+  foreach ($line in Get-Content $Path) {
+    if ($line -match "^\s*#" -or $line -notmatch "=") { continue }
+    $k, $v = $line -split "=", 2
+    if ($k.Trim() -eq $Key) { return $v.Trim().Trim('"').Trim("'") }
+  }
+  return $null
+}
+
+function Get-BulkRestUrl {
+  $url = $env:DOMINO_REST_API_DATA_URL
+  if (-not $url) { $url = $env:DOMINO_REST_URL }
+  if (-not $url) {
+    $url = Get-EnvFileValue (Join-Path $RepoRoot ".env") "DOMINO_REST_API_DATA_URL"
+    if (-not $url) { $url = Get-EnvFileValue (Join-Path $RepoRoot ".env") "DOMINO_REST_URL" }
+  }
+  if (-not $url) { return $null }
+  return $url.TrimEnd("/")
+}
+
+function Test-BulkRestUp {
+  $url = Get-BulkRestUrl
+  if (-not $url) { return $false }
+  $curlArgs = @("-s", "-o", "NUL", "-w", "%{http_code}", "--connect-timeout", "5", "--max-time", "8")
+  if ($SkipCertificateCheck) { $curlArgs = @("-k") + $curlArgs }
+  $code = ("{0}" -f (& curl.exe @curlArgs "$url/api/v1/")).Trim()
+  return ($code -match '^[12345]\d\d$')
+}
 
 if (-not $CuratedOnly) { $AllDominoNtf = $true }
 
@@ -67,6 +110,10 @@ $curated = @(
   "rt_pab.nsf",
   "rt_bookmark.nsf"
 )
+
+if (-not (Test-BulkRestUp)) {
+  throw "REST API is not reachable ($(Get-BulkRestUrl)). Start Domino + restapi before bulk round-trip."
+}
 
 if ($AllDominoNtf -and -not $SkipEnsure) {
   Write-Host "Ensuring Domino NTF copies…"
@@ -143,22 +190,46 @@ function Test-PriorResultClean($prior, [string]$Mode) {
   return $true
 }
 
-function New-SmokeResultRow([string]$Nsf, $Code, $Row, [bool]$Skipped = $false) {
+function New-SmokeResultRow([string]$Nsf, $Code, $Row, [bool]$Skipped = $false, [string]$StaleReason = "") {
   return [pscustomobject]@{
     nsf = $Nsf
     exit = $Code
     compareMode = $CompareMode
-    matched = $Row.matched
-    missing = $Row.missingCount
-    missingAbsent = $Row.missingAbsentCount
-    missingDup = $Row.missingDupCount
-    assertFail = $Row.assertFailCount
-    dxlChanged = $Row.dxlChangedCount
-    importFailed = $Row.importFailed
-    seconds = $Row.seconds
-    sourceElements = $Row.sourceElements
+    matched = $(if ($Row) { $Row.matched } else { $null })
+    missing = $(if ($Row) { $Row.missingCount } else { $null })
+    missingAbsent = $(if ($Row) { $Row.missingAbsentCount } else { $null })
+    missingDup = $(if ($Row) { $Row.missingDupCount } else { $null })
+    assertFail = $(if ($Row) { $Row.assertFailCount } else { $null })
+    dxlChanged = $(if ($Row) { $Row.dxlChangedCount } else { $null })
+    importFailed = $(if ($Row) { $Row.importFailed } else { $null })
+    seconds = $(if ($Row) { $Row.seconds } else { $null })
+    sourceElements = $(if ($Row) { $Row.sourceElements } else { $null })
     skippedCompleted = $Skipped
+    staleOutJson = [bool]$StaleReason
+    staleReason = $StaleReason
   }
+}
+
+function Read-FreshSmokeJson([string]$OutPath, [datetime]$JobStarted) {
+  if (-not (Test-Path -LiteralPath $OutPath)) {
+    return @{ row = $null; staleReason = "missing OutJson" }
+  }
+  $mtime = (Get-Item -LiteralPath $OutPath).LastWriteTime
+  # Allow 2s clock skew between Start-Process and the child write.
+  if ($mtime -lt $JobStarted.AddSeconds(-2)) {
+    return @{ row = $null; staleReason = ("OutJson mtime {0:HH:mm:ss} is before job start {1:HH:mm:ss}" -f $mtime, $JobStarted) }
+  }
+  $row = $null
+  try { $row = Get-Content -LiteralPath $OutPath -Raw | ConvertFrom-Json } catch {
+    return @{ row = $null; staleReason = "unreadable OutJson" }
+  }
+  if ($null -eq $row) {
+    return @{ row = $null; staleReason = "empty OutJson" }
+  }
+  if ([string]$row.compareMode -ne $CompareMode) {
+    return @{ row = $null; staleReason = ("OutJson compareMode={0} expected {1}" -f $row.compareMode, $CompareMode) }
+  }
+  return @{ row = $row; staleReason = "" }
 }
 
 Write-Host ("Round-trip set: {0} NSF(s)  CompareMode={1}  Parallel={2}  MaxElementsPerChunk={3}" -f `
@@ -218,16 +289,20 @@ function Start-NsfJob([string]$Nsf) {
   $p = Start-Process -FilePath "powershell.exe" -ArgumentList $argList -PassThru -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $env:TEMP ("kyber-rt-" + [IO.Path]::GetFileNameWithoutExtension($Nsf) + ".out.log")) `
     -RedirectStandardError (Join-Path $env:TEMP ("kyber-rt-" + [IO.Path]::GetFileNameWithoutExtension($Nsf) + ".err.log"))
-  return @{ nsf = $Nsf; proc = $p; out = $out }
+  return @{ nsf = $Nsf; proc = $p; out = $out; started = Get-Date }
 }
 
+$abortRest = $false
+$staleStreak = 0
 while ($next -lt $queue.Count -or $jobs.Count -gt 0) {
-  while ($jobs.Count -lt $Parallel -and $next -lt $queue.Count) {
+  while (-not $abortRest -and $jobs.Count -lt $Parallel -and $next -lt $queue.Count) {
     $nsf = $queue[$next]
     $next++
     $job = Start-NsfJob $nsf
     $jobs[$nsf] = $job
   }
+
+  if ($abortRest -and $jobs.Count -eq 0) { break }
 
   Start-Sleep -Seconds 2
   $finished = @()
@@ -239,19 +314,42 @@ while ($next -lt $queue.Count -or $jobs.Count -gt 0) {
   foreach ($nsf in $finished) {
     $job = $jobs[$nsf]
     $code = $job.proc.ExitCode
-    $row = $null
-    if (Test-Path $job.out) {
-      try { $row = Get-Content $job.out -Raw | ConvertFrom-Json } catch {}
-    }
-    $summary += New-SmokeResultRow $nsf $code $row $false
-    $absent = $(if ($null -ne $row.missingAbsentCount) { $row.missingAbsentCount } else { "?" })
+    $fresh = Read-FreshSmokeJson $job.out $job.started
+    $row = $fresh.row
+    $staleReason = [string]$fresh.staleReason
+    $summary += New-SmokeResultRow $nsf $code $row $false $staleReason
+    $absent = $(if ($row -and $null -ne $row.missingAbsentCount) { $row.missingAbsentCount } else { "?" })
+    $importFailed = $(if ($row) { $row.importFailed } else { "?" })
+    $seconds = $(if ($row) { $row.seconds } else { "?" })
     Write-Host ("################ DONE {0} exit={1} absent={2} importFailed={3} sec={4} ################" -f `
-      $nsf, $code, $absent, $row.importFailed, $row.seconds)
+      $nsf, $code, $absent, $importFailed, $seconds)
+    if ($staleReason) {
+      Write-Host ("  STALE/MISSING OutJson: {0}" -f $staleReason)
+      $staleStreak++
+      if (-not (Test-BulkRestUp)) {
+        Write-Host "REST API is down — stopping remaining NSF"
+        $abortRest = $true
+      } elseif ($staleStreak -ge 3) {
+        Write-Host "Three NSF in a row left stale OutJson — stopping remaining NSF"
+        $abortRest = $true
+      }
+    } else {
+      $staleStreak = 0
+    }
     $outLog = Join-Path $env:TEMP ("kyber-rt-" + [IO.Path]::GetFileNameWithoutExtension($Nsf) + ".out.log")
     if (Test-Path $outLog) {
       Get-Content $outLog -Tail 8 | ForEach-Object { Write-Host "  $_" }
     }
     $jobs.Remove($nsf)
+  }
+}
+
+if ($abortRest) {
+  while ($next -lt $queue.Count) {
+    $nsf = $queue[$next]
+    $next++
+    $summary += New-SmokeResultRow $nsf $null $null $false "aborted — NSF not started"
+    Write-Host ("################ SKIP {0} aborted ################" -f $nsf)
   }
 }
 
@@ -278,8 +376,13 @@ $json = ConvertTo-Json -InputObject @($summary) -Depth 6
 # Child powershell often reports ExitCode=$null even on success (DONE lines show "exit=").
 # Prefer result JSON KPIs; only treat a numeric non-zero exit as a process fail.
 $fail = @($summary | Where-Object {
+  $staleBad = [bool]$_.staleOutJson
   $exitBad = ($null -ne $_.exit -and "$($_.exit)" -ne "" -and [int]$_.exit -ne 0)
   $importBad = ($null -ne $_.importFailed -and [int]$_.importFailed -gt 0)
+  $kpiMissing = ($CompareMode -ne "import" -and -not $_.skippedCompleted -and (
+      $null -eq $_.missingAbsent -or "$($_.missingAbsent)" -eq "" -or "$($_.missingAbsent)" -eq "?"
+    ))
+  if ($staleBad -or $kpiMissing) { return $true }
   $assertN = 0
   if ($null -ne $_.assertFail -and "$($_.assertFail)" -ne "") {
     try { $assertN = [int]$_.assertFail } catch { $assertN = 0 }

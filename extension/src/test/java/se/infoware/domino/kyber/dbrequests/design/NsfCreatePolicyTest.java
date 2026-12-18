@@ -83,6 +83,17 @@ class NsfCreatePolicyTest {
   }
 
   @Test
+  void compileQueryDefaultsTrueAndHonorsFalse() {
+    assertTrue(ImportDesign.compileOf(null));
+    assertTrue(ImportDesign.compileOf(new JsonObject()));
+    assertTrue(ImportDesign.compileOf(new JsonObject().put("compile", true)));
+    assertTrue(ImportDesign.compileOf(new JsonObject().put("compile", "true")));
+    assertFalse(ImportDesign.compileOf(new JsonObject().put("compile", false)));
+    assertFalse(ImportDesign.compileOf(new JsonObject().put("compile", "false")));
+    assertFalse(ImportDesign.compileOf(new JsonObject().put("compile", "0")));
+  }
+
+  @Test
   void knownNsfsGetATitleWhenCreateOmitsDbTitle() {
     assertEquals("Kyber Design Elements", ImportDesign.defaultTitleForNewNsf("kyber.nsf"));
     assertEquals(

@@ -1,10 +1,12 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
 import com.hcl.domino.data.Database;
+import com.hcl.domino.design.DesignElement;
 import com.hcl.domino.design.FrameContent;
 import com.hcl.domino.design.Frameset;
 import com.hcl.domino.design.FramesetLayout;
 import com.hcl.domino.design.FramesetLayout.FrameSizeUnit;
+import com.hcl.domino.dxl.DxlExporter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -91,28 +93,153 @@ final class FramesetDxlFix {
   /**
    * After a frameset DXL import, push {@code columns}/{@code rows} from the DXL onto the live
    * layout (root and nested framesets in document order). No-op when JNX cannot open the frameset.
+   *
+   * <p>Looks up the note that was just written (UNID, then title+{@code hide=}). {@code
+   * getFrameset(name)} returns one sibling when Notes/Web variants share a title, and repairing
+   * that sibling stamps the other variant's sizes onto it.
    */
   static void applyAfterImport(Database db, String name, String dxl) {
     if (db == null || name == null || name.isBlank() || dxl == null || dxl.isBlank()) {
       return;
     }
     try {
-      Optional<Frameset> found = db.getDesign().getFrameset(name.trim());
+      Optional<Frameset> found = findImported(db, name, dxl);
       if (found.isEmpty()) {
         return;
       }
-      Frameset frameset = found.get();
-      FramesetLayout root = frameset.getLayout();
-      List<SizeList> lists = sizeListsFromDxl(dxl);
-      if (lists.isEmpty()) {
-        return;
-      }
-      // DXL lists every <frameset> open tag in document order; walk the layout tree the same way.
-      applyTree(root, lists, new int[] {0});
-      frameset.save();
+      applyTo(found.get(), dxl);
     } catch (RuntimeException ignored) {
       // Some JNX builds throw on getFrameset / getLayout; import already stored the note.
     }
+  }
+
+  static void applyTo(Frameset frameset, String dxl) {
+    if (frameset == null || dxl == null || dxl.isBlank()) {
+      return;
+    }
+    FramesetLayout root = frameset.getLayout();
+    List<SizeList> lists = sizeListsFromDxl(dxl);
+    if (lists.isEmpty()) {
+      return;
+    }
+    // Hide-variant REPLACE can leave a layout tree that does not match the DXL nest. Walking
+    // that tree and saving flattens nested <frameset> notes (ddm $fsMainInnerLeftFixedCaption web).
+    if (layoutNodeCount(root) != lists.size()) {
+      return;
+    }
+    // DXL lists every <frameset> open tag in document order; walk the layout tree the same way.
+    applyTree(root, lists, new int[] {0});
+    frameset.save();
+  }
+
+  static int layoutNodeCount(FramesetLayout layout) {
+    if (layout == null) {
+      return 0;
+    }
+    int n = 1;
+    for (int i = 0; i < layout.getCount(); i++) {
+      FrameContent<?> content = layout.getContent(i);
+      if (content instanceof FramesetLayout child) {
+        n += layoutNodeCount(child);
+      }
+    }
+    return n;
+  }
+
+  /**
+   * Live frameset for this import. Prefer DXL UNID when that note exists in {@code db} (hide-variant
+   * REPLACE keeps the clone UNID). Otherwise match title and {@code hide=}. A unique title is
+   * enough when only one sibling exists. Empty when several siblings share the title and hide
+   * cannot pick one — do not fall back to {@code getFrameset(name)}.
+   */
+  static Optional<Frameset> findImported(Database db, String name, String dxl) {
+    if (db == null || name == null || name.isBlank()) {
+      return Optional.empty();
+    }
+    String want = name.trim();
+    return findImported(db, name, dxl, NoteIds.unidFromDxl(dxl));
+  }
+
+  static Optional<Frameset> findImported(Database db, String name, String dxl, String unid) {
+    if (db == null || name == null || name.isBlank()) {
+      return Optional.empty();
+    }
+    String want = name.trim();
+    if (unid != null && !unid.isBlank()) {
+      try {
+        Optional<DesignElement> byUnid = db.getDesign().getDesignElementByUNID(unid);
+        if (byUnid.isPresent() && byUnid.get() instanceof Frameset fs) {
+          return Optional.of(fs);
+        }
+      } catch (RuntimeException ignored) {
+        // Fall through to title+hide.
+      }
+    }
+    String wantHide = HideVariantFix.hideKey(dxl);
+    Frameset uniqueTitle = null;
+    int titleMatches = 0;
+    Frameset hideMatch = null;
+    int hideMatches = 0;
+    DxlExporter exporter = null;
+    try {
+      var it = db.getDesign().getFramesets().iterator();
+      while (true) {
+        Frameset fs;
+        try {
+          if (!it.hasNext()) {
+            break;
+          }
+          fs = it.next();
+        } catch (RuntimeException skipped) {
+          continue;
+        }
+        if (fs == null || !titleMatches(fs.getTitle(), want)) {
+          continue;
+        }
+        titleMatches++;
+        uniqueTitle = fs;
+        String liveHide = "";
+        try {
+          if (exporter == null) {
+            exporter = DxlExportOptions.create(db);
+          }
+          liveHide = HideVariantFix.hideKey(exporter.exportDocument(fs.getDocument()));
+        } catch (Exception ignored) {
+          liveHide = "";
+        }
+        if (wantHide.equals(liveHide)) {
+          hideMatches++;
+          hideMatch = fs;
+        }
+      }
+    } catch (RuntimeException ignored) {
+      return Optional.empty();
+    }
+    if (hideMatches == 1) {
+      return Optional.of(hideMatch);
+    }
+    if (titleMatches == 1) {
+      return Optional.of(uniqueTitle);
+    }
+    return Optional.empty();
+  }
+
+  static String exportDxl(Database db, Frameset frameset) {
+    if (db == null || frameset == null) {
+      return null;
+    }
+    try {
+      return DxlExportOptions.create(db).exportDocument(frameset.getDocument());
+    } catch (Exception e) {
+      return null;
+    }
+  }
+
+  private static boolean titleMatches(String title, String want) {
+    if (title == null || want == null) {
+      return false;
+    }
+    return title.trim().equals(want);
   }
 
   /** Parse every {@code <frameset ...>} open tag's columns or rows list, root first. */

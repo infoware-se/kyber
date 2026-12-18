@@ -88,6 +88,7 @@ public class ImportDesign extends KyberRequest {
     }
 
     boolean hasAcl = containsType(elements, "acl");
+    boolean compile = compileOf(request.incoming);
 
     KeepJnxSession session = request.session();
     DominoClient.Encryption encryption = encryptionOf(request.incoming.getString("encryption"));
@@ -193,6 +194,8 @@ public class ImportDesign extends KyberRequest {
     int ok = 0;
     int failed = 0;
     String aclError = null;
+    DesignElementImport.setCompileAfterWrite(compile);
+    try {
     // Paren/hide-variant finalize must run after all staged imports in the chunk: soft-match /
     // title lookup can collapse siblings if we rename mid-loop. Images finalize immediately.
     List<JsonObject> parenFinalize = new ArrayList<>();
@@ -413,10 +416,24 @@ public class ImportDesign extends KyberRequest {
 
     // Empty PUT /import on an existing NSF used to always compileAll — that has panicked
     // nrestapi (LockMemHandle) on this host. Skip compile when nothing was written.
-    JsonObject compile =
-        (created || ok > 0 || failed > 0)
-            ? DesignLotusScriptCompile.compileAll(db)
-            : DesignLotusScriptCompile.emptyResult();
+    // Chunked clients pass compile=false until the last chunk: NSF-wide compileAll after
+    // every chunk has returned Invalid memory access on large mail templates.
+    JsonObject compileResult = DesignLotusScriptCompile.emptyResult();
+    if (compile && (created || ok > 0 || failed > 0)) {
+      try {
+        compileResult = DesignLotusScriptCompile.compileAll(db);
+      } catch (Exception e) {
+        String message = e.getMessage() == null ? e.toString() : e.getMessage();
+        KyberLog.warn(LOG, "compileAll failed nsf=" + KyberLog.nsf(db) + " " + message);
+        compileResult =
+            DesignLotusScriptCompile.emptyResult()
+                .put("errorCount", 1)
+                .put(
+                    "errors",
+                    new JsonArray()
+                        .add(new JsonObject().put("type", "compile").put("message", message)));
+      }
+    }
     if (created) {
       DesignCatalog.mark(db);
     }
@@ -434,7 +451,7 @@ public class ImportDesign extends KyberRequest {
             .put("hideVariantStaged", hideVariantStaged)
             .put("aclApplied", hasAcl)
             .put("results", results)
-            .put("compile", compile);
+            .put("compile", compileResult);
     if (!exactDedup.deduped.isEmpty()) {
       JsonArray dedupedRows = new JsonArray();
       for (JsonObject row : exactDedup.deduped) {
@@ -473,6 +490,9 @@ public class ImportDesign extends KyberRequest {
               + failed);
     }
     request.emit(out);
+    } finally {
+      DesignElementImport.clearCompileAfterWrite();
+    }
   }
 
   /**
@@ -767,6 +787,28 @@ public class ImportDesign extends KyberRequest {
       }
     }
     return false;
+  }
+
+  /**
+   * Default true. Chunked import passes {@code compile=false} until the last chunk so {@code
+   * compileAll} runs once per NSF.
+   */
+  static boolean compileOf(JsonObject incoming) {
+    if (incoming == null || !incoming.containsKey("compile")) {
+      return true;
+    }
+    Object raw = incoming.getValue("compile");
+    if (raw instanceof Boolean b) {
+      return b;
+    }
+    if (raw == null) {
+      return true;
+    }
+    String s = String.valueOf(raw).trim();
+    if (s.isEmpty()) {
+      return true;
+    }
+    return !(s.equalsIgnoreCase("false") || "0".equals(s) || s.equalsIgnoreCase("no"));
   }
 
   /** Blank means {@link DominoClient.Encryption#None}, the historical create default. */

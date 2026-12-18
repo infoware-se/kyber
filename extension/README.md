@@ -4,7 +4,7 @@ Not an HCL product. Runs as a KEEP/DRAPI extension.
 
 | | |
 |--|--|
-| **Version** | 0.26.29 |
+| **Version** | 0.26.30 |
 | **API** | `/api/kyber-v1` |
 | **Catalog id** | `kyber` (Admin UI / OpenAPI version key) |
 | **Spec** | `openapi/openapi.kyber.json` |
@@ -64,7 +64,7 @@ A database without that category responds **403** with the message **Not Kyber e
 | Method | Path | Purpose |
 |--------|------|---------|
 | GET | `/export?nsfPath=` | Design export of a database that already exists. `skipped` rows always have `type` and `message`; `name` when known |
-| PUT | `/import?nsfPath=&dbTitle=` | Design import. When the file is missing, checks Create databases & templates and creates the NSF. Response may include `compile` and a truncated `importerLog` |
+| PUT | `/import?nsfPath=&dbTitle=&compile=` | Design import. When the file is missing, checks Create databases & templates and creates the NSF. `compile=false` skips LotusScript compile for that request (chunked import uses it until the last chunk). Response may include `compile` and a truncated `importerLog` |
 | POST | `/validate?nsfPath=` | Dry-run of `PUT /import`. Pre-checks plus Domino importer against a scratch NSF (target unchanged). Response: `valid`, `errors`, `warnings`, truncated `importerLog`. Scratch needs Create databases & templates. The NSF must already exist |
 | POST | `/database?nsfPath=&dbTitle=` | Create database. Checks Create databases & templates and sets the category KyberEnabled. 409 if the file exists |
 | POST | `/database/fromTemplate?nsfPath=&templateNsfPath=&dbTitle=` | Create NSF from an NTF/NSF template. Same Create databases & templates check; sets KyberEnabled. 409 if the file exists |

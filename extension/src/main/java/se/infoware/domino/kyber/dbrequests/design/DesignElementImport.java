@@ -7,6 +7,7 @@ import com.hcl.domino.design.DatabaseScriptLibrary;
 import com.hcl.domino.design.DbProperties;
 import com.hcl.domino.design.DesignAgent;
 import com.hcl.domino.design.DesignElement;
+import com.hcl.domino.design.Frameset;
 import com.hcl.domino.design.ScriptLibrary;
 import com.hcl.domino.design.SharedActions;
 import com.hcl.domino.design.UsingDocument;
@@ -36,7 +37,21 @@ final class DesignElementImport {
 
   private static final Logger LOG = KyberLog.of(DesignElementImport.class);
 
+  /**
+   * When false, skip per-note LotusScript compile. Chunked {@code PUT /import} sets this on every
+   * chunk except the last, then {@code compileAll} runs once.
+   */
+  private static final ThreadLocal<Boolean> COMPILE_AFTER_WRITE = ThreadLocal.withInitial(() -> true);
+
   private DesignElementImport() {}
+
+  static void setCompileAfterWrite(boolean compile) {
+    COMPILE_AFTER_WRITE.set(compile);
+  }
+
+  static void clearCompileAfterWrite() {
+    COMPILE_AFTER_WRITE.remove();
+  }
 
   /**
    * Delete one bulk/residual design note by name. Used by {@code PUT /import} when an element has
@@ -577,30 +592,9 @@ final class DesignElementImport {
     // Domino DXL gaps corrected in one place — see docs/dxl-roundtrip-fixes.md
     DxlImportFixes.afterImport(db, t, name, dxl);
     if ("frameset".equals(t) && name != null) {
-      try {
-        // Sign after the first size repair so the signature covers repaired layout when possible.
-        trace.accept(signNamed(db.getDesign().getFrameset(name), "Frameset", name, dxl, comments));
-      } catch (RuntimeException e) {
-        // JNX FramesetImpl Optional.empty version — import succeeded, sign skipped
-        trace.warningOnly(e.getMessage() == null ? e.toString() : e.getMessage());
-      }
-      // Sign rebuilds $FrameSet. Re-import DXL (unsigned OK) then re-apply sizes+orientation.
-      // Prefer REPLACE with preserved noteinfo UNID so same-title hide siblings are not collapsed
-      // by name-matched UPSERT.
-      try {
-        String prepared = DxlImportFixes.prepareIncoming(db, t, dxl);
-        String existing = DesignElementLookup.exportDxl(db, t, name).orElse(null);
-        String toImport =
-            existing != null ? DesignUpsert.preserveIdentity(prepared, existing) : prepared;
-        DxlDesignPatch.Mode repairMode =
-            NoteIds.unidFromDxl(toImport) != null
-                ? DxlDesignPatch.Mode.REPLACE
-                : DxlDesignPatch.Mode.UPSERT;
-        DxlDesignPatch.importDesign(importer, toImport, db, repairMode);
-        DxlImportFixes.afterImport(db, t, name, toImport);
-      } catch (Exception e) {
-        DxlImportFixes.afterImport(db, t, name, dxl);
-        trace.warningOnly(e.getMessage() == null ? e.toString() : e.getMessage());
+      String warn = finishFramesetRepair(importer, db, name, dxl, comments);
+      if (warn != null) {
+        trace.warningOnly(warn);
       }
     }
 
@@ -664,6 +658,9 @@ final class DesignElementImport {
       throws KeepExceptionServer {
     if (el == null) {
       throw new KeepExceptionServer("%s %s missing after DXL import; cannot compile", label, name);
+    }
+    if (!Boolean.TRUE.equals(COMPILE_AFTER_WRITE.get())) {
+      return;
     }
     try {
       Document doc = el.getDocument();
@@ -805,6 +802,50 @@ final class DesignElementImport {
     } catch (Exception e) {
       return Optional.empty();
     }
+  }
+
+  /**
+   * Sign rebuilds {@code $FrameSet}. Re-import this note's DXL by UNID, then re-apply sizes.
+   * Hide-variant finalize must run the same repair: REPLACE of the clone otherwise leaves nested
+   * framesets empty after {@link FramesetDxlFix#applyAfterImport}.
+   */
+  static String finishFramesetRepair(
+      DxlImporter importer, Database db, String name, String dxl, CommentUpdate comments) {
+    if (importer == null || db == null || name == null || name.isBlank() || dxl == null) {
+      return null;
+    }
+    CommentUpdate stamp = comments != null ? comments : CommentUpdate.preserve(null);
+    String warning = null;
+    DxlImportFixes.afterImport(db, "frameset", name, dxl);
+    Optional<Frameset> live = FramesetDxlFix.findImported(db, name, dxl);
+    try {
+      // Sign after the first size repair so the signature covers repaired layout when possible.
+      // Resolve by UNID / title+hide: getFrameset(name) hits the wrong hide-variant sibling.
+      SignOutcome signed = signNamed(live, "Frameset", name, dxl, stamp);
+      if (signed.warning() != null) {
+        warning = signed.warning();
+      }
+    } catch (Exception e) {
+      warning = e.getMessage() == null ? e.toString() : e.getMessage();
+    }
+    try {
+      String prepared = DxlImportFixes.prepareIncoming(db, "frameset", dxl);
+      live = FramesetDxlFix.findImported(db, name, dxl);
+      String existing = live.isPresent() ? FramesetDxlFix.exportDxl(db, live.get()) : null;
+      String toImport =
+          existing != null ? DesignUpsert.preserveIdentity(prepared, existing) : prepared;
+      DxlDesignPatch.Mode repairMode =
+          NoteIds.unidFromDxl(toImport) != null
+              ? DxlDesignPatch.Mode.REPLACE
+              : DxlDesignPatch.Mode.UPSERT;
+      DxlDesignPatch.importDesign(importer, toImport, db, repairMode);
+      DxlImportFixes.afterImport(db, "frameset", name, toImport);
+    } catch (Exception e) {
+      DxlImportFixes.afterImport(db, "frameset", name, dxl);
+      String message = e.getMessage() == null ? e.toString() : e.getMessage();
+      warning = warning == null ? message : warning + "; " + message;
+    }
+    return warning;
   }
 
   private static SignOutcome signNamed(

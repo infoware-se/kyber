@@ -704,7 +704,8 @@ for ($chunkIndex = 0; $chunkIndex -lt $chunkList.Count; $chunkIndex++) {
   $chunk = $chunkList[$chunkIndex]
   $importJson = New-ImportBody $chunk
   Write-SmokeLog ("  chunk {0}/{1}: {2} elements, ~{3:N0} json chars" -f ($chunkIndex + 1), $chunkList.Count, $chunk.Count, $importJson.Length)
-  $importResult = Invoke-ImportPut -Uri $importUri -JsonBody $importJson -Bearer $bearer
+  $compileFlag = if ($chunkIndex -eq ($chunkList.Count - 1)) { "true" } else { "false" }
+  $importResult = Invoke-ImportPut -Uri ($importUri + "&compile=" + $compileFlag) -JsonBody $importJson -Bearer $bearer
   if ($importResult.created) { $createdFlag = $true }
   if ($null -ne $importResult.imported) { $imported += [int]$importResult.imported }
   if ($null -ne $importResult.failed) { $failedImport += [int]$importResult.failed }
