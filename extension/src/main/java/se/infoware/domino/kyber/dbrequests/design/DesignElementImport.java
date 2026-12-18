@@ -160,17 +160,15 @@ final class DesignElementImport {
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
       }
       case "subform", "form", "page" -> {
-        dxl = TableDxlFix.prepareIncomingDxl(dxl);
-        dxl = FormulaDxlFix.prepareIncomingDxl(dxl);
-        dxl = PictureDxlFix.prepareIncomingDxl(dxl);
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
       }
       case "frameset" -> {
-        dxl = FramesetDxlFix.prepareIncomingDxl(dxl);
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
       }
       case "view", "folder" -> {
-        dxl = ViewDxlFix.prepareIncomingDxl(db, dxl);
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
       }
       case "webcontent" -> {
@@ -347,26 +345,20 @@ final class DesignElementImport {
       case "subform" -> {
         name = DesignDxl.requireRootName(dxl, "subform");
         // Nested <table> inside <tablerow> is left alone by TableDxlFix (see wrapOrphanRuns).
-        dxl = TableDxlFix.prepareIncomingDxl(dxl);
-        dxl = FormulaDxlFix.prepareIncomingDxl(dxl);
-        dxl = PictureDxlFix.prepareIncomingDxl(dxl);
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         trace.accept(signNamed(db.getDesign().getSubform(name), "Subform", name, dxl, comments));
       }
       case "form" -> {
         name = DesignDxl.requireRootName(dxl, "form");
         // Same tablerow orphans as subforms (e.g. OpenNTF GlobalOptions + <compositedata>).
-        dxl = TableDxlFix.prepareIncomingDxl(dxl);
-        dxl = FormulaDxlFix.prepareIncomingDxl(dxl);
-        dxl = PictureDxlFix.prepareIncomingDxl(dxl);
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         trace.accept(signNamed(db.getDesign().getForm(name), "Form", name, dxl, comments));
       }
       case "page" -> {
         name = DesignDxl.requireRootName(dxl, "page");
-        dxl = TableDxlFix.prepareIncomingDxl(dxl);
-        dxl = FormulaDxlFix.prepareIncomingDxl(dxl);
-        dxl = PictureDxlFix.prepareIncomingDxl(dxl);
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         trace.accept(signNamed(db.getDesign().getPage(name), "Page", name, dxl, comments));
       }
@@ -378,13 +370,13 @@ final class DesignElementImport {
       case "frameset" -> {
         name = DesignDxl.requireRootName(dxl, "frameset");
         // Domino export can emit empty nested <frameset …/>; importer rejects those (6925).
-        dxl = FramesetDxlFix.prepareIncomingDxl(dxl);
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         // Sign after DxlImportFixes (column/row repair must land before the signature).
       }
       case "view" -> {
         name = DesignDxl.requireRootName(dxl, "view");
-        dxl = ViewDxlFix.prepareIncomingDxl(db, dxl);
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         Optional<? extends DesignElement> view = db.getDesign().getView(name);
         if (view.isEmpty()) {
@@ -400,7 +392,7 @@ final class DesignElementImport {
       }
       case "folder" -> {
         name = DesignDxl.requireRootName(dxl, "folder");
-        dxl = ViewDxlFix.prepareIncomingDxl(db, dxl);
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         trace.accept(signNamed(db.getDesign().getFolder(name), "Folder", name, dxl, comments));
       }
@@ -596,7 +588,7 @@ final class DesignElementImport {
       // Prefer REPLACE with preserved noteinfo UNID so same-title hide siblings are not collapsed
       // by name-matched UPSERT.
       try {
-        String prepared = FramesetDxlFix.prepareIncomingDxl(dxl);
+        String prepared = DxlImportFixes.prepareIncoming(db, t, dxl);
         String existing = DesignElementLookup.exportDxl(db, t, name).orElse(null);
         String toImport =
             existing != null ? DesignUpsert.preserveIdentity(prepared, existing) : prepared;

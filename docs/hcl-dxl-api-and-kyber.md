@@ -20,7 +20,7 @@ The 1.1.8 change to `GET setup-v1/dxl`, which skips a design element it cannot e
 | One element | `PUT` creates or replaces. The body is an XML fragment. The response includes `importedCount` and the importer `log` | `POST` creates and `PUT` updates. A second create of the same name is **409**. A missing element is **404** or **400** |
 | List | `name`, `unid`, and `noteId`. `GET /designsummary` groups every type and includes aliases | `name`, `noteId`, `unid`, `fileName`, `aliases`, and `kind`. `unid` stays when the name changes |
 | Export | One `<database>` DXL. `full=true` includes properties and the ACL. `types=` filters. `include=properties` adds `propertiesDxl` | `{ nsfPath, elements: [{ type, name?, dxl }], skipped }`. Each note is its own DXL |
-| Import | `POST /import` starts a job. Poll `GET /import/{jobId}`. Options are `designOption`, `documentsOption`, and `replaceDbProperties`. The finished job returns the importer log | `PUT /import` writes in the request. The source `replicaid` is removed, so the target keeps its own. The response has no log |
+| Import | `POST /import` starts a job. Poll `GET /import/{jobId}`. Options are `designOption`, `documentsOption`, and `replaceDbProperties`. The finished job returns the importer log | `PUT /import` writes in the request. The source `replicaid` is removed, so the target keeps its own. The response may include a truncated `importerLog` |
 | Validate | `POST /validate` runs the importer as a dry run and returns `valid`, `errors`, and `warnings` | `POST /validate` pre-checks the same document as `PUT /import`, then runs the Domino importer against a throwaway scratch NSF (JNX has no validate-only flag) and deletes it. The target is unchanged. The response is `valid`, `errors`, `warnings`, and a truncated `importerLog`. Scratch creation needs Create databases & templates |
 | Signing | A written element, help document, and icon note are signed with the caller's ID from the ID vault, or with the server ID | A write is signed, except a compiled XPage whose DXL contains `$ClassData0`, and a Java library that has source and no `%%object%%.jar` |
 | Icon | `/dbicon` is the icon note, NoteID `0xFFFF0010`. It also holds the launch settings | `/dbicon` is the `$DBIcon` image resource. A put also updates the workspace icon note and keeps that note's launch settings |
@@ -106,13 +106,13 @@ HCL can change four notes without the caller sending DXL.
 
 A role on an ACL entry has to exist already, or the put is **400**. `-Default-` and `LocalDomainServers` cannot be deleted. Every ACL call needs Manager.
 
-Kyber replaces the ACL as one DXL document on `PUT /acl`, and that call needs Manager. The same two entries must remain. A payload that omits either of them is **400**, and the ACL is left unchanged. Kyber's `/dbicon` remains the `$DBIcon` image resource, and a put of it also updates the workspace icon note.
+Kyber replaces the ACL as one DXL document on `PUT /acl`, and that call needs Manager. The same two entries must remain. A payload that omits either of them is **400**, and the ACL is left unchanged. Structured entry and role CRUD is `GET|PUT|DELETE /acl/entries[/{name}]` and `/acl/roles[/{name}]`. Kyber's `/dbicon` remains the `$DBIcon` image resource, and a put of it also updates the workspace icon note.
 
 ## What each API keeps to itself
 
 HCL's DXL API has an import job with the importer's options, and the importer log in the response. Its dry run runs the importer. It also has the JSON for a frameset, an outline, launch settings, and a single ACL entry.
 
-Kyber has the design outside those 16 types, including XPages, Java, jars, web services, and WebContent. It has the `KyberEnabled` category, `POST /database`, and `DELETE /database`. Its export is one DXL per note, with `skipped` for what was left out. The `comment` attribute in the DXL is kept. LotusScript is compiled on write. The response leaves out the importer log, `signedBy`, `code`, and `compiled`.
+Kyber has the design outside those 16 types, including XPages, Java, jars, web services, and WebContent. It has the `KyberEnabled` category, `POST /database`, and `DELETE /database`. Its export is one DXL per note, with `skipped` for what was left out. The `comment` attribute in the DXL is kept. LotusScript is compiled on write. Per-element write responses leave out HCL's `log`, `signedBy`, `code`, and `compiled`; bulk `PUT /import` may attach a truncated `importerLog`.
 
 ## Platform needs vs the experimental API
 

@@ -54,7 +54,8 @@ final class HideVariantFix {
    * Named classic types that carry Designer Notes/Web/Mobile hide flags. Singletons and bulk-only
    * residual notes are excluded (no same-title hide pairs).
    */
-  private static final Set<String> TYPES =
+  /** Package-visible so {@link DxlImportFixes#BATCH_PREP_FIXES} stays in lockstep. */
+  static final Set<String> TYPES =
       Set.of(
           "form",
           "frameset",
@@ -361,17 +362,7 @@ final class HideVariantFix {
   }
 
   private static String prepareIncomingBody(Database db, String type, String dxl) {
-    if (dxl == null || dxl.isBlank()) {
-      return dxl;
-    }
-    return switch (type) {
-      case "frameset" -> FramesetDxlFix.prepareIncomingDxl(dxl);
-      case "view", "folder" -> ViewDxlFix.prepareIncomingDxl(db, dxl);
-      case "form", "page", "subform" ->
-          PictureDxlFix.prepareIncomingDxl(
-              FormulaDxlFix.prepareIncomingDxl(TableDxlFix.prepareIncomingDxl(dxl)));
-      default -> dxl;
-    };
+    return DxlImportFixes.prepareIncoming(db, type, dxl);
   }
 
   private static int countExactTitle(Database db, String type, String want) {

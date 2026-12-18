@@ -57,24 +57,41 @@ final class DxlImportFixes {
     batch.put("shared_alias_collision", Set.of("*"));
     batch.put("image_fileresource_soft_name", Set.of("image", "fileresource"));
     batch.put("paren_soft_name", Set.of("view", "folder", "form", "subform"));
-    // Keep in sync with HideVariantFix.TYPES
-    batch.put(
-        "hide_client_variant",
-        Set.of(
-            "form",
-            "frameset",
-            "page",
-            "view",
-            "folder",
-            "subform",
-            "agent",
-            "outline",
-            "navigator",
-            "scriptlibrary",
-            "sharedfield",
-            "sharedcolumn",
-            "image"));
+    batch.put("hide_client_variant", Set.copyOf(HideVariantFix.TYPES));
     BATCH_PREP_FIXES = Map.copyOf(batch);
+  }
+
+  /**
+   * Pre-import DXL rewrites for {@code type}. Single entry used by {@link DesignElementImport} and
+   * hide-variant finalize so prepare paths cannot drift from {@link #PREPARE_INCOMING_FIXES}.
+   */
+  static String prepareIncoming(Database db, String type, String dxl) {
+    if (dxl == null || dxl.isBlank()) {
+      return dxl;
+    }
+    String t = type == null ? "" : DesignBulkTypes.normalize(type);
+    return switch (t) {
+      case "frameset" -> FramesetDxlFix.prepareIncomingDxl(dxl);
+      case "view", "folder" -> ViewDxlFix.prepareIncomingDxl(db, dxl);
+      case "form", "page", "subform" ->
+          PictureDxlFix.prepareIncomingDxl(
+              FormulaDxlFix.prepareIncomingDxl(TableDxlFix.prepareIncomingDxl(dxl)));
+      default -> dxl;
+    };
+  }
+
+  /** Types that currently have a {@link #prepareIncoming} correction. */
+  static boolean hasPrepareIncomingFix(String type) {
+    if (type == null || type.isBlank()) {
+      return false;
+    }
+    String t = DesignBulkTypes.normalize(type);
+    for (Set<String> types : PREPARE_INCOMING_FIXES.values()) {
+      if (types.contains(t)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Run every registered post-import fix that matches {@code type}. */

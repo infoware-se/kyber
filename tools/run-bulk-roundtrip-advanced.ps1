@@ -42,7 +42,11 @@ param(
   # Passed to smoke: fail when missingDupCount > 0 (strict; off by default).
   [switch]$FailOnMissingDup,
   # Passed to smoke: do not auto-baseline missingDup against prior OutJson.
-  [switch]$SkipMissingDupBaseline
+  [switch]$SkipMissingDupBaseline,
+  # Passed to every smoke when set (pins one known-good JSON for a small/debug run).
+  [string]$MissingDupBaselineJson = "",
+  # Directory of prior smoke JSON; each NSF gets roundtrip-bulk-<name>.json when present.
+  [string]$MissingDupBaselineDir = ""
 )
 
 $ErrorActionPreference = "Continue"
@@ -200,6 +204,15 @@ function Start-NsfJob([string]$Nsf) {
   if ($SkipCertificateCheck) { $argList += "-SkipCertificateCheck" }
   if ($FailOnMissingDup) { $argList += "-FailOnMissingDup" }
   if ($SkipMissingDupBaseline) { $argList += "-SkipMissingDupBaseline" }
+  $baseline = $MissingDupBaselineJson
+  if (-not [string]::IsNullOrWhiteSpace($MissingDupBaselineDir)) {
+    $stem = [IO.Path]::GetFileNameWithoutExtension($Nsf)
+    $candidate = Join-Path $MissingDupBaselineDir ("roundtrip-bulk-" + $stem + ".json")
+    if (Test-Path -LiteralPath $candidate) { $baseline = $candidate }
+  }
+  if (-not [string]::IsNullOrWhiteSpace($baseline)) {
+    $argList += @("-MissingDupBaselineJson", $baseline)
+  }
   Write-Host ""
   Write-Host ("################ START {0} ################" -f $Nsf)
   $p = Start-Process -FilePath "powershell.exe" -ArgumentList $argList -PassThru -WindowStyle Hidden `

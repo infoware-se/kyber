@@ -4,6 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -70,5 +74,106 @@ class DxlImportFixesTest {
             "batch prep " + e.getKey() + " for unknown type: " + type);
       }
     }
+  }
+
+  @Test
+  void prepareIncomingTypesMatchTheCatalogKeys() {
+    Set<String> catalogTypes = new TreeSet<>();
+    for (Set<String> types : DxlImportFixes.PREPARE_INCOMING_FIXES.values()) {
+      catalogTypes.addAll(types);
+    }
+    for (String type : DesignBulkTypes.REPO_DIR.keySet()) {
+      assertEquals(
+          catalogTypes.contains(type),
+          DxlImportFixes.hasPrepareIncomingFix(type),
+          type);
+    }
+    assertTrue(DxlImportFixes.hasPrepareIncomingFix("form"));
+    assertFalse(DxlImportFixes.hasPrepareIncomingFix("agent"));
+  }
+
+  @Test
+  void prepareIncomingAppliesRegisteredRewrites() {
+    String form =
+        "<form name='x'><tablerow><par def='1'>a</par></tablerow>"
+            + "<code event='hidewhen'><formula>REM {DNT Begin}; Pathname = \"\"</formula></code>"
+            + "<picture width='1px' height='1px'><gif>AA==</gif>"
+            + "<code event='hidewhen'><formula>1=1</formula></code></picture></form>";
+    String prepared = DxlImportFixes.prepareIncoming(null, "form", form);
+    assertTrue(prepared.contains("<tablecell>"));
+    assertFalse(prepared.contains("REM {DNT Begin}; Pathname"));
+    assertFalse(prepared.contains("event='hidewhen'><formula>1=1"));
+
+    String frameset =
+        "<frameset name='fs' columns='1 8px'><frameset columns='1 8px' spacing='0px'/></frameset>";
+    String fs = DxlImportFixes.prepareIncoming(null, "frameset", frameset);
+    assertTrue(fs.contains("<frame/>"));
+
+    String view =
+        "<view name='All'><item name='$Readers' sign='true' readers='true'><text>[Admins]</text></item></view>";
+    String v = DxlImportFixes.prepareIncoming(null, "view", view);
+    assertFalse(v.contains("$Readers"));
+
+    assertEquals("keep", DxlImportFixes.prepareIncoming(null, "agent", "keep"));
+  }
+
+  @Test
+  void hideClientVariantTypesStayInLockstep() {
+    assertEquals(HideVariantFix.TYPES, DxlImportFixes.BATCH_PREP_FIXES.get("hide_client_variant"));
+  }
+
+  @Test
+  void catalogMarkdownContainsEveryRegisteredFixId() throws Exception {
+    Path catalog = findRepoRoot().resolve("docs").resolve("dxl-roundtrip-fixes.md");
+    assertTrue(Files.isRegularFile(catalog), "docs/dxl-roundtrip-fixes.md");
+    String md = Files.readString(catalog, StandardCharsets.UTF_8);
+    Set<String> ids = new LinkedHashSet<>();
+    ids.addAll(DxlImportFixes.REGISTERED_FIXES.keySet());
+    ids.addAll(DxlImportFixes.PREPARE_INCOMING_FIXES.keySet());
+    ids.addAll(DxlImportFixes.BATCH_PREP_FIXES.keySet());
+    for (String id : ids) {
+      assertTrue(md.contains("`" + id + "`"), "catalog missing fix id `" + id + "`");
+    }
+  }
+
+  @Test
+  void importPathsCallDxlImportFixesPrepareIncoming() throws Exception {
+    Path root = findRepoRoot();
+    String importSrc =
+        Files.readString(
+            root.resolve(
+                "extension/src/main/java/se/infoware/domino/kyber/dbrequests/design/DesignElementImport.java"),
+            StandardCharsets.UTF_8);
+    String hideSrc =
+        Files.readString(
+            root.resolve(
+                "extension/src/main/java/se/infoware/domino/kyber/dbrequests/design/HideVariantFix.java"),
+            StandardCharsets.UTF_8);
+    assertTrue(importSrc.contains("DxlImportFixes.prepareIncoming"));
+    assertFalse(importSrc.contains("TableDxlFix.prepareIncomingDxl"));
+    assertFalse(importSrc.contains("FormulaDxlFix.prepareIncomingDxl"));
+    assertFalse(importSrc.contains("PictureDxlFix.prepareIncomingDxl"));
+    assertFalse(importSrc.contains("FramesetDxlFix.prepareIncomingDxl"));
+    assertFalse(importSrc.contains("ViewDxlFix.prepareIncomingDxl"));
+    assertTrue(hideSrc.contains("DxlImportFixes.prepareIncoming"));
+    assertFalse(hideSrc.contains("TableDxlFix.prepareIncomingDxl"));
+  }
+
+  private static Path findRepoRoot() {
+    Path here = Path.of("").toAbsolutePath().normalize();
+    for (Path p = here; p != null; p = p.getParent()) {
+      if (Files.isRegularFile(p.resolve("docs").resolve("dxl-roundtrip-fixes.md"))) {
+        return p;
+      }
+      Path nested = p.resolve("..").normalize();
+      if (Files.isRegularFile(nested.resolve("docs").resolve("dxl-roundtrip-fixes.md"))) {
+        return nested;
+      }
+    }
+    Path fromExtension = here.resolve("..").normalize();
+    if (Files.isRegularFile(fromExtension.resolve("docs").resolve("dxl-roundtrip-fixes.md"))) {
+      return fromExtension;
+    }
+    return here;
   }
 }
