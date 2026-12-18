@@ -42,7 +42,11 @@ param(
   # Live progress file (overwritten each tick). Empty = ignore/smoke-progress-<source>.log
   [string]$ProgressLog = "",
   # Log every N source keys during CompareMode=full normalize (0 = auto ~2%).
-  [int]$ProgressEvery = 0
+  [int]$ProgressEvery = 0,
+  # Fail when missingDupCount > 0 (same-title collapse). Default off — many NTF sources export dups.
+  [switch]$FailOnMissingDup,
+  # Optional prior smoke JSON: fail when missingDupCount rises above that baseline.
+  [string]$MissingDupBaselineJson = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -870,6 +874,17 @@ if ($CompareMode -ne "import" -and $absentN -gt 0) {
 }
 if ($failedImport -gt 0) {
   throw "Bulk round-trip import failed (import_failed=$failedImport). See $OutJson"
+}
+if ($FailOnMissingDup -and $dupN -gt 0) {
+  throw "Bulk round-trip missingDup=$dupN (FailOnMissingDup). See $OutJson"
+}
+if (-not [string]::IsNullOrWhiteSpace($MissingDupBaselineJson) -and (Test-Path -LiteralPath $MissingDupBaselineJson)) {
+  $baseObj = Get-Content -LiteralPath $MissingDupBaselineJson -Raw -Encoding UTF8 | ConvertFrom-Json
+  $baseDup = 0
+  if ($null -ne $baseObj.missingDupCount) { $baseDup = [int]$baseObj.missingDupCount }
+  if ($dupN -gt $baseDup) {
+    throw ("Bulk round-trip missingDup regressed {0} -> {1} (baseline {2}). See {3}" -f $baseDup, $dupN, $MissingDupBaselineJson, $OutJson)
+  }
 }
 
 Write-Host ("DONE bulk round-trip matched={0} dxl_identical={1} missing={2} (absent={3} dup_collapse={4}) extra={5} dxl_changed={6} assert_fail={7} import_failed={8}" -f `

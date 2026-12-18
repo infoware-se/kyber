@@ -10,7 +10,7 @@ Kyber runs as a JAR inside HCL Domino REST API (KEEP / DRAPI). It is an Infoware
 
 | | |
 |--|--|
-| **Version** | 0.26.25 |
+| **Version** | 0.26.26 |
 | **API** | `/api/kyber-v1` |
 | **JAR** | `infoware-kyber.jar` |
 | **Catalog** | OpenAPI version id `kyber` (the Admin UI card) |
@@ -269,6 +269,14 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 ## Improvements
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
+
+**Shipped in 0.26.26**
+
+1. `OpenApiMinimumAclTest` — every OpenAPI `operationId` maps to a `@MinimumAcl` dbrequest (215).
+2. `DesignDiffPsParityTest` — Java↔PowerShell `Normalize-Dxl` parity on fixture corpus; `tools/normalize-dxl-file.ps1`.
+3. `ViewDxlFix` logs `missingRoles=[…]` when stripping `$Readers`; catalog id `view_readers`.
+4. `DesignDiff.KNOWN_DOMINO_LOSS` + docs (ROUND_TRIP vs volatile `/diff`); `hide_client_variant` types synced to `HideVariantFix`.
+5. Smoke `-FailOnMissingDup` / `-MissingDupBaselineJson` for same-title collapse regressions.
 
 **Shipped in 0.26.25**
 

@@ -49,7 +49,7 @@ final class DxlImportFixes {
     prepare.put("tablerow_orphans_empty", Set.of("form", "subform", "page"));
     prepare.put("formula_dnt_begin", Set.of("form", "subform", "page"));
     prepare.put("picture_button_hidewhen", Set.of("form", "subform", "page"));
-    prepare.put("view_readers_strip", Set.of("view", "folder"));
+    prepare.put("view_readers", Set.of("view", "folder"));
     PREPARE_INCOMING_FIXES = Map.copyOf(prepare);
 
     Map<String, Set<String>> batch = new LinkedHashMap<>();
@@ -57,7 +57,23 @@ final class DxlImportFixes {
     batch.put("shared_alias_collision", Set.of("*"));
     batch.put("image_fileresource_soft_name", Set.of("image", "fileresource"));
     batch.put("paren_soft_name", Set.of("view", "folder", "form", "subform"));
-    batch.put("hide_client_variant", Set.of("form", "frameset", "page"));
+    // Keep in sync with HideVariantFix.TYPES
+    batch.put(
+        "hide_client_variant",
+        Set.of(
+            "form",
+            "frameset",
+            "page",
+            "view",
+            "folder",
+            "subform",
+            "agent",
+            "outline",
+            "navigator",
+            "scriptlibrary",
+            "sharedfield",
+            "sharedcolumn",
+            "image"));
     BATCH_PREP_FIXES = Map.copyOf(batch);
   }
 

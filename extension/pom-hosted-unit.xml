@@ -12,7 +12,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>se.infoware.domino</groupId>
   <artifactId>infoware-kyber-hosted-unit</artifactId>
-  <version>0.26.25</version>
+  <version>0.26.26</version>
   <packaging>jar</packaging>
   <name>Kyber hosted-unit (DXL fixes without KEEP)</name>
 
@@ -55,6 +55,8 @@
             <include>**/FormulaDxlFix.java</include>
             <include>**/TableDxlFix.java</include>
             <include>**/PictureDxlFix.java</include>
+            <!-- ViewDxlFix logs via KyberLog; stub-free when only that class is compiled. -->
+            <include>**/KyberLog.java</include>
           </includes>
           <testIncludes>
             <include>**/ViewDxlFixTest.java</include>
@@ -75,6 +77,7 @@
             <include>**/TableDxlFixTest.java</include>
             <include>**/PictureDxlFixTest.java</include>
           </includes>
+          <!-- KyberLog needs Database only for nsf(); provided by jnx-api. -->
         </configuration>
       </plugin>
     </plugins>

@@ -9,6 +9,10 @@ Kyber create/update/import uses Domino DXL. Export → import is not always loss
 
 Do **not** depend on optional server templates (for example `defaultdesigns.ntf`) for product behaviour. Prefer post-import repair from the DXL the caller already sent.
 
+## Known Domino loss (normalize ROUND_TRIP)
+
+Public `/diff` uses **volatile-only** strips (identity / timestamps / signer). Round-trip `Normalize-Dxl` / `DesignDiff.normalizeForDiff` additionally treat these as known Domino rewrite/drop (see `DesignDiff.KNOWN_DOMINO_LOSS`): `$Flags`, `$Readers`, `$LANGUAGE`, default `conflictaction`, empty web `onClick`/`javascript`, soft `alias=name`. Do not fold new semantic loss into volatile `/diff` without an explicit product decision.
+
 ## Catalog
 
 Registered `DxlImportFixes` / `prepareIncoming` first; related in-import cleanups in the same table so nothing hides in a side section.
@@ -31,7 +35,7 @@ Registered `DxlImportFixes` / `prepareIncoming` first; related in-import cleanup
 | Exact-title dups vs paren soft | `form` / `view` / … | Two notes with the **same** exact title share a soft key; staging+CREATE crashed Domino when they were true copies | `ParenSoftNameFix` stages only when **distinct** exact titles share a soft key (`(Name)`↔`Name`) |
 | Hide client variants | Named classic types (`form`, `frameset`, `page`, `view`, `folder`, `subform`, `agent`, `outline`, `navigator`, `scriptlibrary`, `sharedfield`, `sharedcolumn`, `image`) | Same title, different Designer hide flags (Notes / Web / Mobile → DXL `hide=…`) → UPSERT keeps one (`missingDup`) | `HideVariantFix`: UPSERT first under real title; stage rest; `Document.copyToDatabase` + UNID `REPLACE` body; delete staging |
 | View lookup | `view` | Folder-style names (`_Admin\…`) not found via `getView(name)` after import | Alias + title scan fallback in `DesignElementImport` |
-| View `$Readers` | `view` / `folder` | Source role readers → note missing/`0x1` when target ACL lacks those roles | `ViewDxlFix.prepareIncomingDxl(db, dxl)` strips `$Readers` only when a bracketed role is missing from the target ACL (keeps readers after ACL import) |
+| `view_readers` | `view` / `folder` | Source role readers → note missing/`0x1` when target ACL lacks those roles | `ViewDxlFix.prepareIncomingDxl(db, dxl)` strips `$Readers` only when a bracketed role is missing from the target ACL (keeps readers after ACL import); logs `missingRoles=[…]` via `KyberLog` |
 | DNT Begin w/o End | `form` / `subform` / `page` | `REM {DNT Begin}; …` without End → importer 1301 | `FormulaDxlFix.prepareIncomingDxl` strips unmatched Begin |
 | Shared alias collapse | named types (e.g. `frameset`, mail `form`) | Two notes share a DXL `alias` token (including a later `\|`-separated token, or a token already claimed by an earlier chunk / NSF note) → Domino import keeps one; presence `missingAbsent` | `AliasCollisionFix.prepareBatch` before bulk import: split all alias tokens, keep the colliding token on one note (prefer `name==token` / NSF owner), strip it from others; `claimsFrom(db)` so chunked PUT /import does not collapse across requests |
 | Image soft-name collapse | `image` | Titles equal after lowercasing + stripping `_` (e.g. `V14Folder_Grey.png` / `V14foldergrey.png`) → DXL upsert keeps one; source NSF can hold both | `ImageSoftNameFix`: stage under unique names, then in-place `$TITLE` rename (no DxlImporter); same path for `fileresource` |

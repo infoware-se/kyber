@@ -2,12 +2,16 @@ package se.infoware.domino.kyber.dbrequests.design;
 
 import com.hcl.domino.data.Database;
 import com.hcl.domino.security.Acl;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import se.infoware.domino.kyber.KyberLog;
 
 /**
  * View/folder DXL repairs for round-trip.
@@ -16,9 +20,11 @@ import java.util.regex.Pattern;
  * the source database. Import into a fresh NSF that lacks those roles often leaves the view
  * missing or unreachable ({@code getView} empty / Domino {@code 0x1}). Strip reader items when a
  * referenced role is absent on the target ACL; keep them when every bracketed role already exists
- * (ACL is imported first on a full round-trip).
+ * (ACL is imported first on a full round-trip). Strips are logged via {@link KyberLog}.
  */
 final class ViewDxlFix {
+
+  private static final Logger LOG = KyberLog.of(ViewDxlFix.class);
 
   private static final Pattern READERS_ITEM =
       Pattern.compile(
@@ -50,20 +56,31 @@ final class ViewDxlFix {
       return dxl;
     }
     if (knownRoles == null) {
-      return READERS_ITEM.matcher(dxl).replaceAll("");
+      List<String> roles = missingBracketedRoles(dxl, Set.of());
+      String out = READERS_ITEM.matcher(dxl).replaceAll("");
+      if (!out.equals(dxl)) {
+        reportStrip(roles.isEmpty() ? List.of("(all $Readers)") : roles);
+      }
+      return out;
     }
     Set<String> roles = normalizeRoleSet(knownRoles);
     Matcher item = READERS_ITEM.matcher(dxl);
     StringBuffer out = new StringBuffer(dxl.length());
+    List<String> stripped = new ArrayList<>();
     while (item.find()) {
       String block = item.group();
-      if (readersNeedStrip(block, roles)) {
+      List<String> missing = missingBracketedRoles(block, roles);
+      if (!missing.isEmpty()) {
+        stripped.addAll(missing);
         item.appendReplacement(out, "");
       } else {
         item.appendReplacement(out, Matcher.quoteReplacement(block));
       }
     }
     item.appendTail(out);
+    if (!stripped.isEmpty()) {
+      reportStrip(stripped);
+    }
     return out.toString();
   }
 
@@ -90,23 +107,44 @@ final class ViewDxlFix {
     }
   }
 
-  private static boolean readersNeedStrip(String itemXml, Set<String> knownRolesLower) {
-    Matcher texts = TEXT_VALUE.matcher(itemXml);
-    while (texts.find()) {
-      String raw = texts.group(1) == null ? "" : texts.group(1).trim();
-      if (raw.isEmpty()) {
+  private static void reportStrip(List<String> roles) {
+    Set<String> uniq = new HashSet<>();
+    List<String> ordered = new ArrayList<>();
+    for (String r : roles) {
+      if (r == null || r.isBlank()) {
         continue;
       }
-      // Only bracketed entries are ACL roles; person/group names stay as-is.
+      String key = r.toLowerCase(Locale.ROOT);
+      if (uniq.add(key)) {
+        ordered.add(r);
+      }
+    }
+    KyberLog.info(
+        LOG,
+        "view_readers strip $Readers missingRoles=[" + String.join(", ", ordered) + "]");
+  }
+
+  /**
+   * Bracketed role names in {@code xml} that are absent from {@code knownRolesLower}. When {@code
+   * knownRolesLower} is empty, every bracketed role is "missing".
+   */
+  private static List<String> missingBracketedRoles(String xml, Set<String> knownRolesLower) {
+    List<String> missing = new ArrayList<>();
+    Matcher texts = TEXT_VALUE.matcher(xml);
+    while (texts.find()) {
+      String raw = texts.group(1) == null ? "" : texts.group(1).trim();
       if (raw.length() < 2 || raw.charAt(0) != '[' || raw.charAt(raw.length() - 1) != ']') {
         continue;
       }
-      String bare = stripRoleBrackets(raw).toLowerCase(Locale.ROOT);
-      if (!bare.isEmpty() && !knownRolesLower.contains(bare)) {
-        return true;
+      String bare = stripRoleBrackets(raw);
+      if (bare.isEmpty()) {
+        continue;
+      }
+      if (!knownRolesLower.contains(bare.toLowerCase(Locale.ROOT))) {
+        missing.add(bare);
       }
     }
-    return false;
+    return missing;
   }
 
   private static Set<String> normalizeRoleSet(Set<String> knownRoles) {

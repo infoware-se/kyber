@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -21,6 +22,13 @@ import java.util.regex.Pattern;
  * <p>Public {@code /diff} uses {@link NormalizeMode#VOLATILE} (identity / timestamps / signer
  * only). Round-trip smoke uses {@link NormalizeMode#ROUND_TRIP} via {@link #normalizeForDiff} —
  * keep that list in sync with {@code tools/Normalize-Dxl.ps1}.
+ *
+ * <p><b>Known Domino loss</b> (ROUND_TRIP only — not treated as identity noise for {@code /diff}):
+ * {@code $Flags}, {@code $Readers}, {@code $LANGUAGE}, default {@code conflictaction}, empty web
+ * {@code onClick}/{@code javascript}, soft {@code alias=name}. Those may be dropped or rewritten
+ * by Domino on re-export; the harness strips them so presence/full compare stays useful. Prefer
+ * documenting new loss here and in {@code docs/dxl-roundtrip-fixes.md} rather than folding it into
+ * {@link NormalizeMode#VOLATILE}.
  */
 final class DesignDiff {
 
@@ -31,6 +39,20 @@ final class DesignDiff {
     /** Full Domino RT noise strip — harness / {@link #normalizeForDiff}. */
     ROUND_TRIP
   }
+
+  /**
+   * Item / attr names that ROUND_TRIP normalizes away as known Domino export/import loss (not
+   * volatile identity). Documented for agents; the strip implementation lives in the pattern list.
+   */
+  static final Set<String> KNOWN_DOMINO_LOSS =
+      Set.of(
+          "$Flags",
+          "$Readers",
+          "$LANGUAGE",
+          "conflictaction",
+          "onclick",
+          "javascript",
+          "alias=name");
 
   private static final int MAX_LINES = 2000;
   private static final int HUNK_CONTEXT = 2;

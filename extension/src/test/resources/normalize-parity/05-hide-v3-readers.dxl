@@ -1,0 +1,1 @@
+<view name='All' hide='web v3 v4strict'><item name='$Readers'><text>[Role]</text></item><item name='$Flags'><text>x</text></item><code event='selection'><formula>SELECT @All</formula></code></view>
