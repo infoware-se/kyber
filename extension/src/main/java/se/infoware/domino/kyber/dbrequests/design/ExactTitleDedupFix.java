@@ -14,31 +14,51 @@ import java.util.regex.Pattern;
 import se.infoware.domino.kyber.KyberLog;
 
 /**
- * Domino UPSERT collapses design notes that share the same exact title onto one note — for every
- * design type, not only Shared Actions. Templates sometimes ship a full note plus an empty shell
- * with the same name; bulk import then leaves the empty note depending on order.
+ * Templates sometimes ship a full note plus an empty shell with the same exact title. Domino UPSERT
+ * can leave the empty note depending on import order.
  *
- * <p>Within each {@code type|name} group, keep the richest sibling and drop the rest. Groups that
- * carry distinct client {@code hide=} fingerprints on hide-capable types are left alone so {@link
- * HideVariantFix} can stage them.
+ * <p>Within each {@code type|name} group, drop only <em>empty shells</em> ({@code contentScore ==
+ * 0}) when a richer sibling exists. Never collapse two non-empty notes — multilingual /
+ * same-title variants (e.g. iwaredir agents) must all import. Groups with distinct client {@code
+ * hide=} fingerprints are left alone for {@link HideVariantFix}. Distinct {@code $LANGUAGE} values
+ * also skip the group.
  */
 final class ExactTitleDedupFix {
 
   private static final Logger LOG = KyberLog.of(ExactTitleDedupFix.class);
   private static final Pattern ACTION_TAG = Pattern.compile("(?i)<action\\b");
   private static final Pattern OPEN_TAG = Pattern.compile("<(?![/?!])([a-zA-Z][a-zA-Z0-9]*)\\b");
+  private static final Pattern LANGUAGE_ITEM =
+      Pattern.compile(
+          "(?is)<item\\s+name=(['\"])\\$LANGUAGE\\1[^>]*>\\s*<text>(.*?)</text>\\s*</item>");
 
   private ExactTitleDedupFix() {}
 
+  /** Result of batch prep: kept elements plus rows describing dropped empty shells. */
+  static final class Result {
+    final List<JsonObject> elements;
+    final List<JsonObject> deduped;
+
+    Result(List<JsonObject> elements, List<JsonObject> deduped) {
+      this.elements = elements;
+      this.deduped = deduped;
+    }
+  }
+
   static List<JsonObject> prepareBatch(List<JsonObject> elements) {
+    return prepare(elements).elements;
+  }
+
+  static Result prepare(List<JsonObject> elements) {
     if (elements == null || elements.isEmpty()) {
-      return elements == null ? List.of() : elements;
+      return new Result(elements == null ? List.of() : elements, List.of());
     }
 
     List<String> keys = new ArrayList<>(elements.size());
     List<Integer> scores = new ArrayList<>(elements.size());
     List<Integer> lengths = new ArrayList<>(elements.size());
     List<String> hides = new ArrayList<>(elements.size());
+    List<String> languages = new ArrayList<>(elements.size());
     Map<String, List<Integer>> byKey = new LinkedHashMap<>();
 
     for (int i = 0; i < elements.size(); i++) {
@@ -48,6 +68,7 @@ final class ExactTitleDedupFix {
         scores.add(0);
         lengths.add(0);
         hides.add("");
+        languages.add("");
         continue;
       }
       String type = DesignBulkTypes.normalize(el.getString("type", ""));
@@ -57,6 +78,7 @@ final class ExactTitleDedupFix {
         scores.add(0);
         lengths.add(0);
         hides.add("");
+        languages.add("");
         continue;
       }
       String name = resolveName(type, el, dxl);
@@ -65,6 +87,7 @@ final class ExactTitleDedupFix {
         scores.add(0);
         lengths.add(0);
         hides.add("");
+        languages.add("");
         continue;
       }
       String key = type + '\0' + name.toLowerCase(Locale.ROOT);
@@ -72,47 +95,67 @@ final class ExactTitleDedupFix {
       scores.add(contentScore(type, dxl));
       lengths.add(dxl == null ? 0 : dxl.length());
       hides.add(HideVariantFix.hideKey(dxl));
+      languages.add(languageKey(dxl));
       byKey.computeIfAbsent(key, k -> new ArrayList<>()).add(i);
     }
 
     Set<Integer> drop = new LinkedHashSet<>();
+    List<JsonObject> deduped = new ArrayList<>();
     for (Map.Entry<String, List<Integer>> e : byKey.entrySet()) {
       List<Integer> idxs = e.getValue();
       if (idxs.size() < 2) {
         continue;
       }
       String type = e.getKey().substring(0, e.getKey().indexOf('\0'));
-      if (HideVariantFix.supportsType(type) && distinctHides(idxs, hides) > 1) {
+      if (HideVariantFix.supportsType(type) && distinctValues(idxs, hides) > 1) {
         // Leave hide client variants for HideVariantFix.
         continue;
       }
-      int best = idxs.get(0);
-      for (int i = 1; i < idxs.size(); i++) {
-        int cand = idxs.get(i);
-        if (richer(cand, best, scores, lengths)) {
-          best = cand;
+      if (distinctValues(idxs, languages) > 1) {
+        // Multilingual same-title notes (e.g. iwaredir) — keep all.
+        continue;
+      }
+      boolean anyRich = false;
+      int bestRich = -1;
+      for (int idx : idxs) {
+        if (scores.get(idx) > 0) {
+          anyRich = true;
+          if (bestRich < 0 || richer(idx, bestRich, scores, lengths)) {
+            bestRich = idx;
+          }
         }
       }
+      if (!anyRich) {
+        // All empty shells — do not invent a winner.
+        continue;
+      }
       for (int idx : idxs) {
-        if (idx != best) {
-          drop.add(idx);
-          JsonObject el = elements.get(idx);
-          KyberLog.info(
-              LOG,
-              "exact-title dedup drop type="
-                  + type
-                  + " name="
-                  + resolveName(type, el, el.getString("dxl", ""))
-                  + " score="
-                  + scores.get(idx)
-                  + " keepScore="
-                  + scores.get(best));
+        if (scores.get(idx) != 0) {
+          continue;
         }
+        drop.add(idx);
+        JsonObject el = elements.get(idx);
+        String name = resolveName(type, el, el.getString("dxl", ""));
+        KyberLog.info(
+            LOG,
+            "exact-title dedup drop empty-shell type="
+                + type
+                + " name="
+                + name
+                + " keepScore="
+                + scores.get(bestRich));
+        deduped.add(
+            new JsonObject()
+                .put("type", type)
+                .put("name", name == null ? "" : name)
+                .put("reason", "empty_shell")
+                .put("score", 0)
+                .put("keepScore", scores.get(bestRich)));
       }
     }
 
     if (drop.isEmpty()) {
-      return elements;
+      return new Result(elements, List.of());
     }
     List<JsonObject> out = new ArrayList<>(elements.size() - drop.size());
     for (int i = 0; i < elements.size(); i++) {
@@ -125,7 +168,7 @@ final class ExactTitleDedupFix {
       }
     }
     KyberLog.info(LOG, "exact-title dedup dropped=" + drop.size() + " kept=" + out.size());
-    return out;
+    return new Result(out, deduped);
   }
 
   /** Shared Actions richness: number of {@code <action>} tags. */
@@ -157,6 +200,19 @@ final class ExactTitleDedupFix {
     return Math.max(0, n - 1);
   }
 
+  /** Package-visible for tests. */
+  static String languageKey(String dxl) {
+    if (dxl == null || dxl.isBlank()) {
+      return "";
+    }
+    Matcher m = LANGUAGE_ITEM.matcher(dxl);
+    if (!m.find()) {
+      return "";
+    }
+    String lang = m.group(2);
+    return lang == null ? "" : lang.trim().toLowerCase(Locale.ROOT);
+  }
+
   private static boolean richer(
       int cand, int best, List<Integer> scores, List<Integer> lengths) {
     int cs = scores.get(cand);
@@ -167,10 +223,11 @@ final class ExactTitleDedupFix {
     return lengths.get(cand) > lengths.get(best);
   }
 
-  private static int distinctHides(List<Integer> idxs, List<String> hides) {
+  private static int distinctValues(List<Integer> idxs, List<String> values) {
     Set<String> set = new LinkedHashSet<>();
     for (int i : idxs) {
-      set.add(hides.get(i) == null ? "" : hides.get(i));
+      String v = values.get(i);
+      set.add(v == null ? "" : v);
     }
     return set.size();
   }

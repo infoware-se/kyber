@@ -24,7 +24,7 @@ function Normalize-Dxl([string]$Dxl) {
       'lastmodified', 'lastaccessed', 'created', 'modified', 'revision',
       'designerversion', 'fromtemplate', 'templatemodifiedtime', 'database',
       'adminserver', 'noquery', 'path', 'formatnoteid', 'codepath',
-      'maintenanceversion', 'version', 'sign', 'summary',
+      'maintenanceversion', 'version', 'sign', 'summary', 'conflictaction',
       'prevtype', 'nexttype', 'afterparcount', 'aftercontainercount', 'afterbegincount',
       'rightmargin', 'repeat', 'controlbgcolor', 'headerbgcolor', 'marginbgcolor',
       'dbid', 'percentused', 'numberofdocuments', 'diskspace', 'odsversion'
@@ -41,10 +41,16 @@ function Normalize-Dxl([string]$Dxl) {
   }
   # Domino injects table leftmargin='0' when source omitted it
   $s = [regex]::Replace($s, "\s+leftmargin=(['""])0(?:\.0+)?(?:in|px)?\1", '', 'IgnoreCase')
+  # Domino injects table widthtype='fitmargins' (iwaredir RTL help / AutoLogin)
+  $s = [regex]::Replace($s, "\s+widthtype=(['""])fitmargins\1", '', 'IgnoreCase')
+  # Domino may wrap siblings into <region> (self-close region + picture → picture inside region)
+  $s = [regex]::Replace($s, '(?i)<region\b(?:[^>/]|/(?!>))*/>', '')
+  $s = [regex]::Replace($s, '(?i)<region\b[^>]*>', '')
+  $s = [regex]::Replace($s, '(?i)</region>', '')
   # Domino injects default false/zero view(folder) chrome attrs when source omitted them
   foreach ($attr in @(
       'allowcustomizations', 'allownewdocuments', 'boldunreadrows',
-      'evaluateactions', 'hidemarginborder'
+      'evaluateactions', 'hidemarginborder', 'hidedetailrows'
     )) {
     $s = [regex]::Replace($s, "\s+$attr=(['""])false\1", '', 'IgnoreCase')
   }
@@ -67,7 +73,9 @@ function Normalize-Dxl([string]$Dxl) {
   foreach ($item in @(
       '\$DesignerBuild', '\$\$ScriptName', '\$UpdatedBy', '\$Revisions',
       '\$DesignerVersion', '\$TemplateServerName', '\$ScriptLib_error',
-      '\$FileModDT', '\$EditFilePath', '\$FormulaClass', '\$Form_RepId'
+      '\$FileModDT', '\$EditFilePath', '\$FormulaClass', '\$Form_RepId',
+      '\$Readers', '\$ClassIndexItem', '\$ClassData\d*', '\$ClassSize\d*',
+      '\$FileSize', '\$FILE', '\$LANGUAGE', '\$Flags'
     )) {
     $s = [regex]::Replace($s, "(?is)<item\s+name=(['""])$item\1[^>]*>.*?</item>", '', 'IgnoreCase')
     $s = [regex]::Replace($s, "(?is)<item\s+name=(['""])$item\1[^>]*/\s*>", '', 'IgnoreCase')
@@ -173,6 +181,8 @@ function Normalize-Dxl([string]$Dxl) {
   $s = [regex]::Replace($s, "color=(['""])#d0fff7\1", 'color=$1#e0ffff$1', 'IgnoreCase')
   # Domino remaps designer blue #0066b3 → #0060a0
   $s = [regex]::Replace($s, "color=(['""])#0066b3\1", 'color=$1#0060a0$1', 'IgnoreCase')
+  # Domino remaps designer ice-blue #edf5ff → #e0f1ff (pubnames)
+  $s = [regex]::Replace($s, "color=(['""])#edf5ff\1", 'color=$1#e0f1ff$1', 'IgnoreCase')
   $s = [regex]::Replace($s, '\s+itemname=([''"])\$\d+\1', '')
   $s = [regex]::Replace(
     $s,
@@ -192,6 +202,9 @@ function Normalize-Dxl([string]$Dxl) {
     )) {
     $s = [regex]::Replace($s, "\s+$attr\s*=\s*(['""])[^'""]*\1", '', 'IgnoreCase')
   }
+  # Domino drops entire <datetimeformat …/> under date fields (EnrollCADialog)
+  $s = [regex]::Replace($s, '(?i)<datetimeformat\b(?:[^>/]|/(?!>))*/>', '')
+  $s = [regex]::Replace($s, '(?is)<datetimeformat\b[^>]*>\s*</datetimeformat>', '')
   foreach ($tag in @('compositedata', 'rawitemdata', 'javaresource')) {
     $s = [regex]::Replace($s, "(?is)<$tag\b[^>]*>.*?</$tag>", "<$tag/>")
     $s = [regex]::Replace($s, "(?is)<$tag\b[^>]*/\s*>", "<$tag/>")
@@ -225,10 +238,10 @@ function Normalize-Dxl([string]$Dxl) {
     if ($kept.Count -eq 0) { return '' }
     return (" flags={0}{1}{0}" -f $q, ($kept -join ' '))
   })
-  # Domino drops Notes-client onSelect/onBlur/onClick JS (keeps for='web')
+  # Domino drops Notes-client onSelect/onBlur/onClick JS; also drops some for='web' onClick (iNotes)
   $s = [regex]::Replace(
     $s,
-    '(?is)<code\b(?=[^>]*\bevent=([''"])(?:onSelect|onBlur|onClick)\1)(?=[^>]*\bfor=([''"])client\2)[^>]*>\s*<javascript\b[^>]*>.*?</javascript>\s*</code>',
+    '(?is)<code\b(?=[^>]*\bevent=([''"])(?:onSelect|onBlur|onClick)\1)(?=[^>]*\bfor=([''"])(?:client|web)\2)[^>]*>\s*<javascript\b[^>]*>.*?</javascript>\s*</code>',
     '')
   $s = [regex]::Replace($s, '(?is)<break\b[^>]*(?:/>|>\s*</break>)', '')
   # Domino drops orphan <border …/> chrome (admincentral before subformref)
@@ -255,6 +268,9 @@ function Normalize-Dxl([string]$Dxl) {
 
   # Empty open/close ↔ self-close (actionbarstyle height='…'></…> vs …/>)
   $s = [regex]::Replace($s, '(?is)<([a-z][a-z0-9]*)(\b(?:[^>"'']|"[^"]*"|''[^'']*'')*)>\s*</\1>', '<$1$2/>')
+  # Domino drops empty <globals/> after empty declarations lotusscript is stripped
+  $s = [regex]::Replace($s, '(?i)<globals\s*/>', '')
+  $s = [regex]::Replace($s, '(?is)<globals\b[^>]*>\s*</globals>', '')
   # Domino injects midnight <endtime> on agent schedules
   $s = [regex]::Replace(
     $s,

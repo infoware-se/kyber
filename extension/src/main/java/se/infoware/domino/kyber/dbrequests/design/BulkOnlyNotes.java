@@ -100,24 +100,47 @@ final class BulkOnlyNotes {
       return Optional.empty();
     }
     String wanted = name.trim().toLowerCase(Locale.ROOT);
-    String t = type == null ? "" : type.trim().toLowerCase(Locale.ROOT);
-    for (Entry e : list(db, Set.of())) {
-      if (!t.isEmpty() && !t.equalsIgnoreCase(e.type())) {
+    String t = type == null ? "" : DesignBulkTypes.normalize(type);
+    // Do not call list() — that classifies every design note and historically ran
+    // Document.allItems() for replication-formula detection (HideVariant 408 on teamrm145).
+    Optional<Entry> anyName = Optional.empty();
+    for (Document doc : designDocuments(db, null)) {
+      if (isDataDocument(doc) || isReplicationFormula(doc)) {
         continue;
       }
-      if (e.name().equalsIgnoreCase(wanted)) {
-        return Optional.of(e);
-      }
-    }
-    // After import, classification may differ; match by name across all extras
-    if (!t.isEmpty()) {
-      for (Entry e : list(db, Set.of())) {
-        if (e.name().equalsIgnoreCase(wanted)) {
-          return Optional.of(e);
+      String title = titleOf(doc);
+      if (title == null || title.isBlank()) {
+        String unid = unidOf(doc);
+        if (unid == null) {
+          continue;
         }
+        title = "unid:" + unid;
+      }
+      if (!title.equalsIgnoreCase(wanted)) {
+        continue;
+      }
+      if (isHandledElsewhere(doc)) {
+        continue;
+      }
+      String flags = itemText(doc, "$Flags");
+      if (flags == null) {
+        flags = "";
+      }
+      String flagsExt = itemText(doc, "$FlagsExt");
+      if (flagsExt == null) {
+        flagsExt = "";
+      }
+      String classified = classify(title, flags, flagsExt);
+      Entry entry = new Entry(classified, title, doc);
+      if (!t.isEmpty() && t.equalsIgnoreCase(classified)) {
+        return Optional.of(entry);
+      }
+      if (anyName.isEmpty()) {
+        anyName = Optional.of(entry);
       }
     }
-    return Optional.empty();
+    // After import, classification may differ; match by name across residual types.
+    return anyName;
   }
 
   static Optional<DesignElement> asDesignElement(Database db, Document doc) {
@@ -190,9 +213,9 @@ final class BulkOnlyNotes {
 
   /**
    * Replication formulas are not application design; Domino export/import is not reliable. Prefer
-   * {@link DocumentClass#REPLFORMULA}; also treat any note that carries {@code $ReplFormula} (even
-   * empty text) as a formula — empty values make {@code itemText}/{@code hasItem} unreliable on
-   * some JNX builds, so fall back to {@link Document#allItems()}.
+   * {@link DocumentClass#REPLFORMULA}; also treat notes that carry {@code $ReplFormula} as
+   * formulas. Avoid {@link Document#allItems()} — that path blocked Vert.x workers for minutes
+   * when {@link #find} / delete walked large NSFs.
    */
   private static boolean isReplicationFormula(Document doc) {
     try {
@@ -204,23 +227,7 @@ final class BulkOnlyNotes {
       // fall through
     }
     try {
-      if (doc.hasItem("$ReplFormula")) {
-        return true;
-      }
-    } catch (Exception ignored) {
-      // fall through
-    }
-    try {
-      return doc.allItems()
-          .anyMatch(
-              item -> {
-                try {
-                  String n = item.getName();
-                  return n != null && n.equalsIgnoreCase("$ReplFormula");
-                } catch (Exception e) {
-                  return false;
-                }
-              });
+      return doc.hasItem("$ReplFormula");
     } catch (Exception ignored) {
       return false;
     }

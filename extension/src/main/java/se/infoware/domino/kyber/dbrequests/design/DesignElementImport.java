@@ -48,10 +48,26 @@ final class DesignElementImport {
     if (!DesignBulkTypes.isKnown(t)) {
       throw new KeepExceptionWrongDataRequest("Unknown design element type: " + type);
     }
+    if (name == null || name.isBlank()) {
+      throw new KeepExceptionWrongDataRequest("name is required to delete");
+    }
     int deleted = 0;
-    if (name != null && !name.isBlank()) {
-      // Delete all notes with this title (clears DXL replace duplicates)
-      while (true) {
+    // Prefer typed Domino design lookup (O(title)). BulkOnlyNotes.find historically scanned
+    // ALLNONDATA + allItems per note — that blocked Vert.x workers for minutes on large NSFs
+    // (teamrm145 HideVariant staging delete → HTTP 408 → restapi quit/load PANIC).
+    boolean typedOk = true;
+    while (deleted < 50 && typedOk) {
+      try {
+        DesignElementLookup.deleteNamed(db, t, name);
+        deleted++;
+      } catch (KeepExceptionNotFound e) {
+        break;
+      } catch (KeepExceptionWrongDataRequest e) {
+        typedOk = false;
+      }
+    }
+    if (deleted == 0 && !typedOk) {
+      while (deleted < 50) {
         Optional<BulkOnlyNotes.Entry> entry = BulkOnlyNotes.find(db, t, name);
         if (entry.isEmpty()) {
           entry = BulkOnlyNotes.find(db, "", name);
@@ -61,15 +77,10 @@ final class DesignElementImport {
         }
         entry.get().document().delete();
         deleted++;
-        if (deleted > 50) {
-          break;
-        }
       }
-      if (deleted == 0) {
-        throw new KeepExceptionNotFound(t + " not found: " + name);
-      }
-    } else {
-      throw new KeepExceptionWrongDataRequest("name is required to delete");
+    }
+    if (deleted == 0) {
+      throw new KeepExceptionNotFound(t + " not found: " + name);
     }
     KyberLog.info(
         LOG,

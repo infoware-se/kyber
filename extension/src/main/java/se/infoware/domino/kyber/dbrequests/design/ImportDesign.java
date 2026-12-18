@@ -154,14 +154,14 @@ public class ImportDesign extends KyberRequest {
             || importTypes.contains("form")
             || importTypes.contains("subform");
     boolean hideVariants = importTypes.stream().anyMatch(HideVariantFix::supportsType);
+    ExactTitleDedupFix.Result exactDedup =
+        ExactTitleDedupFix.prepare(DesignElementImport.sortForImport(elements));
     List<JsonObject> ordered =
         HideVariantFix.prepareBatch(
             ParenSoftNameFix.prepareBatch(
                 ImageSoftNameFix.prepareBatch(
                     AliasCollisionFix.prepareBatch(
-                        ExactTitleDedupFix.prepareBatch(
-                            DesignElementImport.sortForImport(elements)),
-                        AliasCollisionFix.claimsFrom(db, importTypes)),
+                        exactDedup.elements, AliasCollisionFix.claimsFrom(db, importTypes)),
                     softImages || softFiles
                         ? ImageSoftNameFix.softClaimsFrom(db, softImages, softFiles)
                         : Map.of()),
@@ -433,6 +433,13 @@ public class ImportDesign extends KyberRequest {
             .put("aclApplied", hasAcl)
             .put("results", results)
             .put("compile", compile);
+    if (!exactDedup.deduped.isEmpty()) {
+      JsonArray dedupedRows = new JsonArray();
+      for (JsonObject row : exactDedup.deduped) {
+        dedupedRows.add(row);
+      }
+      out.put("deduped", dedupedRows).put("dedupedCount", exactDedup.deduped.size());
+    }
     String importerLog = truncateLog(importer.getResultLog(), 8000);
     if (importerLog != null) {
       out.put("importerLog", importerLog);

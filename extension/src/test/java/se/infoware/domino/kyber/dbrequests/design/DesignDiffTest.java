@@ -447,6 +447,111 @@ class DesignDiffTest {
   }
 
   @Test
+  void normalizeStripsXpageClassReadersFileSizeAndFileItems() {
+    String withClass =
+        "<xpage name='P.xsp'><item name='$ClassIndexItem'><text>x</text></item>"
+            + "<item name='$ClassData1'><rawitemdata type='1'>AAAA</rawitemdata></item>"
+            + "<item name='$ClassSize1'><number>12</number></item><body/></xpage>";
+    String noClass = "<xpage name='P.xsp'><body/></xpage>";
+    assertEquals(DesignDiff.normalizeForDiff(withClass), DesignDiff.normalizeForDiff(noClass));
+
+    String withReaders =
+        "<view name='V'><code event='selection'><formula>SELECT @All</formula></code>"
+            + "<item name='$Readers'><textlist><text>[SearchSiteAdmin]</text></textlist></item>"
+            + "</view>";
+    String noReaders =
+        "<view name='V'><code event='selection'><formula>SELECT @All</formula></code></view>";
+    assertEquals(DesignDiff.normalizeForDiff(withReaders), DesignDiff.normalizeForDiff(noReaders));
+
+    String withFileMeta =
+        "<xpagesresource name='.classpath'><item name='$FileSize'><number>99</number></item>"
+            + "<item name='$FILE'><file name='.classpath'>AAA</file></item></xpagesresource>";
+    String noFileMeta = "<xpagesresource name='.classpath'/>";
+    assertEquals(DesignDiff.normalizeForDiff(withFileMeta), DesignDiff.normalizeForDiff(noFileMeta));
+
+    String wsA =
+        "<webserviceconsumer name='C'><item name='$FILE'><file name='c.jar'>"
+            + "<created><datetime>20200101T000000,00</datetime></created>AAAA</file></item>"
+            + "</webserviceconsumer>";
+    String wsB =
+        "<webserviceconsumer name='C'><item name='$FILE'><file name='c.jar'>"
+            + "<created><datetime>20210101T000000,00</datetime></created>BBBB</file></item>"
+            + "</webserviceconsumer>";
+    assertEquals(DesignDiff.normalizeForDiff(wsA), DesignDiff.normalizeForDiff(wsB));
+  }
+
+  @Test
+  void normalizeStripsColumnHideDetailRowsDefaultFalse() {
+    String with =
+        "<view name='V'><column hidedetailrows='false' itemname='A'/></view>";
+    String without = "<view name='V'><column itemname='A'/></view>";
+    assertEquals(DesignDiff.normalizeForDiff(with), DesignDiff.normalizeForDiff(without));
+  }
+
+  @Test
+  void normalizeStripsTableWidthtypeFitmargins() {
+    String with =
+        "<table refwidth='6in' widthtype='fitmargins'><tablerow/></table>";
+    String without = "<table refwidth='6in'><tablerow/></table>";
+    assertEquals(DesignDiff.normalizeForDiff(with), DesignDiff.normalizeForDiff(without));
+  }
+
+  @Test
+  void normalizeUnwrapsRegionAroundPicture() {
+    String selfClose =
+        "<par><region regionid='2'/><picture name='P'><imageref name='i'/></picture></par>";
+    String wrapped =
+        "<par><region regionid='2'><picture name='P'><imageref name='i'/></picture>"
+            + "</region></par>";
+    assertEquals(DesignDiff.normalizeForDiff(selfClose), DesignDiff.normalizeForDiff(wrapped));
+  }
+
+  @Test
+  void normalizeStripsConflictActionAndWebOnClick() {
+    String withConflict =
+        "<page conflictaction='mergenoconflicts' name='R'>x</page>";
+    String noConflict = "<page name='R'>x</page>";
+    assertEquals(DesignDiff.normalizeForDiff(withConflict), DesignDiff.normalizeForDiff(noConflict));
+
+    String withWebClick =
+        "<button><code event='onClick' for='web'><javascript>launchForm('x');"
+            + "</javascript></code><font name='Arial'/>View</button>";
+    String noWebClick = "<button><font name='Arial'/>View</button>";
+    assertEquals(DesignDiff.normalizeForDiff(withWebClick), DesignDiff.normalizeForDiff(noWebClick));
+  }
+
+  @Test
+  void normalizeStripsDatetimeformatTag() {
+    String with =
+        "<field type='datetime'><datetimeformat date='yearmonthday' show='date'"
+            + " time='hourminutesecond' zone='never'/><code event='defaultvalue'>"
+            + "<formula>@Now</formula></code></field>";
+    String without =
+        "<field type='datetime'><code event='defaultvalue'><formula>@Now</formula>"
+            + "</code></field>";
+    assertEquals(DesignDiff.normalizeForDiff(with), DesignDiff.normalizeForDiff(without));
+  }
+
+  @Test
+  void normalizeStripsEmptyGlobalsAndLanguageItem() {
+    String withGlobals =
+        "<view name='V'><globals/><code event='selection'><formula>SELECT @All</formula>"
+            + "</code></view>";
+    String noGlobals =
+        "<view name='V'><code event='selection'><formula>SELECT @All</formula></code></view>";
+    assertEquals(DesignDiff.normalizeForDiff(withGlobals), DesignDiff.normalizeForDiff(noGlobals));
+
+    String withLang =
+        "<note class='form'><item name='$LANGUAGE'><text>en</text></item>"
+            + "<item name='$Flags'><text>~C4gP</text></item>"
+            + "<item name='$TITLE'><text>.classpath</text></item></note>";
+    String noLang =
+        "<note class='form'><item name='$Flags'><text>~C4g</text></item>"
+            + "<item name='$TITLE'><text>.classpath</text></item></note>";
+    assertEquals(DesignDiff.normalizeForDiff(withLang), DesignDiff.normalizeForDiff(noLang));
+  }
+
+  @Test
   void normalizeDropsGotoTargetColonAndMidnightEndtime() {
     String withColon =
         "<agent name='A'><code event='initialize'><lotusscript>"
@@ -547,5 +652,31 @@ class DesignDiffTest {
         "<par><doclink document='ABC' server='X'><run>After you've completed</run></doclink></par>";
     String plain = "<par><run>After you've completed</run></par>";
     assertEquals(DesignDiff.normalizeForDiff(link), DesignDiff.normalizeForDiff(plain));
+  }
+
+  @Test
+  void volatileModeKeepsFlagsAndReadersDifferences() {
+    String withFlags =
+        "<view name='V'><item name='$Flags'><text>~C4gP</text></item></view>";
+    String noProhibit =
+        "<view name='V'><item name='$Flags'><text>~C4g</text></item></view>";
+    // Round-trip strip collapses both; public /diff must not.
+    assertEquals(DesignDiff.normalizeForDiff(withFlags), DesignDiff.normalizeForDiff(noProhibit));
+    assertNotEquals(
+        DesignDiff.normalizeVolatile(withFlags), DesignDiff.normalizeVolatile(noProhibit));
+
+    String withReaders =
+        "<view name='V'><item name='$Readers'><text>[Admin]</text></item><column itemname='a'/></view>";
+    String noReaders = "<view name='V'><column itemname='a'/></view>";
+    assertEquals(DesignDiff.normalizeForDiff(withReaders), DesignDiff.normalizeForDiff(noReaders));
+    assertNotEquals(
+        DesignDiff.normalizeVolatile(withReaders), DesignDiff.normalizeVolatile(noReaders));
+
+    JsonObject api =
+        DesignDiff.compare(
+            new DesignDiff.Side("view", "V", withFlags, "note"),
+            new DesignDiff.Side("view", "V", noProhibit, "dxl"));
+    assertEquals("VOLATILE", api.getString("normalizeMode"));
+    assertFalse(api.getBoolean("identical"));
   }
 }

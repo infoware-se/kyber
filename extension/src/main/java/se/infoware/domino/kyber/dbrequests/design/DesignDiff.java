@@ -17,8 +17,20 @@ import java.util.regex.Pattern;
 /**
  * Compare two design DXL documents into structured changes (fields/columns) plus line hunks. Used
  * by {@code GET|POST /diff}.
+ *
+ * <p>Public {@code /diff} uses {@link NormalizeMode#VOLATILE} (identity / timestamps / signer
+ * only). Round-trip smoke uses {@link NormalizeMode#ROUND_TRIP} via {@link #normalizeForDiff} —
+ * keep that list in sync with {@code tools/Normalize-Dxl.ps1}.
  */
 final class DesignDiff {
+
+  /** How aggressively to strip Domino rewrite noise before comparing DXL. */
+  enum NormalizeMode {
+    /** Identity / timestamps / signer / noteinfo — default for public {@code /diff}. */
+    VOLATILE,
+    /** Full Domino RT noise strip — harness / {@link #normalizeForDiff}. */
+    ROUND_TRIP
+  }
 
   private static final int MAX_LINES = 2000;
   private static final int HUNK_CONTEXT = 2;
@@ -36,6 +48,16 @@ final class DesignDiff {
    * Volatile XML attrs only — must stay inside a tag ({@code <...>} ). A bare {@code \\s+replicaid=}
    * would also eat Lotus formula text like {@code ReplicaID=""}.
    */
+  /** Identity / signer attrs only — public {@code /diff} must still see design semantics. */
+  private static final Pattern VOLATILE_ATTR_IDENTITY =
+      Pattern.compile(
+          "(?is)(<[a-z][a-z0-9]*\\b"
+              + TAG_INSIDE
+              + "?)\\s+(?:noteid|unid|replicaid|sequence|updatedby|"
+              + "wassignedby|lastmodified|lastaccessed|created|modified|revision|"
+              + "designerversion|fromtemplate|templatemodifiedtime|database|adminserver|"
+              + "path|formatnoteid|codepath|maintenanceversion|version|sign|summary)="
+              + "(['\"])[^'\"]*\\2");
   private static final Pattern VOLATILE_ATTR =
       Pattern.compile(
           "(?is)(<[a-z][a-z0-9]*\\b"
@@ -44,12 +66,29 @@ final class DesignDiff {
               + "wassignedby|lastmodified|lastaccessed|created|modified|revision|"
               + "designerversion|fromtemplate|templatemodifiedtime|database|adminserver|"
               + "noquery|path|formatnoteid|codepath|maintenanceversion|version|sign|summary|"
-              + "prevtype|nexttype|afterparcount|aftercontainercount|afterbegincount|"
-              + "rightmargin|repeat|controlbgcolor|headerbgcolor|marginbgcolor|dbid|"
-              + "percentused|numberofdocuments|diskspace|odsversion)=(['\"])[^'\"]*\\2");
+              + "conflictaction|prevtype|nexttype|afterparcount|aftercontainercount|"
+              + "afterbegincount|rightmargin|repeat|controlbgcolor|headerbgcolor|marginbgcolor|"
+              + "dbid|percentused|numberofdocuments|diskspace|odsversion)=(['\"])[^'\"]*\\2");
+  /** Designer session noise only — not {@code $Flags}/{@code $Readers}/{@code $LANGUAGE}. */
+  private static final Pattern VOLATILE_ITEM_IDENTITY =
+      Pattern.compile(
+          "(?is)<item\\s+name=(['\"])(?:\\$DesignerBuild|\\$\\$ScriptName|\\$UpdatedBy|"
+              + "\\$Revisions|\\$DesignerVersion|\\$TemplateServerName|\\$ScriptLib_error|"
+              + "\\$FileModDT|\\$EditFilePath)\\1[^>]*(?:/>|>.*?</item>)");
   /** Domino injects {@code leftmargin='0'} on tables when source omitted it. */
   private static final Pattern LEFTMARGIN_ZERO =
       Pattern.compile("(?i)\\s+leftmargin=(['\"])0(?:\\.0+)?(?:in|px)?\\1");
+  /** Domino injects {@code widthtype='fitmargins'} on tables (iwaredir help / AutoLogin). */
+  private static final Pattern WIDTHTYPE_FITMARGINS =
+      Pattern.compile("(?i)\\s+widthtype=(['\"])fitmargins\\1");
+  /**
+   * Domino may wrap siblings into {@code <region>} (self-close region + picture → picture inside
+   * region). Strip region tags for identity.
+   */
+  private static final Pattern REGION_SELF =
+      Pattern.compile("(?i)<region\\b(?:[^>/]|/(?!>))*/>");
+  private static final Pattern REGION_OPEN = Pattern.compile("(?i)<region\\b[^>]*>");
+  private static final Pattern REGION_CLOSE = Pattern.compile("(?i)</region>");
   /**
    * Domino injects default {@code false}/zero view(folder) chrome attrs when source omitted
    * them.
@@ -57,7 +96,7 @@ final class DesignDiff {
   private static final Pattern VIEW_DEFAULT_FALSE =
       Pattern.compile(
           "(?i)\\s+(?:allowcustomizations|allownewdocuments|boldunreadrows|evaluateactions|"
-              + "hidemarginborder)=(['\"])false\\1");
+              + "hidemarginborder|hidedetailrows)=(['\"])false\\1");
   private static final Pattern MARGINWIDTH_ZERO =
       Pattern.compile("(?i)\\s+marginwidth=(['\"])0(?:\\.0+)?(?:px|in)?\\1");
   /** Domino injects {@code bgcolor='system'} on empty {@code <actionbuttonstyle/>}. */
@@ -122,10 +161,14 @@ final class DesignDiff {
    * Domino drops Notes-client javascript events while keeping {@code for='web'}: {@code onSelect}/
    * {@code onBlur}/{@code onClick} with {@code for='client'}.
    */
+  /**
+   * Domino drops Notes-client onSelect/onBlur/onClick JS; also drops some {@code for='web'}
+   * onClick handlers on RT (iNotes chrome).
+   */
   private static final Pattern CLIENT_DROPPED_JS =
       Pattern.compile(
           "(?is)<code\\b(?=[^>]*\\bevent=(['\"])(?:onSelect|onBlur|onClick)\\1)"
-              + "(?=[^>]*\\bfor=(['\"])client\\2)[^>]*>"
+              + "(?=[^>]*\\bfor=(['\"])(?:client|web)\\2)[^>]*>"
               + "\\s*<javascript\\b[^>]*>.*?</javascript>\\s*</code>");
   private static final Pattern ANY_ALIAS_ATTR =
       Pattern.compile("\\s+alias=(['\"])[^'\"]*\\1", Pattern.CASE_INSENSITIVE);
@@ -157,11 +200,24 @@ final class DesignDiff {
     "datamodified",
     "designmodified"
   };
+  /**
+   * Designer / compile / ACL-export noise Domino drops or rewrites on RT. Includes XPage {@code
+   * $Class*} (compiled bytecode Domino omits on re-export), {@code $Readers} (ViewDxlFix strips on
+   * import), {@code $FileSize} (xpagesresource heal), and {@code $FILE} (webservice / attachment
+   * seal + timestamp churn).
+   */
   private static final Pattern VOLATILE_ITEM =
       Pattern.compile(
           "(?is)<item\\s+name=(['\"])(?:\\$DesignerBuild|\\$\\$ScriptName|\\$UpdatedBy|"
               + "\\$Revisions|\\$DesignerVersion|\\$TemplateServerName|\\$ScriptLib_error|"
-              + "\\$FileModDT|\\$EditFilePath|\\$FormulaClass|\\$Form_RepId)\\1[^>]*(?:/>|>.*?</item>)");
+              + "\\$FileModDT|\\$EditFilePath|\\$FormulaClass|\\$Form_RepId|\\$Readers|"
+              + "\\$ClassIndexItem|\\$ClassData\\d*|\\$ClassSize\\d*|\\$FileSize|\\$FILE|"
+              + "\\$LANGUAGE|\\$Flags)\\1[^>]*(?:/>|>.*?</item>)");
+  /** Domino drops empty {@code <globals/>} on some views (calendar outline). */
+  private static final Pattern EMPTY_GLOBALS_SELF =
+      Pattern.compile("(?i)<globals\\s*/>");
+  private static final Pattern EMPTY_GLOBALS_PAIR =
+      Pattern.compile("(?is)<globals\\b[^>]*>\\s*</globals>");
   /** Domino drops orphan {@code <border …/>} chrome before subformref (admincentral). */
   private static final Pattern BORDER_TAG =
       Pattern.compile("(?is)<border\\b[^>]*(?:/>|>\\s*</border>)");
@@ -329,6 +385,9 @@ final class DesignDiff {
   /** Domino remaps designer blue {@code #0066b3} → {@code #0060a0} (mail DOMI chrome). */
   private static final Pattern COLOR_DESIGNER_BLUE =
       Pattern.compile("(?i)color=(['\"])#0066b3\\1");
+  /** Domino remaps designer ice-blue {@code #edf5ff} → {@code #e0f1ff} (pubnames chrome). */
+  private static final Pattern COLOR_ICE_BLUE =
+      Pattern.compile("(?i)color=(['\"])#edf5ff\\1");
   private static final Pattern EMPTY_LOTUSSCRIPT_CODE =
       Pattern.compile(
           "(?is)<code\\b[^>]*>\\s*<lotusscript\\b[^>]*(?:/>|>\\s*</lotusscript>)\\s*</code>");
@@ -363,6 +422,14 @@ final class DesignDiff {
       Pattern.compile(
           "(?is)<code\\b[^>]*\\bevent=(['\"])hidewhen\\1[^>]*>\\s*<formula\\b[^>]*>\\s*"
               + "UNID\\s*=\\s*\"\"\\s*</formula>\\s*</code>");
+  /**
+   * Domino often drops entire {@code <datetimeformat …/>} chrome under date fields (EnrollCADialog),
+   * not only individual attrs.
+   */
+  private static final Pattern DATETIMEFORMAT_SELF =
+      Pattern.compile("(?i)<datetimeformat\\b(?:[^>/]|/(?!>))*/>");
+  private static final Pattern DATETIMEFORMAT_PAIR =
+      Pattern.compile("(?is)<datetimeformat\\b[^>]*>\\s*</datetimeformat>");
   private static final Pattern DATETIME_EXPAND =
       Pattern.compile(
           "(?i)\\s+(?:dateformat|dateseparator1|dateseparator2|dateseparator3|timeseparator|"
@@ -420,13 +487,18 @@ final class DesignDiff {
     return compare(left, right);
   }
 
-  /** Package-visible for unit tests. */
+  /** Package-visible for unit tests. Public {@code /diff} uses volatile-only normalize. */
   static JsonObject compare(Side left, Side right) {
-    String leftNorm = normalizeForDiff(left.dxl);
-    String rightNorm = normalizeForDiff(right.dxl);
+    return compare(left, right, NormalizeMode.VOLATILE);
+  }
+
+  static JsonObject compare(Side left, Side right, NormalizeMode mode) {
+    String leftNorm = normalize(left.dxl, mode);
+    String rightNorm = normalize(right.dxl, mode);
     JsonObject out =
         new JsonObject()
             .put("identical", leftNorm.equals(rightNorm))
+            .put("normalizeMode", mode.name())
             .put("left", sideMeta(left))
             .put("right", sideMeta(right));
     JsonArray changes = new JsonArray();
@@ -485,29 +557,37 @@ final class DesignDiff {
   }
 
   /**
-   * Strip Domino rewrite noise so export→import→export compares design payload, not identity /
-   * timestamps / signer metadata. Keep in sync with {@code tools/Normalize-Dxl.ps1}. HCL JNX has no
-   * normalize-for-diff API — strip list is Kyber's, informed by Swiper + CompareDBs.
+   * Round-trip normalize — export→import→export harness. Keep in sync with {@code
+   * tools/Normalize-Dxl.ps1}. Public {@code /diff} uses {@link #normalizeVolatile} instead.
    */
   static String normalizeForDiff(String dxl) {
+    return normalize(dxl, NormalizeMode.ROUND_TRIP);
+  }
+
+  /** Identity / timestamps / signer only — default for public {@code /diff}. */
+  static String normalizeVolatile(String dxl) {
+    return normalize(dxl, NormalizeMode.VOLATILE);
+  }
+
+  static String normalize(String dxl, NormalizeMode mode) {
     if (dxl == null) {
       return "";
     }
+    if (mode == null) {
+      mode = NormalizeMode.ROUND_TRIP;
+    }
     String s = XML_DECL.matcher(dxl).replaceAll("");
     s = DOCTYPE.matcher(s).replaceAll("");
+    Pattern attrPeel =
+        mode == NormalizeMode.VOLATILE ? VOLATILE_ATTR_IDENTITY : VOLATILE_ATTR;
     // Multiple volatile attrs per tag — peel one per pass.
     for (int i = 0; i < 32; i++) {
-      String next = VOLATILE_ATTR.matcher(s).replaceAll("$1");
+      String next = attrPeel.matcher(s).replaceAll("$1");
       if (next.equals(s)) {
         break;
       }
       s = next;
     }
-    s = LEFTMARGIN_ZERO.matcher(s).replaceAll("");
-    s = VIEW_DEFAULT_FALSE.matcher(s).replaceAll("");
-    s = MARGINWIDTH_ZERO.matcher(s).replaceAll("");
-    s = ACTIONBUTTONSTYLE_BGCOLOR_SYSTEM.matcher(s).replaceAll("$1");
-    s = stripHideV3V4Tokens(s);
     for (String tag : VOLATILE_TAGS) {
       s =
           Pattern.compile("(?is)<" + tag + "\\b[^>]*>.*?</" + tag + ">")
@@ -515,6 +595,25 @@ final class DesignDiff {
               .replaceAll("");
       s = Pattern.compile("(?is)<" + tag + "\\b[^>]*/\\s*>").matcher(s).replaceAll("");
     }
+    if (mode == NormalizeMode.VOLATILE) {
+      s = VOLATILE_ITEM_IDENTITY.matcher(s).replaceAll("");
+      s = SCRIPT_OBJECT_ITEM.matcher(s).replaceAll("");
+      s = normalizeTagWhitespace(s);
+      s = GT_WS_LT.matcher(s).replaceAll("><");
+      s = WS_BEFORE_CLOSE.matcher(s).replaceAll("$1");
+      s = NONXMLCHAR.matcher(s).replaceAll("");
+      s = s.replace("\r\n", "\n").replace('\r', '\n');
+      return s.trim();
+    }
+    s = LEFTMARGIN_ZERO.matcher(s).replaceAll("");
+    s = WIDTHTYPE_FITMARGINS.matcher(s).replaceAll("");
+    s = REGION_SELF.matcher(s).replaceAll("");
+    s = REGION_OPEN.matcher(s).replaceAll("");
+    s = REGION_CLOSE.matcher(s).replaceAll("");
+    s = VIEW_DEFAULT_FALSE.matcher(s).replaceAll("");
+    s = MARGINWIDTH_ZERO.matcher(s).replaceAll("");
+    s = ACTIONBUTTONSTYLE_BGCOLOR_SYSTEM.matcher(s).replaceAll("$1");
+    s = stripHideV3V4Tokens(s);
     s = VOLATILE_ITEM.matcher(s).replaceAll("");
     s = SCRIPT_OBJECT_ITEM.matcher(s).replaceAll("");
     s = normalizeTagWhitespace(s);
@@ -564,6 +663,7 @@ final class DesignDiff {
     s = COLOR_GRAY.matcher(s).replaceAll("color=$1gray$1");
     s = COLOR_PALE_CYAN.matcher(s).replaceAll("color=$1#e0ffff$1");
     s = COLOR_DESIGNER_BLUE.matcher(s).replaceAll("color=$1#0060a0$1");
+    s = COLOR_ICE_BLUE.matcher(s).replaceAll("color=$1#e0f1ff$1");
     s = AUTO_ITEMNAME.matcher(s).replaceAll("");
     s = EMPTY_FORMULA_TV.matcher(s).replaceAll("");
     s = ALIAS_VERSION.matcher(s).replaceAll("alias=$1");
@@ -571,6 +671,8 @@ final class DesignDiff {
     s = KIND_COMPUTED_DISPLAY.matcher(s).replaceAll(" kind=$1computedwhencomposed$1");
     s = AGENT_VOLATILE_ATTR.matcher(s).replaceAll("");
     s = DATETIME_EXPAND.matcher(s).replaceAll("");
+    s = DATETIMEFORMAT_SELF.matcher(s).replaceAll("");
+    s = DATETIMEFORMAT_PAIR.matcher(s).replaceAll("");
     for (String tag : OPAQUE_TAGS) {
       s =
           Pattern.compile("(?is)<" + tag + "\\b[^>]*>.*?</" + tag + ">")
@@ -608,6 +710,9 @@ final class DesignDiff {
     s = WEB_JAVA_IN_JAVASCRIPT.matcher(s).replaceAll("");
     // After empty-body strippers: unify empty open/close vs self-close (actionbarstyle etc).
     s = EMPTY_ELEMENT_PAIR.matcher(s).replaceAll("<$1$2/>");
+    // Domino drops empty <globals/> once empty declarations lotusscript is gone.
+    s = EMPTY_GLOBALS_SELF.matcher(s).replaceAll("");
+    s = EMPTY_GLOBALS_PAIR.matcher(s).replaceAll("");
     s = SCHEDULE_ENDTIME_MIDNIGHT.matcher(s).replaceAll("");
     s = foldLotusScriptIdentifiers(s);
     // Soft-identity RT rewrites aliases — drop for identity (AliasCollisionFix / HideVariantFix).

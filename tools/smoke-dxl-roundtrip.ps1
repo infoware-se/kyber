@@ -38,12 +38,30 @@ param(
   [switch]$KeepTarget,
   [switch]$TypedSpotCheck,
   [int]$MaxDiffs = 50,
-  [int]$TimeoutSec = 600
+  [int]$TimeoutSec = 600,
+  # Live progress file (overwritten each tick). Empty = ignore/smoke-progress-<source>.log
+  [string]$ProgressLog = "",
+  # Log every N source keys during CompareMode=full normalize (0 = auto ~2%).
+  [int]$ProgressEvery = 0
 )
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 $RepoRoot = Split-Path $PSScriptRoot -Parent
+$script:SmokeProgressLog = $null
+$script:SmokePhaseSw = [Diagnostics.Stopwatch]::StartNew()
+
+function Write-SmokeLog([string]$Message, [switch]$ProgressOnly) {
+  $stamp = Get-Date -Format "HH:mm:ss"
+  $line = "[{0} +{1:N0}s] {2}" -f $stamp, $script:SmokePhaseSw.Elapsed.TotalSeconds, $Message
+  if (-not $ProgressOnly) { Write-Host $line }
+  if ($script:SmokeProgressLog) {
+    try {
+      Set-Content -LiteralPath $script:SmokeProgressLog -Value $line -Encoding UTF8
+      Add-Content -LiteralPath ($script:SmokeProgressLog + ".hist") -Value $line -Encoding UTF8
+    } catch {}
+  }
+}
 
 function Get-EnvFileValue([string]$Path, [string]$Key) {
   if (-not (Test-Path $Path)) { return $null }
@@ -185,6 +203,15 @@ function Compare-Exports($beforeEls, $afterEls, [string]$Mode = "presence") {
   $assertFail = New-Object System.Collections.Generic.List[object]
   $byType = @{}
   $doFullDxl = ($Mode -eq "full")
+  $keyList = @($beforeMap.Keys | Sort-Object)
+  $keyTotal = $keyList.Count
+  $keyDone = 0
+  $every = $ProgressEvery
+  if ($every -le 0) {
+    $every = [Math]::Max(25, [int][Math]::Ceiling($keyTotal / 50.0))
+  }
+  $cmpSw = [Diagnostics.Stopwatch]::StartNew()
+  Write-SmokeLog ("compare start mode={0} keys={1} (tick every {2})" -f $Mode, $keyTotal, $every)
 
   function Touch-Type([string]$Type, [string]$Field) {
     if (-not $byType.ContainsKey($Type)) {
@@ -196,7 +223,7 @@ function Compare-Exports($beforeEls, $afterEls, [string]$Mode = "presence") {
   $missingAbsent = New-Object System.Collections.Generic.List[string]
   $missingDup = New-Object System.Collections.Generic.List[string]
 
-  foreach ($key in @($beforeMap.Keys | Sort-Object)) {
+  foreach ($key in $keyList) {
     $bList = $beforeMap[$key]
     # Do not assign List via `if (...)` — PS unwraps single-element collections.
     $aList = $null
@@ -293,7 +320,16 @@ function Compare-Exports($beforeEls, $afterEls, [string]$Mode = "presence") {
         Touch-Type $type 'extra'
       }
     }
+
+    $keyDone++
+    if ($keyDone -eq 1 -or ($keyDone % $every) -eq 0 -or $keyDone -eq $keyTotal) {
+      $pct = if ($keyTotal -gt 0) { [int](100.0 * $keyDone / $keyTotal) } else { 100 }
+      Write-SmokeLog ("compare {0}/{1} ({2}%) identical={3} changed={4} absent={5} last={6}" -f `
+          $keyDone, $keyTotal, $pct, $dxlIdentical, $dxlChanged.Count, $missingAbsent.Count, $key)
+    }
   }
+  Write-SmokeLog ("compare done in {0:N0}s identical={1} changed={2}" -f `
+      $cmpSw.Elapsed.TotalSeconds, $dxlIdentical, $dxlChanged.Count)
 
   foreach ($key in @($afterMap.Keys | Sort-Object)) {
     if ($beforeMap.ContainsKey($key)) { continue }
@@ -593,6 +629,14 @@ if ([string]::IsNullOrWhiteSpace($TargetNsfPath)) {
 if ([string]::IsNullOrWhiteSpace($OutJson)) {
   $OutJson = Join-Path $RepoRoot "ignore\roundtrip-bulk-$([IO.Path]::GetFileNameWithoutExtension($NsfPath)).json"
 }
+$sourceStem = [IO.Path]::GetFileNameWithoutExtension($NsfPath)
+if ([string]::IsNullOrWhiteSpace($ProgressLog)) {
+  $ProgressLog = Join-Path $RepoRoot "ignore\smoke-progress-$sourceStem.log"
+}
+New-Item -ItemType Directory -Force -Path (Split-Path $ProgressLog) | Out-Null
+$script:SmokeProgressLog = $ProgressLog
+Remove-Item -LiteralPath ($ProgressLog + ".hist") -Force -ErrorAction SilentlyContinue
+Write-SmokeLog ("smoke start source={0} target={1} mode={2} progress={3}" -f $NsfPath, $TargetNsfPath, $CompareMode, $ProgressLog)
 
 $bearer = Get-BearerToken
 $headers = @{ Authorization = "Bearer $bearer" }
@@ -602,7 +646,7 @@ if ($createdBlankSource) {
   Ensure-BlankSource $NsfPath $headers
 }
 
-Write-Host "GET /export ← $NsfPath"
+Write-SmokeLog "GET /export ← $NsfPath (waiting on Domino…)"
 $beforeEls = Get-ExportElements $NsfPath $headers
 if ($beforeEls.Count -lt 1) { throw "export returned no elements from $NsfPath" }
 $typeGroups = @{}
@@ -612,10 +656,10 @@ foreach ($el in $beforeEls) {
   $typeGroups[$t]++
 }
 $byType = @($typeGroups.GetEnumerator() | Sort-Object Value -Descending | ForEach-Object { "$($_.Key)=$($_.Value)" })
-Write-Host ("source elements={0}  {1}" -f $beforeEls.Count, ($byType -join ", "))
+Write-SmokeLog ("source elements={0}  {1}" -f $beforeEls.Count, ($byType -join ", "))
 
 $tq = "nsfPath=$([uri]::EscapeDataString($TargetNsfPath))"
-Write-Host "DELETE $TargetNsfPath (fresh target)"
+Write-SmokeLog "DELETE $TargetNsfPath (fresh target)"
 try { Invoke-Drapi -Method DELETE -Uri "$RestUrl/api/kyber-v1/database?$tq" -Headers $headers | Out-Null } catch {}
 
 if ($MaxElementsPerChunk -le 0) {
@@ -623,10 +667,10 @@ if ($MaxElementsPerChunk -le 0) {
   if ($n -ge 2000) { $MaxElementsPerChunk = 75 }
   elseif ($n -ge 800) { $MaxElementsPerChunk = 120 }
   else { $MaxElementsPerChunk = 200 }
-  Write-Host ("adaptive MaxElementsPerChunk={0} (sourceElements={1})" -f $MaxElementsPerChunk, $n)
+  Write-SmokeLog ("adaptive MaxElementsPerChunk={0} (sourceElements={1})" -f $MaxElementsPerChunk, $n)
 }
 $chunkList = Split-ImportChunks $beforeEls -MaxElements $MaxElementsPerChunk -MaxBodyBytes $MaxChunkBytes
-Write-Host "PUT /import → $TargetNsfPath ($($beforeEls.Count) elements in $($chunkList.Count) chunk(s), CompareMode=$CompareMode)"
+Write-SmokeLog ("PUT /import → $TargetNsfPath ($($beforeEls.Count) elements in $($chunkList.Count) chunk(s), CompareMode=$CompareMode)")
 $importUri = "$RestUrl/api/kyber-v1/import?$tq&dbTitle=$([uri]::EscapeDataString($TargetNsfPath))"
 $imported = 0; $failedImport = 0
 $importFailRows = @()
@@ -634,7 +678,7 @@ $createdFlag = $false
 for ($chunkIndex = 0; $chunkIndex -lt $chunkList.Count; $chunkIndex++) {
   $chunk = $chunkList[$chunkIndex]
   $importJson = New-ImportBody $chunk
-  Write-Host ("  chunk {0}/{1}: {2} elements, ~{3:N0} json chars" -f ($chunkIndex + 1), $chunkList.Count, $chunk.Count, $importJson.Length)
+  Write-SmokeLog ("  chunk {0}/{1}: {2} elements, ~{3:N0} json chars" -f ($chunkIndex + 1), $chunkList.Count, $chunk.Count, $importJson.Length)
   $importResult = Invoke-ImportPut -Uri $importUri -JsonBody $importJson -Bearer $bearer
   if ($importResult.created) { $createdFlag = $true }
   if ($null -ne $importResult.imported) { $imported += [int]$importResult.imported }
@@ -649,7 +693,7 @@ for ($chunkIndex = 0; $chunkIndex -lt $chunkList.Count; $chunkIndex++) {
     }
   }
 }
-Write-Host ("import imported={0} failed={1} created={2}" -f $imported, $failedImport, $createdFlag)
+Write-SmokeLog ("import imported={0} failed={1} created={2}" -f $imported, $failedImport, $createdFlag)
 
 $afterEls = @()
 $typed = @()
@@ -677,18 +721,18 @@ if ($CompareMode -eq "import") {
     byType = @{}
   }
 } elseif ($CompareMode -eq "presence") {
-  Write-Host "GET /export?keysOnly=true ← $TargetNsfPath"
+  Write-SmokeLog "GET /export?keysOnly=true ← $TargetNsfPath (waiting on Domino…)"
   $afterEls = Get-ExportElements $TargetNsfPath $headers -KeysOnly
-  Write-Host ("target keys={0}" -f $afterEls.Count)
+  Write-SmokeLog ("target keys={0}" -f $afterEls.Count)
   $cmp = Compare-Exports $beforeEls $afterEls -Mode "presence"
   $fsCheck = Assert-FramesetsFromSource $TargetNsfPath $beforeEls $headers
   # Presence compare has no after-DXL, so cmp.assertFail stays empty; use typed GET results.
   # (Do not .Add onto cmp.assertFail — PS unwraps Generic.List from [ordered] and .Add throws.)
   $cmp.assertFail = $fsCheck.assertFail
 } else {
-  Write-Host "GET /export ← $TargetNsfPath"
+  Write-SmokeLog "GET /export ← $TargetNsfPath (waiting on Domino…)"
   $afterEls = Get-ExportElements $TargetNsfPath $headers
-  Write-Host ("target elements={0}" -f $afterEls.Count)
+  Write-SmokeLog ("target elements={0}" -f $afterEls.Count)
   $cmp = Compare-Exports $beforeEls $afterEls -Mode $CompareMode
 }
 $sw.Stop()

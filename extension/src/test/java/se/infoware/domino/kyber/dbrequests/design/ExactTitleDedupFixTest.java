@@ -28,12 +28,15 @@ class ExactTitleDedupFixTest {
     JsonObject other =
         new JsonObject().put("type", "form").put("name", "X").put("dxl", "<form name='X'/>");
 
-    List<JsonObject> out = ExactTitleDedupFix.prepareBatch(List.of(empty, other, full));
-    assertEquals(2, out.size());
-    assertEquals("form", out.get(0).getString("type"));
-    assertEquals("sharedactions", out.get(1).getString("type"));
-    assertTrue(out.get(1).getString("dxl").contains("title='A'"));
-    assertEquals(2, ExactTitleDedupFix.actionCount(out.get(1).getString("dxl")));
+    ExactTitleDedupFix.Result result =
+        ExactTitleDedupFix.prepare(List.of(empty, other, full));
+    assertEquals(2, result.elements.size());
+    assertEquals("form", result.elements.get(0).getString("type"));
+    assertEquals("sharedactions", result.elements.get(1).getString("type"));
+    assertTrue(result.elements.get(1).getString("dxl").contains("title='A'"));
+    assertEquals(2, ExactTitleDedupFix.actionCount(result.elements.get(1).getString("dxl")));
+    assertEquals(1, result.deduped.size());
+    assertEquals("empty_shell", result.deduped.get(0).getString("reason"));
   }
 
   @Test
@@ -55,6 +58,51 @@ class ExactTitleDedupFixTest {
     assertEquals(1, out.size());
     assertTrue(out.get(0).getString("dxl").contains("field"));
     assertEquals(2, ExactTitleDedupFix.contentScore("form", out.get(0).getString("dxl")));
+  }
+
+  @Test
+  void keepsBothNonEmptySameTitleEvenIfOneRicher() {
+    JsonObject lean =
+        new JsonObject()
+            .put("type", "agent")
+            .put("name", "wmrGetReplicaID")
+            .put("dxl", "<agent name='wmrGetReplicaID'><code><formula>1</formula></code></agent>");
+    JsonObject rich =
+        new JsonObject()
+            .put("type", "agent")
+            .put("name", "wmrGetReplicaID")
+            .put(
+                "dxl",
+                "<agent name='wmrGetReplicaID'><code><formula>1</formula></code>"
+                    + "<code event='options'><formula>2</formula></code></agent>");
+
+    ExactTitleDedupFix.Result result = ExactTitleDedupFix.prepare(List.of(lean, rich));
+    assertEquals(2, result.elements.size());
+    assertTrue(result.deduped.isEmpty());
+  }
+
+  @Test
+  void keepsLanguageVariantsEvenIfOneEmptyLooking() {
+    JsonObject en =
+        new JsonObject()
+            .put("type", "agent")
+            .put("name", "AutoLogin")
+            .put(
+                "dxl",
+                "<agent name='AutoLogin'><item name='$LANGUAGE'><text>en</text></item>"
+                    + "<code><formula>@True</formula></code></agent>");
+    JsonObject ar =
+        new JsonObject()
+            .put("type", "agent")
+            .put("name", "AutoLogin")
+            .put(
+                "dxl",
+                "<agent name='AutoLogin'><item name='$LANGUAGE'><text>ar</text></item>"
+                    + "<code><formula>@True</formula></code></agent>");
+
+    ExactTitleDedupFix.Result result = ExactTitleDedupFix.prepare(List.of(en, ar));
+    assertEquals(2, result.elements.size());
+    assertTrue(result.deduped.isEmpty());
   }
 
   @Test
@@ -82,5 +130,14 @@ class ExactTitleDedupFixTest {
             .put("dxl", "<sharedactions></sharedactions>");
     List<JsonObject> out = ExactTitleDedupFix.prepareBatch(List.of(empty));
     assertEquals(1, out.size());
+  }
+
+  @Test
+  void languageKeyReadsItem() {
+    assertEquals(
+        "en",
+        ExactTitleDedupFix.languageKey(
+            "<agent><item name='$LANGUAGE'><text>EN</text></item></agent>"));
+    assertEquals("", ExactTitleDedupFix.languageKey("<agent/>"));
   }
 }
