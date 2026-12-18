@@ -38,7 +38,11 @@ param(
   [switch]$CuratedOnly,
   [switch]$SkipEnsure,
   [switch]$IncludeBrokenDominoNtf,
-  [switch]$SkipCompleted
+  [switch]$SkipCompleted,
+  # Passed to smoke: fail when missingDupCount > 0 (strict; off by default).
+  [switch]$FailOnMissingDup,
+  # Passed to smoke: do not auto-baseline missingDup against prior OutJson.
+  [switch]$SkipMissingDupBaseline
 )
 
 $ErrorActionPreference = "Continue"
@@ -194,6 +198,8 @@ function Start-NsfJob([string]$Nsf) {
     "-OutJson", $out
   )
   if ($SkipCertificateCheck) { $argList += "-SkipCertificateCheck" }
+  if ($FailOnMissingDup) { $argList += "-FailOnMissingDup" }
+  if ($SkipMissingDupBaseline) { $argList += "-SkipMissingDupBaseline" }
   Write-Host ""
   Write-Host ("################ START {0} ################" -f $Nsf)
   $p = Start-Process -FilePath "powershell.exe" -ArgumentList $argList -PassThru -WindowStyle Hidden `

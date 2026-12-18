@@ -1,0 +1,1 @@
+<field name='CurrentFolders'><code event='onSelect' for='web'><javascript>w();</javascript></code><code event='onSelect' for='client'><javascript>c();</javascript></code><code event='onBlur' for='client'><javascript>//x</javascript></code></field>

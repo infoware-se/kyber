@@ -15,15 +15,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * Locks Java {@link DesignDiff#normalizeForDiff} against {@code tools/Normalize-Dxl.ps1} on a
- * small fixture corpus. Full 200+ NSF export corpus stays lab-only; these fixtures cover the
- * attrs/items that historically drifted between the two normalizers.
+ * Locks Java {@link DesignDiff#normalizeForDiff} against {@code tools/Normalize-Dxl.ps1}. Fixture
+ * names live in {@code /normalize-parity/FIXTURES.txt}; full NSF export corpus stays lab-only.
  */
 class DesignDiffPsParityTest {
 
@@ -39,16 +39,12 @@ class DesignDiffPsParityTest {
     assumeTrue(shell != null, "pwsh/powershell not on PATH");
   }
 
+  static Stream<String> fixtures() throws Exception {
+    return listFixtures().stream();
+  }
+
   @ParameterizedTest
-  @ValueSource(
-      strings = {
-        "01-volatile-attrs.dxl",
-        "02-noteinfo-scriptname.dxl",
-        "03-leftmargin-alias.dxl",
-        "04-url-arrow-attr.dxl",
-        "05-hide-v3-readers.dxl",
-        "06-empty-globals-border.dxl"
-      })
+  @MethodSource("fixtures")
   void javaMatchesPowerShell(String fixture) throws Exception {
     String raw = readFixture(fixture);
     assertFalse(raw.isBlank(), fixture);
@@ -60,7 +56,7 @@ class DesignDiffPsParityTest {
   @Test
   void corpusIsNonEmpty() throws Exception {
     List<String> names = listFixtures();
-    assertTrue(names.size() >= 6, "expected ≥6 fixtures, got " + names);
+    assertTrue(names.size() >= 12, "expected ≥12 fixtures, got " + names.size() + ": " + names);
   }
 
   private static String readFixture(String name) throws Exception {
@@ -72,14 +68,23 @@ class DesignDiffPsParityTest {
   }
 
   private static List<String> listFixtures() throws Exception {
-    // ClassLoader directory listing is unreliable in jars; keep explicit list in sync via test.
-    return List.of(
-        "01-volatile-attrs.dxl",
-        "02-noteinfo-scriptname.dxl",
-        "03-leftmargin-alias.dxl",
-        "04-url-arrow-attr.dxl",
-        "05-hide-v3-readers.dxl",
-        "06-empty-globals-border.dxl");
+    try (InputStream in =
+        DesignDiffPsParityTest.class.getResourceAsStream("/normalize-parity/FIXTURES.txt")) {
+      assertTrue(in != null, "missing /normalize-parity/FIXTURES.txt");
+      List<String> names = new ArrayList<>();
+      try (BufferedReader r =
+          new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+        String line;
+        while ((line = r.readLine()) != null) {
+          line = line.trim();
+          if (line.isEmpty() || line.startsWith("#")) {
+            continue;
+          }
+          names.add(line);
+        }
+      }
+      return names;
+    }
   }
 
   private static String normalizeWithPowerShell(String dxl) throws Exception {
@@ -118,12 +123,10 @@ class DesignDiffPsParityTest {
       if (Files.isRegularFile(p.resolve("tools").resolve("Normalize-Dxl.ps1"))) {
         return p;
       }
-      // Maven surefire cwd is often extension/
       if (Files.isRegularFile(p.resolve("..").resolve("tools").resolve("Normalize-Dxl.ps1"))) {
         return p.resolve("..").normalize();
       }
     }
-    // extension/ module cwd
     Path fromExtension = here.resolve("..").normalize();
     if (Files.isRegularFile(fromExtension.resolve("tools").resolve("Normalize-Dxl.ps1"))) {
       return fromExtension;

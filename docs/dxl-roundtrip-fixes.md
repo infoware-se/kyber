@@ -119,6 +119,8 @@ Full corpus with `CompareMode=presence` (second export + type|name key match): *
 
 `smoke-dxl-roundtrip.ps1` now reports `missingAbsentCount` / `missingDupCount`. Bulk fail for presence uses **absent only**.
 
+**missingDup policy:** default does **not** hard-fail (`-FailOnMissingDup` opt-in) — many Domino NTF sources export intentional same-title pairs. For `presence`/`full`, smoke **auto-baselines** against the previous `-OutJson` `missingDupCount` (regression = fail) unless `-SkipMissingDupBaseline`. Pass an explicit `-MissingDupBaselineJson` to pin a known-good file. Bulk runner forwards `-FailOnMissingDup` / `-SkipMissingDupBaseline`.
+
 **mail145 presence complete (0.26.14):** `missingAbsentCount=0`, `importFailed=0` (`ignore/roundtrip-bulk-rt_ntf_mail145-0.26.14.json`). `AliasCollisionFix` (all `\|` tokens + NSF claims) + `ImageSoftNameFix` (underscore/case soft titles).
 
 **Presence complete (0.26.17 deep re-run, 2026-12-17):** full corpus **111** NSF — Domino NTF copies + IAS + OpenNTF `rt_ext_*` (incl. `TodoBootstrap4`) + seed. Log: `ignore/roundtrip-presence-deep-0.26.17.log`.
