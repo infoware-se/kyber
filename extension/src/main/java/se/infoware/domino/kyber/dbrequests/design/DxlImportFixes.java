@@ -53,6 +53,7 @@ final class DxlImportFixes {
     PREPARE_INCOMING_FIXES = Map.copyOf(prepare);
 
     Map<String, Set<String>> batch = new LinkedHashMap<>();
+    batch.put("exact_title_dedup", Set.of("*"));
     batch.put("shared_alias_collision", Set.of("*"));
     batch.put("image_fileresource_soft_name", Set.of("image", "fileresource"));
     batch.put("paren_soft_name", Set.of("view", "folder", "form", "subform"));

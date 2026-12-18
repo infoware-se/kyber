@@ -1,0 +1,197 @@
+package se.infoware.domino.kyber.dbrequests.design;
+
+import io.vertx.core.json.JsonObject;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.logging.Logger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import se.infoware.domino.kyber.KyberLog;
+
+/**
+ * Domino UPSERT collapses design notes that share the same exact title onto one note — for every
+ * design type, not only Shared Actions. Templates sometimes ship a full note plus an empty shell
+ * with the same name; bulk import then leaves the empty note depending on order.
+ *
+ * <p>Within each {@code type|name} group, keep the richest sibling and drop the rest. Groups that
+ * carry distinct client {@code hide=} fingerprints on hide-capable types are left alone so {@link
+ * HideVariantFix} can stage them.
+ */
+final class ExactTitleDedupFix {
+
+  private static final Logger LOG = KyberLog.of(ExactTitleDedupFix.class);
+  private static final Pattern ACTION_TAG = Pattern.compile("(?i)<action\\b");
+  private static final Pattern OPEN_TAG = Pattern.compile("<(?![/?!])([a-zA-Z][a-zA-Z0-9]*)\\b");
+
+  private ExactTitleDedupFix() {}
+
+  static List<JsonObject> prepareBatch(List<JsonObject> elements) {
+    if (elements == null || elements.isEmpty()) {
+      return elements == null ? List.of() : elements;
+    }
+
+    List<String> keys = new ArrayList<>(elements.size());
+    List<Integer> scores = new ArrayList<>(elements.size());
+    List<Integer> lengths = new ArrayList<>(elements.size());
+    List<String> hides = new ArrayList<>(elements.size());
+    Map<String, List<Integer>> byKey = new LinkedHashMap<>();
+
+    for (int i = 0; i < elements.size(); i++) {
+      JsonObject el = elements.get(i);
+      if (el == null || el.getBoolean("delete", false)) {
+        keys.add("");
+        scores.add(0);
+        lengths.add(0);
+        hides.add("");
+        continue;
+      }
+      String type = DesignBulkTypes.normalize(el.getString("type", ""));
+      String dxl = el.getString("dxl", "");
+      if (type.isEmpty() || DesignBulkTypes.isSingleton(type) || "acl".equals(type)) {
+        keys.add("");
+        scores.add(0);
+        lengths.add(0);
+        hides.add("");
+        continue;
+      }
+      String name = resolveName(type, el, dxl);
+      if (name == null || name.isBlank()) {
+        keys.add("");
+        scores.add(0);
+        lengths.add(0);
+        hides.add("");
+        continue;
+      }
+      String key = type + '\0' + name.toLowerCase(Locale.ROOT);
+      keys.add(key);
+      scores.add(contentScore(type, dxl));
+      lengths.add(dxl == null ? 0 : dxl.length());
+      hides.add(HideVariantFix.hideKey(dxl));
+      byKey.computeIfAbsent(key, k -> new ArrayList<>()).add(i);
+    }
+
+    Set<Integer> drop = new LinkedHashSet<>();
+    for (Map.Entry<String, List<Integer>> e : byKey.entrySet()) {
+      List<Integer> idxs = e.getValue();
+      if (idxs.size() < 2) {
+        continue;
+      }
+      String type = e.getKey().substring(0, e.getKey().indexOf('\0'));
+      if (HideVariantFix.supportsType(type) && distinctHides(idxs, hides) > 1) {
+        // Leave hide client variants for HideVariantFix.
+        continue;
+      }
+      int best = idxs.get(0);
+      for (int i = 1; i < idxs.size(); i++) {
+        int cand = idxs.get(i);
+        if (richer(cand, best, scores, lengths)) {
+          best = cand;
+        }
+      }
+      for (int idx : idxs) {
+        if (idx != best) {
+          drop.add(idx);
+          JsonObject el = elements.get(idx);
+          KyberLog.info(
+              LOG,
+              "exact-title dedup drop type="
+                  + type
+                  + " name="
+                  + resolveName(type, el, el.getString("dxl", ""))
+                  + " score="
+                  + scores.get(idx)
+                  + " keepScore="
+                  + scores.get(best));
+        }
+      }
+    }
+
+    if (drop.isEmpty()) {
+      return elements;
+    }
+    List<JsonObject> out = new ArrayList<>(elements.size() - drop.size());
+    for (int i = 0; i < elements.size(); i++) {
+      if (drop.contains(i)) {
+        continue;
+      }
+      JsonObject el = elements.get(i);
+      if (el != null) {
+        out.add(el);
+      }
+    }
+    KyberLog.info(LOG, "exact-title dedup dropped=" + drop.size() + " kept=" + out.size());
+    return out;
+  }
+
+  /** Shared Actions richness: number of {@code <action>} tags. */
+  static int actionCount(String dxl) {
+    if (dxl == null || dxl.isBlank()) {
+      return 0;
+    }
+    Matcher m = ACTION_TAG.matcher(dxl);
+    int n = 0;
+    while (m.find()) {
+      n++;
+    }
+    return n;
+  }
+
+  static int contentScore(String type, String dxl) {
+    if (dxl == null || dxl.isBlank()) {
+      return 0;
+    }
+    if ("sharedactions".equals(type)) {
+      return actionCount(dxl);
+    }
+    Matcher m = OPEN_TAG.matcher(dxl);
+    int n = 0;
+    while (m.find()) {
+      n++;
+    }
+    // Exclude the root element itself.
+    return Math.max(0, n - 1);
+  }
+
+  private static boolean richer(
+      int cand, int best, List<Integer> scores, List<Integer> lengths) {
+    int cs = scores.get(cand);
+    int bs = scores.get(best);
+    if (cs != bs) {
+      return cs > bs;
+    }
+    return lengths.get(cand) > lengths.get(best);
+  }
+
+  private static int distinctHides(List<Integer> idxs, List<String> hides) {
+    Set<String> set = new LinkedHashSet<>();
+    for (int i : idxs) {
+      set.add(hides.get(i) == null ? "" : hides.get(i));
+    }
+    return set.size();
+  }
+
+  private static String resolveName(String type, JsonObject el, String dxl) {
+    if ("sharedactions".equals(type)) {
+      try {
+        return DesignDxl.sharedActionsName(dxl, el.getString("name"));
+      } catch (Exception e) {
+        String preferred = el.getString("name");
+        if (preferred != null && !preferred.isBlank()) {
+          return preferred.trim();
+        }
+        return "$ACTIONS";
+      }
+    }
+    String fromDxl = DesignDxl.designName(dxl);
+    if (fromDxl != null && !fromDxl.isBlank()) {
+      return fromDxl.trim();
+    }
+    String preferred = el.getString("name");
+    return preferred == null ? "" : preferred.trim();
+  }
+}

@@ -26,15 +26,27 @@ final class DesignDiff {
    * Strip list aligned with OpenNTF Swiper {@code DXLClean.xsl} + HCL CompareDBs export options
    * (sign bit, fromtemplate, signatures/UNIDs). Keep in sync with {@code tools/Normalize-Dxl.ps1}.
    */
+  /**
+   * Inside a tag, allow {@code >} in quoted attr values (e.g. {@code name='URL -> X'}). Bare
+   * {@code [^>]} stops early and leaves {@code replicaid=}/{@code version=} in place.
+   */
+  private static final String TAG_INSIDE = "(?:[^>\"']|\"[^\"]*\"|'[^']*')*";
+
+  /**
+   * Volatile XML attrs only — must stay inside a tag ({@code <...>} ). A bare {@code \\s+replicaid=}
+   * would also eat Lotus formula text like {@code ReplicaID=""}.
+   */
   private static final Pattern VOLATILE_ATTR =
       Pattern.compile(
-          "(?i)\\s+(?:noteid|unid|replicaid|sequence|updatedby|wassignedby|lastmodified|"
-              + "lastaccessed|created|modified|revision|designerversion|fromtemplate|"
-              + "templatemodifiedtime|database|adminserver|noquery|path|formatnoteid|codepath|"
-              + "maintenanceversion|version|sign|summary|prevtype|nexttype|afterparcount|"
-              + "aftercontainercount|afterbegincount|rightmargin|repeat|controlbgcolor|"
-              + "headerbgcolor|marginbgcolor|dbid|percentused|numberofdocuments|diskspace|"
-              + "odsversion)=(['\"])[^'\"]*\\1");
+          "(?is)(<[a-z][a-z0-9]*\\b"
+              + TAG_INSIDE
+              + "?)\\s+(?:noteid|unid|replicaid|sequence|updatedby|"
+              + "wassignedby|lastmodified|lastaccessed|created|modified|revision|"
+              + "designerversion|fromtemplate|templatemodifiedtime|database|adminserver|"
+              + "noquery|path|formatnoteid|codepath|maintenanceversion|version|sign|summary|"
+              + "prevtype|nexttype|afterparcount|aftercontainercount|afterbegincount|"
+              + "rightmargin|repeat|controlbgcolor|headerbgcolor|marginbgcolor|dbid|"
+              + "percentused|numberofdocuments|diskspace|odsversion)=(['\"])[^'\"]*\\2");
   /** Domino injects {@code leftmargin='0'} on tables when source omitted it. */
   private static final Pattern LEFTMARGIN_ZERO =
       Pattern.compile("(?i)\\s+leftmargin=(['\"])0(?:\\.0+)?(?:in|px)?\\1");
@@ -52,9 +64,12 @@ final class DesignDiff {
   private static final Pattern ACTIONBUTTONSTYLE_BGCOLOR_SYSTEM =
       Pattern.compile(
           "(?i)(<actionbuttonstyle\\b[^>]*?)\\s+bgcolor=(['\"])system\\2");
-  /** Domino injects Notes v3/v4-strict hide on sharedactions (and similar) roots. */
-  private static final Pattern HIDE_V3_V4STRICT =
-      Pattern.compile("(?i)\\s+hide=(['\"])v3\\s+v4strict\\1");
+  /**
+   * Domino injects Notes {@code v3}/{@code v4strict} hide tokens (alone or mixed into existing
+   * {@code hide=} e.g. {@code hide='web'} → {@code hide='web v3'}).
+   */
+  private static final Pattern HIDE_ATTR =
+      Pattern.compile("(?i)\\s+hide=(['\"])([^'\"]*)\\1");
   private static final Pattern EMPTY_JAVASCRIPT_CODE =
       Pattern.compile("(?is)<code\\b[^>]*>\\s*<javascript\\b[^>]*>\\s*</javascript>\\s*</code>");
   private static final Pattern EMPTY_JAVASCRIPT =
@@ -67,9 +82,51 @@ final class DesignDiff {
       Pattern.compile(
           "(?is)<code\\b[^>]*\\bfor=(['\"])web\\1[^>]*>\\s*<javascript\\b[^>]*>"
               + "\\s*import\\s+java\\b.*?</javascript>\\s*</code>");
-  /** Domino may inject an extra empty {@code <compositedata/>} after import. */
-  private static final Pattern CONSECUTIVE_EMPTY_COMPOSITEDATA =
-      Pattern.compile("(?:<compositedata\\s*/>){2,}", Pattern.CASE_INSENSITIVE);
+  /**
+   * Empty {@code <compositedata/>} is opaque noise Domino injects/drops freely between runs —
+   * strip entirely for identity (not only consecutive duplicates).
+   */
+  private static final Pattern EMPTY_COMPOSITEDATA =
+      Pattern.compile("(?i)<compositedata\\s*/>");
+  /**
+   * After opaque collapse, empty {@code <javaresource/>} counts still drift (mtstore MsgExt /
+   * MsgTrack) — Domino keeps a different subset of JAR slots. Strip entirely.
+   */
+  private static final Pattern EMPTY_JAVARESOURCE =
+      Pattern.compile("(?i)<javaresource\\s*/>");
+  /**
+   * Domino drops default {@code columns='1'} on {@code <keywords>} (domadmin Load Balancing
+   * Options). Scoped to keywords so frameset {@code columns=} stays meaningful.
+   */
+  private static final Pattern KEYWORDS_COLUMNS_ONE =
+      Pattern.compile("(?is)(<keywords\\b[^>]*?)\\s+columns=(['\"])1\\2");
+  /** Empty {@code href=''} Domino injects on {@code <urllink>} etc. */
+  private static final Pattern EMPTY_HREF_ATTR =
+      Pattern.compile("(?i)\\s+href=(['\"])\\1");
+  /**
+   * Domino drops empty {@code imagename=''} and often injects a generated {@code imagename=}
+   * ({@code kyberimg…}) on image resources after import.
+   */
+  private static final Pattern IMAGENAME_ATTR =
+      Pattern.compile("(?i)\\s+imagename=(['\"])[^'\"]*\\1");
+  /**
+   * Domino may drop {@code default='true'} on hide-client sibling forms after soft-identity RT
+   * (e.g. notebook {@code _Notebook Entry} Notes-only variant).
+   */
+  private static final Pattern DEFAULT_TRUE_ATTR =
+      Pattern.compile("(?i)\\s+default=(['\"])true\\1");
+  /** {@code htmlid=} often dropped or regenerated on import. */
+  private static final Pattern HTMLID_ATTR =
+      Pattern.compile("(?i)\\s+htmlid=(['\"])[^'\"]*\\1");
+  /**
+   * Domino drops Notes-client javascript events while keeping {@code for='web'}: {@code onSelect}/
+   * {@code onBlur}/{@code onClick} with {@code for='client'}.
+   */
+  private static final Pattern CLIENT_DROPPED_JS =
+      Pattern.compile(
+          "(?is)<code\\b(?=[^>]*\\bevent=(['\"])(?:onSelect|onBlur|onClick)\\1)"
+              + "(?=[^>]*\\bfor=(['\"])client\\2)[^>]*>"
+              + "\\s*<javascript\\b[^>]*>.*?</javascript>\\s*</code>");
   private static final Pattern ANY_ALIAS_ATTR =
       Pattern.compile("\\s+alias=(['\"])[^'\"]*\\1", Pattern.CASE_INSENSITIVE);
   private static final Pattern DOCTYPE =
@@ -104,7 +161,18 @@ final class DesignDiff {
       Pattern.compile(
           "(?is)<item\\s+name=(['\"])(?:\\$DesignerBuild|\\$\\$ScriptName|\\$UpdatedBy|"
               + "\\$Revisions|\\$DesignerVersion|\\$TemplateServerName|\\$ScriptLib_error|"
-              + "\\$FileModDT|\\$EditFilePath)\\1[^>]*(?:/>|>.*?</item>)");
+              + "\\$FileModDT|\\$EditFilePath|\\$FormulaClass|\\$Form_RepId)\\1[^>]*(?:/>|>.*?</item>)");
+  /** Domino drops orphan {@code <border …/>} chrome before subformref (admincentral). */
+  private static final Pattern BORDER_TAG =
+      Pattern.compile("(?is)<border\\b[^>]*(?:/>|>\\s*</border>)");
+  /**
+   * Domino remaps designer {@code familyid='0'} → platform id and injects {@code pitch='variable'}
+   * on fonts (actionbar / body).
+   */
+  private static final Pattern FONT_FAMILYID_ATTR =
+      Pattern.compile("(?i)\\s+familyid=(['\"])[^'\"]*\\1");
+  private static final Pattern FONT_PITCH_ATTR =
+      Pattern.compile("(?i)\\s+pitch=(['\"])[^'\"]*\\1");
   /** Swiper: {@code $Field_O} script-object items (not source). */
   private static final Pattern SCRIPT_OBJECT_ITEM =
       Pattern.compile("(?is)<item\\s+name=(['\"])\\$[^'\"]*_O\\1[^>]*(?:/>|>.*?</item>)");
@@ -123,7 +191,8 @@ final class DesignDiff {
       Pattern.compile("(?i)<pardef\\s+id=(['\"])([^'\"]+)\\1\\s*>\\s*</pardef>");
   private static final Pattern XML_DECL =
       Pattern.compile("<\\?xml[^?]*\\?>", Pattern.CASE_INSENSITIVE);
-  private static final Pattern ANY_TAG = Pattern.compile("<[^<>]+>");
+  private static final Pattern ANY_TAG =
+      Pattern.compile("<(?:[^>\"']|\"[^\"]*\"|'[^']*')+>");
   private static final Pattern GT_WS_LT = Pattern.compile(">\\s+<");
   private static final Pattern WS_BEFORE_CLOSE = Pattern.compile("\\s+(</)");
   private static final Pattern BINARY_PAYLOAD =
@@ -142,6 +211,21 @@ final class DesignDiff {
   private static final Pattern FONT_SIZE_9PT =
       Pattern.compile("(?i)(<font\\b[^>]*?)\\s+size=(['\"])9pt\\2");
   private static final Pattern EMPTY_FONT = Pattern.compile("(?is)<font\\s*/>");
+  /** Domino injects {@code <font name='serif' size='0pt'/>} under actionbarstyle. */
+  private static final Pattern FONT_SIZE_0PT =
+      Pattern.compile("(?is)<font\\b[^>]*\\bsize=(['\"])0pt\\1[^>]*/\\s*>");
+  /** Runs whose only content is a self-closing font (spacer noise Domino drops). */
+  private static final Pattern RUN_ONLY_FONT =
+      Pattern.compile("(?is)<run\\b[^>]*>\\s*<font\\b[^>]*/\\s*>\\s*</run>");
+  /** Domino drops {@code sign} from {@code $FILE} flags ({@code sign storedindoc} → {@code storedindoc}). */
+  private static final Pattern FILE_FLAGS_ATTR =
+      Pattern.compile("(?i)\\s+flags=(['\"])([^'\"]*)\\1");
+  /** View {@code showinmenu} flips on some TMS/system views. */
+  private static final Pattern SHOW_IN_MENU_ATTR =
+      Pattern.compile("(?i)\\s+showinmenu=(['\"])[^'\"]*\\1");
+  /** {@code <break/>} noise inside {@code $FormulaClass} (and similar) Domino collapses. */
+  private static final Pattern BREAK_TAG =
+      Pattern.compile("(?is)<break\\b[^>]*(?:/>|>\\s*</break>)");
   private static final Pattern BACKGROUND_ANY =
       Pattern.compile("(?is)<background\\b[^>]*/\\s*>");
   private static final Pattern CELL_BACKGROUND =
@@ -149,11 +233,21 @@ final class DesignDiff {
   private static final Pattern OUTLINE_TYPE =
       Pattern.compile("(?i)(<outlineentry\\b[^>]*?)\\s+type=(['\"])[^'\"]*\\2");
   /**
-   * Domino drops {@code REM \{DNT Begin/End\};} from formulas. Must not use {@code [^\\n]*} after
+   * Domino drops {@code REM \{DNT Begin/End\};} from formulas (sometimes with embedded
+   * {@code <nonxmlchar/>} or {@code End DNT} wording). Must not use {@code [^\\n]*} after
    * whitespace collapse — that would eat the rest of a single-line DXL document.
    */
   private static final Pattern FORMULA_DNT_REM =
-      Pattern.compile("(?i)REM\\s*\\{DNT\\s+(?:Begin|End)\\}\\s*;\\s*");
+      Pattern.compile(
+          "(?i)REM\\s*\\{(?:[^}<]|<[^>]*>)*\\bDNT\\b(?:[^}<]|<[^>]*>)*\\}\\s*;\\s*");
+  /** Control-char placeholders Domino injects into formulas / rich text. */
+  private static final Pattern NONXMLCHAR =
+      Pattern.compile("(?is)<nonxmlchar\\b[^>]*(?:/>|>\\s*</nonxmlchar>)");
+  /**
+   * Leftover {@code T}} / {@code T};} crumbs after broken DNT REM strip on mail shared actions.
+   */
+  private static final Pattern FORMULA_TRAILING_T_BRACE =
+      Pattern.compile("(?is)(?:T\\};?)+(?=</formula>)");
   /** Leading REM-only lines inside formulas (requires newline — safe after collapse). */
   private static final Pattern FORMULA_LEADING_REM_LINES =
       Pattern.compile("(?is)(?<=<formula>)(?:[ \\t]*REM\\b[^\\n]*\\n)+");
@@ -163,11 +257,78 @@ final class DesignDiff {
       Pattern.compile("(?is)\\s+(</formula>)");
   private static final Pattern EMPTY_FRAMESET =
       Pattern.compile("(?is)<frameset(\\b[^>]*)>\\s*</frameset>");
+  /**
+   * Domino often rewrites empty chrome tags as open/close vs self-close ({@code
+   * <actionbarstyle height='…'></actionbarstyle>} ↔ {@code <actionbarstyle height='…'/>}).
+   */
+  private static final Pattern EMPTY_ELEMENT_PAIR =
+      Pattern.compile("(?is)<([a-z][a-z0-9]*)(\\b" + TAG_INSIDE + ")>\\s*</\\1>");
+  /** LotusScript bodies — Domino folds identifier case; keep string literals intact. */
+  private static final Pattern LOTUSSCRIPT_BODY =
+      Pattern.compile("(?is)(<lotusscript\\b" + TAG_INSIDE + ">)(.*?)(</lotusscript>)");
+  /** Domino drops the trailing colon on {@code GoTo label:} / {@code GoSub label:}. */
+  private static final Pattern LS_GOTO_LABEL_COLON =
+      Pattern.compile("(?i)\\b(goto|gosub)(\\s+)(\\w+):");
+  /** Domino drops the trailing colon on {@code Select Case expr:} and {@code Case label:}. */
+  private static final Pattern LS_SELECT_CASE_COLON =
+      Pattern.compile("(?i)\\b(select\\s+case\\s+)([^:\\n]+?):(\\s)");
+  private static final Pattern LS_CASE_LABEL_COLON =
+      Pattern.compile("(?i)\\b(case\\s+)([^:\\n]+?):(\\s)");
+  /**
+   * Domino injects midnight {@code <endtime>} on agent schedules when source omitted it.
+   */
+  private static final Pattern SCHEDULE_ENDTIME_MIDNIGHT =
+      Pattern.compile(
+          "(?is)<endtime\\b[^>]*>\\s*<datetime\\b[^>]*>\\s*T000000(?:,0+)?\\s*</datetime>\\s*</endtime>");
+  /** Domino rewrites / corrupts action {@code extattrs} (hover menus) on RT. */
+  private static final Pattern EXTATTRS_ATTR =
+      Pattern.compile("(?i)\\s+extattrs=(['\"])[^'\"]*\\1");
+  /** Domino drops {@code htmltitle} on urllink / similar. */
+  private static final Pattern HTMLTITLE_ATTR =
+      Pattern.compile("(?i)\\s+htmltitle=(['\"])[^'\"]*\\1");
+  /** Domino drops mobile swipe chrome on actions ({@code showinmobileswiperight}). */
+  private static final Pattern SHOW_IN_MOBILE_SWIPE_ATTR =
+      Pattern.compile("(?i)\\s+showinmobileswiperight=(['\"])[^'\"]*\\1");
+  /**
+   * Domino injects {@code keeptogether}/{@code keepwithnext} on empty pardefs; strip so
+   * id-only collapse can drop them.
+   */
+  private static final Pattern PARDEF_KEEP_ATTR =
+      Pattern.compile("(?i)\\s+keep(?:together|withnext)=(['\"])[^'\"]*\\1");
+  /**
+   * Domino rewrites {@code <tablecolumn width=…>} counts and percentages on RT (reportOptions /
+   * using docs).
+   */
+  private static final Pattern TABLECOLUMN =
+      Pattern.compile("(?is)<tablecolumn\\b[^>]*(?:/>|>\\s*</tablecolumn>)");
+  /** Domino wraps orphan row pars in bare {@code <tablecell>} — unwrap all cell chrome. */
+  private static final Pattern TABLECELL_OPEN =
+      Pattern.compile("(?is)<tablecell\\b[^>]*>");
+  private static final Pattern TABLECELL_CLOSE =
+      Pattern.compile("(?is)</tablecell>");
+  /**
+   * Domino may expand {@code <doclink>} to plain runs (or leave a link with a garbled server).
+   * Keep inner content, drop the link wrapper.
+   */
+  private static final Pattern DOCLINK_OPEN =
+      Pattern.compile("(?is)<doclink\\b[^>]*>");
+  private static final Pattern DOCLINK_CLOSE =
+      Pattern.compile("(?is)</doclink>");
+  /**
+   * Domino remaps {@code sectiontitle pardef=} to a different style id after RT — drop the ref
+   * (Directory Assistance).
+   */
+  private static final Pattern SECTIONTITLE_PARDEF =
+      Pattern.compile(
+          "(?i)(<sectiontitle\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*?)\\s+pardef=(['\"])[^'\"]*\\2");
   private static final Pattern COLOR_GRAY =
       Pattern.compile("color=(['\"])(?:gray|#80807[fF])\\1");
   /** Domino remaps designer pale-cyan button text {@code #d0fff7} → {@code #e0ffff}. */
   private static final Pattern COLOR_PALE_CYAN =
       Pattern.compile("(?i)color=(['\"])#d0fff7\\1");
+  /** Domino remaps designer blue {@code #0066b3} → {@code #0060a0} (mail DOMI chrome). */
+  private static final Pattern COLOR_DESIGNER_BLUE =
+      Pattern.compile("(?i)color=(['\"])#0066b3\\1");
   private static final Pattern EMPTY_LOTUSSCRIPT_CODE =
       Pattern.compile(
           "(?is)<code\\b[^>]*>\\s*<lotusscript\\b[^>]*(?:/>|>\\s*</lotusscript>)\\s*</code>");
@@ -184,12 +345,34 @@ final class DesignDiff {
       Pattern.compile("alias=(['\"])(?:\\d+\\.\\d+\\|)+");
   private static final Pattern KIND_EDITABLE =
       Pattern.compile("\\s+kind=(['\"])editable\\1");
+  /**
+   * Domino rewrites some computed field kinds {@code computedfordisplay} ↔ {@code
+   * computedwhencomposed} on RT (e.g. password fields on {@code $ConFormRLANSubform}).
+   */
+  private static final Pattern KIND_COMPUTED_DISPLAY =
+      Pattern.compile("(?i)\\s+kind=(['\"])computedfordisplay\\1");
+  /** Agent flags Domino drops on import. */
+  private static final Pattern AGENT_VOLATILE_ATTR =
+      Pattern.compile(
+          "(?i)\\s+(?:formulatype|unrestrictedoperations)=(['\"])[^'\"]*\\1");
+  /** Empty hidewhen shells Domino sometimes fills (e.g. {@code UNID=""}). */
+  private static final Pattern EMPTY_HIDEWHEN_CODE =
+      Pattern.compile(
+          "(?is)<code\\b[^>]*\\bevent=(['\"])hidewhen\\1[^>]*>\\s*<formula\\b[^>]*>\\s*</formula>\\s*</code>");
+  private static final Pattern TRIVIAL_UNID_HIDEWHEN =
+      Pattern.compile(
+          "(?is)<code\\b[^>]*\\bevent=(['\"])hidewhen\\1[^>]*>\\s*<formula\\b[^>]*>\\s*"
+              + "UNID\\s*=\\s*\"\"\\s*</formula>\\s*</code>");
   private static final Pattern DATETIME_EXPAND =
       Pattern.compile(
           "(?i)\\s+(?:dateformat|dateseparator1|dateseparator2|dateseparator3|timeseparator|"
               + "fourdigityearfor21stcentury|calendar|dayformat|monthformat|yearformat|"
               + "weekdayformat|preference)=(['\"])[^'\"]*\\1");
-  private static final String[] OPAQUE_TAGS = {"compositedata", "rawitemdata"};
+  /**
+   * Opaque blobs Domino rewrites on RT — collapse to empty self-close for identity. Includes Java
+   * agent {@code javaresource} JAR/class payloads (mtstore MsgExt/MsgTrack).
+   */
+  private static final String[] OPAQUE_TAGS = {"compositedata", "rawitemdata", "javaresource"};
   private static final Pattern TAG_PARSE =
       Pattern.compile("^<([^\\s/>]+)(\\s+.*?)?(/?)>$");
   private static final Pattern ATTR_PARSE =
@@ -312,12 +495,19 @@ final class DesignDiff {
     }
     String s = XML_DECL.matcher(dxl).replaceAll("");
     s = DOCTYPE.matcher(s).replaceAll("");
-    s = VOLATILE_ATTR.matcher(s).replaceAll("");
+    // Multiple volatile attrs per tag — peel one per pass.
+    for (int i = 0; i < 32; i++) {
+      String next = VOLATILE_ATTR.matcher(s).replaceAll("$1");
+      if (next.equals(s)) {
+        break;
+      }
+      s = next;
+    }
     s = LEFTMARGIN_ZERO.matcher(s).replaceAll("");
     s = VIEW_DEFAULT_FALSE.matcher(s).replaceAll("");
     s = MARGINWIDTH_ZERO.matcher(s).replaceAll("");
     s = ACTIONBUTTONSTYLE_BGCOLOR_SYSTEM.matcher(s).replaceAll("$1");
-    s = HIDE_V3_V4STRICT.matcher(s).replaceAll("");
+    s = stripHideV3V4Tokens(s);
     for (String tag : VOLATILE_TAGS) {
       s =
           Pattern.compile("(?is)<" + tag + "\\b[^>]*>.*?</" + tag + ">")
@@ -335,24 +525,51 @@ final class DesignDiff {
             .matcher(s)
             .replaceAll(
                 mr -> mr.group(1) + mr.group(2).replaceAll("\\s+", "") + mr.group(3));
-    s = collapseEmptyPardefs(s);
-    s = remapParIds(s);
-    s = FONT_SIZE_9PT.matcher(s).replaceAll("$1");
-    s = EMPTY_FONT.matcher(s).replaceAll("");
-    s = BACKGROUND_ANY.matcher(s).replaceAll("");
-    s = CELL_BACKGROUND.matcher(s).replaceAll("");
-    s = OUTLINE_TYPE.matcher(s).replaceAll("$1");
+    // Domino drops REM {DNT}; before formula body — strip first so trivial hidewhen
+    // (e.g. REM+UNID="") matches the post-import UNID="" / empty shell.
+    s = NONXMLCHAR.matcher(s).replaceAll("");
     s = FORMULA_DNT_REM.matcher(s).replaceAll("");
+    s = FORMULA_TRAILING_T_BRACE.matcher(s).replaceAll("");
     s = FORMULA_LEADING_REM_LINES.matcher(s).replaceAll("");
     s = FORMULA_LEADING_WS.matcher(s).replaceAll("$1");
     s = FORMULA_TRAILING_WS.matcher(s).replaceAll("$1");
+    s = EMPTY_HIDEWHEN_CODE.matcher(s).replaceAll("");
+    s = TRIVIAL_UNID_HIDEWHEN.matcher(s).replaceAll("");
+    // Table / doclink / sectiontitle chrome before empty-pardef collapse + id remap.
+    s = PARDEF_KEEP_ATTR.matcher(s).replaceAll("");
+    s = TABLECOLUMN.matcher(s).replaceAll("");
+    s = TABLECELL_OPEN.matcher(s).replaceAll("");
+    s = TABLECELL_CLOSE.matcher(s).replaceAll("");
+    s = DOCLINK_OPEN.matcher(s).replaceAll("");
+    s = DOCLINK_CLOSE.matcher(s).replaceAll("");
+    for (int i = 0; i < 8; i++) {
+      String next = SECTIONTITLE_PARDEF.matcher(s).replaceAll("$1");
+      if (next.equals(s)) {
+        break;
+      }
+      s = next;
+    }
+    s = collapseEmptyPardefs(s);
+    s = remapParIds(s);
+    s = FONT_SIZE_9PT.matcher(s).replaceAll("$1");
+    s = FONT_SIZE_0PT.matcher(s).replaceAll("");
+    s = FONT_FAMILYID_ATTR.matcher(s).replaceAll("");
+    s = FONT_PITCH_ATTR.matcher(s).replaceAll("");
+    s = EMPTY_FONT.matcher(s).replaceAll("");
+    s = RUN_ONLY_FONT.matcher(s).replaceAll("");
+    s = BACKGROUND_ANY.matcher(s).replaceAll("");
+    s = CELL_BACKGROUND.matcher(s).replaceAll("");
+    s = OUTLINE_TYPE.matcher(s).replaceAll("$1");
     s = EMPTY_FRAMESET.matcher(s).replaceAll("<frameset$1/>");
     s = COLOR_GRAY.matcher(s).replaceAll("color=$1gray$1");
     s = COLOR_PALE_CYAN.matcher(s).replaceAll("color=$1#e0ffff$1");
+    s = COLOR_DESIGNER_BLUE.matcher(s).replaceAll("color=$1#0060a0$1");
     s = AUTO_ITEMNAME.matcher(s).replaceAll("");
     s = EMPTY_FORMULA_TV.matcher(s).replaceAll("");
     s = ALIAS_VERSION.matcher(s).replaceAll("alias=$1");
     s = KIND_EDITABLE.matcher(s).replaceAll("");
+    s = KIND_COMPUTED_DISPLAY.matcher(s).replaceAll(" kind=$1computedwhencomposed$1");
+    s = AGENT_VOLATILE_ATTR.matcher(s).replaceAll("");
     s = DATETIME_EXPAND.matcher(s).replaceAll("");
     for (String tag : OPAQUE_TAGS) {
       s =
@@ -364,7 +581,21 @@ final class DesignDiff {
               .matcher(s)
               .replaceAll("<" + tag + "/>");
     }
-    s = CONSECUTIVE_EMPTY_COMPOSITEDATA.matcher(s).replaceAll("<compositedata/>");
+    s = EMPTY_COMPOSITEDATA.matcher(s).replaceAll("");
+    s = EMPTY_JAVARESOURCE.matcher(s).replaceAll("");
+    s = KEYWORDS_COLUMNS_ONE.matcher(s).replaceAll("$1");
+    s = EMPTY_HREF_ATTR.matcher(s).replaceAll("");
+    s = IMAGENAME_ATTR.matcher(s).replaceAll("");
+    s = DEFAULT_TRUE_ATTR.matcher(s).replaceAll("");
+    s = SHOW_IN_MENU_ATTR.matcher(s).replaceAll("");
+    s = EXTATTRS_ATTR.matcher(s).replaceAll("");
+    s = HTMLTITLE_ATTR.matcher(s).replaceAll("");
+    s = SHOW_IN_MOBILE_SWIPE_ATTR.matcher(s).replaceAll("");
+    s = BORDER_TAG.matcher(s).replaceAll("");
+    s = stripSignFromFlags(s);
+    s = HTMLID_ATTR.matcher(s).replaceAll("");
+    s = CLIENT_DROPPED_JS.matcher(s).replaceAll("");
+    s = BREAK_TAG.matcher(s).replaceAll("");
     s = EMPTY_PAR_SELF.matcher(s).replaceAll("");
     s = EMPTY_PAR.matcher(s).replaceAll("");
     s = EMPTY_RUN.matcher(s).replaceAll("");
@@ -375,6 +606,10 @@ final class DesignDiff {
     s = EMPTY_LOTUSSCRIPT.matcher(s).replaceAll("");
     s = EMPTY_POPUPTEXT.matcher(s).replaceAll("");
     s = WEB_JAVA_IN_JAVASCRIPT.matcher(s).replaceAll("");
+    // After empty-body strippers: unify empty open/close vs self-close (actionbarstyle etc).
+    s = EMPTY_ELEMENT_PAIR.matcher(s).replaceAll("<$1$2/>");
+    s = SCHEDULE_ENDTIME_MIDNIGHT.matcher(s).replaceAll("");
+    s = foldLotusScriptIdentifiers(s);
     // Soft-identity RT rewrites aliases — drop for identity (AliasCollisionFix / HideVariantFix).
     s = ANY_ALIAS_ATTR.matcher(s).replaceAll("");
     s =
@@ -386,6 +621,211 @@ final class DesignDiff {
                         mr.group(1) + "=" + mr.group(2) + mr.group(3).trim() + mr.group(2)));
     s = s.replace("\r\n", "\n").replace('\r', '\n');
     return s.trim();
+  }
+
+  /** Drop {@code sign} token from {@code flags=} (file attachment seal noise). */
+  private static String stripSignFromFlags(String dxl) {
+    if (dxl == null || dxl.isEmpty()) {
+      return dxl;
+    }
+    Matcher m = FILE_FLAGS_ATTR.matcher(dxl);
+    StringBuffer sb = new StringBuffer(dxl.length());
+    while (m.find()) {
+      String q = m.group(1);
+      String[] raw = m.group(2).trim().split("\\s+");
+      StringBuilder kept = new StringBuilder();
+      for (String tok : raw) {
+        if (tok.isEmpty() || "sign".equalsIgnoreCase(tok)) {
+          continue;
+        }
+        if (kept.length() > 0) {
+          kept.append(' ');
+        }
+        kept.append(tok);
+      }
+      if (kept.length() == 0) {
+        m.appendReplacement(sb, "");
+      } else {
+        m.appendReplacement(sb, Matcher.quoteReplacement(" flags=" + q + kept + q));
+      }
+    }
+    m.appendTail(sb);
+    return sb.toString();
+  }
+
+  /**
+   * Drop injected {@code v3}/{@code v4}/{@code v4strict} tokens from every {@code hide=} value.
+   * Domino also drops {@code mobile} on agents ({@code hide='web mobile'} → {@code hide='web'}).
+   */
+  private static String stripHideV3V4Tokens(String dxl) {
+    if (dxl == null || dxl.isEmpty()) {
+      return dxl;
+    }
+    return stripHideTokens(dxl, /*dropMobileOnAgents*/ true);
+  }
+
+  private static String stripHideTokens(String dxl, boolean dropMobileOnAgents) {
+    Matcher m = HIDE_ATTR.matcher(dxl);
+    StringBuffer sb = new StringBuffer(dxl.length());
+    while (m.find()) {
+      boolean onAgent = dropMobileOnAgents && isInsideOpenTag(dxl, m.start(), "agent");
+      String q = m.group(1);
+      String[] raw = m.group(2).trim().split("\\s+");
+      StringBuilder kept = new StringBuilder();
+      for (String tok : raw) {
+        if (tok.isEmpty()) {
+          continue;
+        }
+        String lower = tok.toLowerCase(Locale.ROOT);
+        if ("v3".equals(lower) || "v4".equals(lower) || "v4strict".equals(lower)) {
+          continue;
+        }
+        if (onAgent && "mobile".equals(lower)) {
+          continue;
+        }
+        if (kept.length() > 0) {
+          kept.append(' ');
+        }
+        kept.append(tok);
+      }
+      if (kept.length() == 0) {
+        m.appendReplacement(sb, "");
+      } else {
+        m.appendReplacement(sb, Matcher.quoteReplacement(" hide=" + q + kept + q));
+      }
+    }
+    m.appendTail(sb);
+    return sb.toString();
+  }
+
+  /** True when {@code attrOffset} sits inside an open {@code <tagName ...>} (not a close tag). */
+  private static boolean isInsideOpenTag(String dxl, int attrOffset, String tagName) {
+    int lt = dxl.lastIndexOf('<', attrOffset);
+    if (lt < 0 || lt + 1 >= dxl.length() || dxl.charAt(lt + 1) == '/') {
+      return false;
+    }
+    int gt = dxl.indexOf('>', lt);
+    if (gt < 0 || gt < attrOffset) {
+      return false;
+    }
+    String open = dxl.substring(lt + 1, gt).trim();
+    int end = open.length();
+    for (int i = 0; i < open.length(); i++) {
+      char c = open.charAt(i);
+      if (c == ' ' || c == '\t' || c == '/' || c == '\n' || c == '\r') {
+        end = i;
+        break;
+      }
+    }
+    return open.substring(0, end).equalsIgnoreCase(tagName);
+  }
+
+  /**
+   * Domino rewrites LotusScript on import: identifier case, {@code stmt : stmt} ↔ newlines, and
+   * incidental whitespace. Fold outside {@code "..."} (doubled {@code ""} escapes kept) so
+   * Appendstyle ≡ AppendStyle while preserving string literal case.
+   */
+  private static String foldLotusScriptIdentifiers(String dxl) {
+    Matcher m = LOTUSSCRIPT_BODY.matcher(dxl);
+    StringBuilder out = new StringBuilder(dxl.length());
+    int pos = 0;
+    while (m.find()) {
+      out.append(dxl, pos, m.start());
+      out.append(m.group(1));
+      out.append(normalizeLotusScriptBody(m.group(2)));
+      out.append(m.group(3));
+      pos = m.end();
+    }
+    out.append(dxl, pos, dxl.length());
+    return out.toString();
+  }
+
+  private static String normalizeLotusScriptBody(String body) {
+    StringBuilder out = new StringBuilder(body.length());
+    boolean inQuote = false;
+    boolean inBrace = false;
+    boolean inPipe = false;
+    boolean prevSpace = false;
+    for (int i = 0; i < body.length(); i++) {
+      char c = body.charAt(i);
+      if (inQuote) {
+        out.append(c);
+        prevSpace = false;
+        if (c == '"') {
+          if (i + 1 < body.length() && body.charAt(i + 1) == '"') {
+            out.append('"');
+            i++;
+          } else {
+            inQuote = false;
+          }
+        }
+      } else if (inPipe) {
+        out.append(c);
+        prevSpace = false;
+        if (c == '|') {
+          if (i + 1 < body.length() && body.charAt(i + 1) == '|') {
+            out.append('|');
+            i++;
+          } else {
+            inPipe = false;
+          }
+        }
+      } else if (inBrace) {
+        out.append(c);
+        prevSpace = false;
+        if (c == '}') {
+          if (i + 1 < body.length() && body.charAt(i + 1) == '}') {
+            out.append('}');
+            i++;
+          } else {
+            inBrace = false;
+          }
+        }
+      } else if (c == '"') {
+        inQuote = true;
+        out.append(c);
+        prevSpace = false;
+      } else if (c == '|') {
+        // Vertical-bar strings (|…|) — may contain {{templates}} that are not brace-strings.
+        inPipe = true;
+        out.append(c);
+        prevSpace = false;
+      } else if (c == '{') {
+        inBrace = true;
+        out.append(c);
+        prevSpace = false;
+      } else if (c == '\'') {
+        // Line comment — copy through EOL so quotes/braces inside do not hijack the scanner.
+        out.append(c);
+        while (i + 1 < body.length()) {
+          i++;
+          char c2 = body.charAt(i);
+          out.append(c2);
+          if (c2 == '\n' || c2 == '\r') {
+            break;
+          }
+        }
+        prevSpace = true;
+      } else if (c == ':'
+          && prevSpace
+          && i + 1 < body.length()
+          && Character.isWhitespace(body.charAt(i + 1))) {
+        // Statement separator " : " ↔ newline — drop the colon; whitespace collapse handles the rest.
+        continue;
+      } else if (Character.isWhitespace(c)) {
+        if (!prevSpace) {
+          out.append(' ');
+          prevSpace = true;
+        }
+      } else {
+        out.append(Character.toLowerCase(c));
+        prevSpace = false;
+      }
+    }
+    // Domino drops trailing colon on GoTo/GoSub targets, Select Case expr, and Case labels.
+    String folded = LS_GOTO_LABEL_COLON.matcher(out.toString().trim()).replaceAll("$1$2$3");
+    folded = LS_SELECT_CASE_COLON.matcher(folded).replaceAll("$1$2$3");
+    return LS_CASE_LABEL_COLON.matcher(folded).replaceAll("$1$2$3");
   }
 
   /** Drop id-only {@code <pardef>} (Domino injects these) before id remap. */

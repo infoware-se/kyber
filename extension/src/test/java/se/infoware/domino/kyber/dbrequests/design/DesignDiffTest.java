@@ -2,6 +2,7 @@ package se.infoware.domino.kyber.dbrequests.design;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.vertx.core.json.JsonArray;
@@ -200,6 +201,121 @@ class DesignDiffTest {
   }
 
   @Test
+  void normalizeMapsComputedForDisplayToWhenComposed() {
+    String display =
+        "<field name='ValueD3' kind='computedfordisplay' type='password'/>";
+    String composed =
+        "<field name='ValueD3' kind='computedwhencomposed' type='password'/>";
+    assertEquals(DesignDiff.normalizeForDiff(display), DesignDiff.normalizeForDiff(composed));
+  }
+
+  @Test
+  void normalizeStripsAgentVolatileFlagsAndHideV3() {
+    String with =
+        "<agent name='(Unlock Document)' formulatype='modifydocs' unrestrictedoperations='true'"
+            + " hide='v3'><trigger type='actionsmenu'/></agent>";
+    String without =
+        "<agent name='(Unlock Document)'><trigger type='actionsmenu'/></agent>";
+    assertEquals(DesignDiff.normalizeForDiff(with), DesignDiff.normalizeForDiff(without));
+  }
+
+  @Test
+  void normalizeStripsInjectedV3FromMixedHide() {
+    String src =
+        "<agent name='(Unlock Document)' hide='web' language='en'>"
+            + "<trigger type='actionsmenu'/></agent>";
+    String after =
+        "<agent name='(Unlock Document)' hide='web v3' language='en'>"
+            + "<trigger type='actionsmenu'/></agent>";
+    assertEquals(DesignDiff.normalizeForDiff(src), DesignDiff.normalizeForDiff(after));
+  }
+
+  @Test
+  void normalizeStripsMobileFromAgentHideOnly() {
+    String agentSrc =
+        "<agent name='(ViewReportLS)' hide='web mobile'><trigger type='agentlist'/></agent>";
+    String agentAfter =
+        "<agent name='(ViewReportLS)' hide='web'><trigger type='agentlist'/></agent>";
+    assertEquals(DesignDiff.normalizeForDiff(agentSrc), DesignDiff.normalizeForDiff(agentAfter));
+    // Forms keep mobile — hide client variants must stay distinct.
+    String formMobile =
+        "<form name='Memo' hide='web mobile'><body/></form>";
+    String formWeb = "<form name='Memo' hide='web'><body/></form>";
+    assertTrue(
+        !DesignDiff.normalizeForDiff(formMobile).equals(DesignDiff.normalizeForDiff(formWeb)));
+  }
+
+  @Test
+  void normalizeStripsClientOnSelectAndOnBlurJavascript() {
+    String with =
+        "<field name='CurrentFolders'><code event='onSelect' for='web'><javascript>w();</javascript></code>"
+            + "<code event='onSelect' for='client'><javascript>c();</javascript></code></field>";
+    String without =
+        "<field name='CurrentFolders'><code event='onSelect' for='web'><javascript>w();</javascript></code></field>";
+    assertEquals(DesignDiff.normalizeForDiff(with), DesignDiff.normalizeForDiff(without));
+    String blurWith =
+        "<action title='X'><code event='onBlur' for='client'><javascript>//x</javascript></code>"
+            + "<code event='onClick' for='client'><javascript>y()</javascript></code>"
+            + "<code event='onClick' for='web'><javascript>w()</javascript></code></action>";
+    String blurWithout =
+        "<action title='X'><code event='onClick' for='web'><javascript>w()</javascript></code></action>";
+    assertEquals(DesignDiff.normalizeForDiff(blurWith), DesignDiff.normalizeForDiff(blurWithout));
+  }
+
+  @Test
+  void normalizeStripsEmptyCompositedataHrefAndHtmlid() {
+    String with =
+        "<par><run/><compositedata/><run html='true'>x</run>"
+            + "<urllink href='' htmlid='MFALink' showborder='false'>y</urllink></par>";
+    String without =
+        "<par><run/><run html='true'>x</run>"
+            + "<urllink showborder='false'>y</urllink></par>";
+    assertEquals(DesignDiff.normalizeForDiff(with), DesignDiff.normalizeForDiff(without));
+  }
+
+  @Test
+  void normalizeStripsEmptyAndTrivialUnidHidewhen() {
+    String empty =
+        "<pardef id='1'><code event='hidewhen'><formula></formula></code></pardef>";
+    String filled =
+        "<pardef id='1'><code event='hidewhen'><formula>UNID=\"\"</formula></code></pardef>";
+    String remUnid =
+        "<pardef id='1'><code event='hidewhen'><formula>REM {DNT Begin}; UNID=\"\"</formula></code></pardef>";
+    String bare = "<pardef id='1'></pardef>";
+    // After hidewhen strip the pardef is empty and collapses away (same as bare).
+    assertEquals("", DesignDiff.normalizeForDiff(empty));
+    assertEquals("", DesignDiff.normalizeForDiff(filled));
+    assertEquals("", DesignDiff.normalizeForDiff(remUnid));
+    assertEquals("", DesignDiff.normalizeForDiff(bare));
+  }
+
+  @Test
+  void normalizeStripsVolatileAttrsWhenNameContainsGt() {
+    // name='URL -> X' must not truncate the open tag before replicaid=/version=.
+    String a =
+        "<form name='Mapping URL -> Directory' version='14.5' replicaid='AAA'"
+            + " xmlns='http://www.lotus.com/dxl'><body/></form>";
+    String b =
+        "<form name='Mapping URL -> Directory' version='14.5' replicaid='BBB'"
+            + " xmlns='http://www.lotus.com/dxl'><body/></form>";
+    assertEquals(DesignDiff.normalizeForDiff(a), DesignDiff.normalizeForDiff(b));
+    assertTrue(!DesignDiff.normalizeForDiff(a).contains("replicaid="));
+  }
+
+  @Test
+  void normalizePreservesFormulaReplicaIdNotVolatileAttr() {
+    // Volatile attr strip must not eat Lotus formula text ReplicaID="" / similar.
+    String withRem =
+        "<pardef id='1' keeptogether='true'><code event='hidewhen'>"
+            + "<formula>REM {DNT Begin}; ReplicaID=\"\"</formula></code></pardef>";
+    String withoutRem =
+        "<pardef id='1' keeptogether='true'><code event='hidewhen'>"
+            + "<formula>ReplicaID=\"\"</formula></code></pardef>";
+    assertEquals(DesignDiff.normalizeForDiff(withRem), DesignDiff.normalizeForDiff(withoutRem));
+    assertTrue(DesignDiff.normalizeForDiff(withoutRem).contains("ReplicaID=\"\""));
+  }
+
+  @Test
   void normalizeStripsFormulaDntRemWithoutEatingRestOfDocument() {
     // Single-line DXL (post whitespace-collapse): REM {DNT} must not swallow body.
     String with =
@@ -251,5 +367,185 @@ class DesignDiffTest {
     String tgt = "<form><body><richtext><pardef id='1'/><par def='1'>A</par>"
         + "<pardef id='2' leftmargin='1in'/><par def='2'>B</par></richtext></body></form>";
     assertEquals(DesignDiff.normalizeForDiff(src), DesignDiff.normalizeForDiff(tgt));
+  }
+
+  @Test
+  void normalizeCollapsesEmptyOpenCloseToSelfClose() {
+    String openClose =
+        "<form><actionbar><actionbarstyle height='5.1670ex'></actionbarstyle></actionbar></form>";
+    String selfClose =
+        "<form><actionbar><actionbarstyle height='5.1670ex'/></actionbar></form>";
+    assertEquals(DesignDiff.normalizeForDiff(openClose), DesignDiff.normalizeForDiff(selfClose));
+  }
+
+  @Test
+  void normalizeFoldsLotusScriptIdentifierCaseOutsideStrings() {
+    String a =
+        "<scriptlibrary name='DOMUtils'><code event='options'><lotusscript>"
+            + "Call z.Appendstyle(theme.Default)\n"
+            + "Call z.AppendText(\"NodeName\")\n"
+            + "</lotusscript></code></scriptlibrary>";
+    String b =
+        "<scriptlibrary name='DOMUtils'><code event='options'><lotusscript>"
+            + "Call z.AppendStyle(theme.Default)\n"
+            + "Call z.AppendText(\"NodeName\")\n"
+            + "</lotusscript></code></scriptlibrary>";
+    assertEquals(DesignDiff.normalizeForDiff(a), DesignDiff.normalizeForDiff(b));
+    String c =
+        "<scriptlibrary name='DOMUtils'><code event='options'><lotusscript>"
+            + "Call z.AppendText(\"nodename\")\n"
+            + "</lotusscript></code></scriptlibrary>";
+    assertNotEquals(DesignDiff.normalizeForDiff(a), DesignDiff.normalizeForDiff(c));
+  }
+
+  @Test
+  void normalizeCollapsesLotusScriptStatementSeparators() {
+    String colon =
+        "<scriptlibrary name='X'><code event='options'><lotusscript>"
+            + "Call z.AppendStyle(theme.Default) : Call z.AppendText(\"&lt;\")\n"
+            + "</lotusscript></code></scriptlibrary>";
+    String lines =
+        "<scriptlibrary name='X'><code event='options'><lotusscript>"
+            + "Call z.AppendStyle(theme.Default)\n Call z.AppendText(\"&lt;\")\n"
+            + "</lotusscript></code></scriptlibrary>";
+    assertEquals(DesignDiff.normalizeForDiff(colon), DesignDiff.normalizeForDiff(lines));
+  }
+
+  @Test
+  void normalizePreservesLotusScriptBraceStringsWithEmbeddedQuotes() {
+    String a =
+        "<scriptlibrary name='X'><code event='options'><lotusscript>"
+            + "Call z.AppendText({=\"}) : Call z.AppendStyle(theme.Default)\n"
+            + "</lotusscript></code></scriptlibrary>";
+    String b =
+        "<scriptlibrary name='X'><code event='options'><lotusscript>"
+            + "Call z.AppendText({=\"})\n Call z.AppendStyle(theme.Default)\n"
+            + "</lotusscript></code></scriptlibrary>";
+    assertEquals(DesignDiff.normalizeForDiff(a), DesignDiff.normalizeForDiff(b));
+  }
+
+  @Test
+  void normalizeStripsFontFamilyIdAndPitch() {
+    String a =
+        "<form><actionbarstyle height='5ex'><font familyid='0' name='Arial' truetype='false'/>"
+            + "</actionbarstyle></form>";
+    String b =
+        "<form><actionbarstyle height='5ex'><font familyid='20' name='Arial' pitch='variable'"
+            + " truetype='false'/></actionbarstyle></form>";
+    assertEquals(DesignDiff.normalizeForDiff(a), DesignDiff.normalizeForDiff(b));
+  }
+
+  @Test
+  void normalizeStripsFormulaClassItem() {
+    String a =
+        "<view name='V'><code event='selection'><formula>SELECT @All</formula></code>"
+            + "<item name='$FormulaClass'><text>3998</text></item></view>";
+    String b =
+        "<view name='V'><code event='selection'><formula>SELECT @All</formula></code>"
+            + "<item name='$FormulaClass'><text>1</text></item></view>";
+    assertEquals(DesignDiff.normalizeForDiff(a), DesignDiff.normalizeForDiff(b));
+  }
+
+  @Test
+  void normalizeDropsGotoTargetColonAndMidnightEndtime() {
+    String withColon =
+        "<agent name='A'><code event='initialize'><lotusscript>"
+            + "GoTo ErrorOccurred:\nErrorOccurred:\n"
+            + "</lotusscript></code></agent>";
+    String withoutColon =
+        "<agent name='A'><code event='initialize'><lotusscript>"
+            + "GoTo ErrorOccurred\nErrorOccurred:\n"
+            + "</lotusscript></code></agent>";
+    assertEquals(DesignDiff.normalizeForDiff(withColon), DesignDiff.normalizeForDiff(withoutColon));
+
+    String noEnd =
+        "<agent name='O'><trigger><schedule type='byminutes'>"
+            + "<starttime><datetime>T040000,00</datetime></starttime>"
+            + "</schedule></trigger></agent>";
+    String midEnd =
+        "<agent name='O'><trigger><schedule type='byminutes'>"
+            + "<starttime><datetime>T040000,00</datetime></starttime>"
+            + "<endtime><datetime>T000000,00</datetime></endtime>"
+            + "</schedule></trigger></agent>";
+    assertEquals(DesignDiff.normalizeForDiff(noEnd), DesignDiff.normalizeForDiff(midEnd));
+  }
+
+  @Test
+  void normalizeStripsExtattrsAndHtmltitle() {
+    String with =
+        "<action extattrs='[Hoveractions-dynamicmenu]' title='X'/>"
+            + "<urllink htmltitle='URL' showborder='false'>y</urllink>";
+    String without = "<action title='X'/><urllink showborder='false'>y</urllink>";
+    assertEquals(DesignDiff.normalizeForDiff(with), DesignDiff.normalizeForDiff(without));
+  }
+
+  @Test
+  void normalizeLotusScriptPipeStringsDoNotStartBraceMode() {
+    String tabs =
+        "<scriptlibrary name='X'><code event='options'><lotusscript>"
+            + "replacements.content(|{{meetingid}}|) = meetingid$\n"
+            + "Select Case Me.MeetingService:\n\t\tCase DOMI_SERVICE_TEAMS:\n"
+            + "</lotusscript></code></scriptlibrary>";
+    String lines =
+        "<scriptlibrary name='X'><code event='options'><lotusscript>"
+            + "replacements.content(|{{meetingid}}|) = meetingid$\n"
+            + "Select Case Me.MeetingService\n\t\tCase DOMI_SERVICE_TEAMS:\n"
+            + "</lotusscript></code></scriptlibrary>";
+    assertEquals(DesignDiff.normalizeForDiff(tabs), DesignDiff.normalizeForDiff(lines));
+  }
+
+  @Test
+  void normalizeStripsBorderFormRepIdJavaResourceAndKeywordsColumns() {
+    String withBorder =
+        "<form><pardef id='1'/><border outsidewidth='0px 0px 10px'/>"
+            + "<subformref name='Orientation'/></form>";
+    String noBorder = "<form><pardef id='1'/><subformref name='Orientation'/></form>";
+    assertEquals(DesignDiff.normalizeForDiff(withBorder), DesignDiff.normalizeForDiff(noBorder));
+
+    String withRep =
+        "<form><item name='$Form_RepId'><datetimelist><datetime>19981218T003459,58-05"
+            + "</datetime></datetimelist></item><body/></form>";
+    String noRep = "<form><body/></form>";
+    assertEquals(DesignDiff.normalizeForDiff(withRep), DesignDiff.normalizeForDiff(noRep));
+
+    String jarMany =
+        "<agent name='MsgExt'><javaresource name='a.jar'>AAAA</javaresource>"
+            + "<javaresource name='b.jar'>BBBB</javaresource><javaresource/></agent>";
+    String jarOne =
+        "<agent name='MsgExt'><javaresource name='c.jar'>CCCC</javaresource></agent>";
+    assertEquals(DesignDiff.normalizeForDiff(jarMany), DesignDiff.normalizeForDiff(jarOne));
+
+    String withCols =
+        "<field name='Goal' type='number'><keywords allownew='true' columns='1'"
+            + " ui='dialoglist'/></field>";
+    String noCols =
+        "<field name='Goal' type='number'><keywords allownew='true' ui='dialoglist'/></field>";
+    assertEquals(DesignDiff.normalizeForDiff(withCols), DesignDiff.normalizeForDiff(noCols));
+  }
+
+  @Test
+  void normalizeStripsTableChromeSectiontitlePardefAndDoclinkWrapper() {
+    String colsA =
+        "<subform><table><tablecolumn width='14%'/><tablecolumn width='2in'/>"
+            + "<tablerow><par def='6'><border/></par></tablerow></table></subform>";
+    String colsB =
+        "<subform><table><tablecolumn width='11%'/><tablecolumn width='2in'/>"
+            + "<tablecolumn width='16%'/><tablerow><tablecell>"
+            + "<pardef id='7' keeptogether='true' keepwithnext='true'/>"
+            + "<par def='6'><border/></par></tablecell></tablerow></table></subform>";
+    assertEquals(DesignDiff.normalizeForDiff(colsA), DesignDiff.normalizeForDiff(colsB));
+
+    String stA =
+        "<form><sectiontitle color='teal' pardef='172'><text>Administration</text>"
+            + "</sectiontitle></form>";
+    String stB =
+        "<form><sectiontitle color='teal' pardef='177'><text>Administration</text>"
+            + "</sectiontitle></form>";
+    assertEquals(DesignDiff.normalizeForDiff(stA), DesignDiff.normalizeForDiff(stB));
+
+    String link =
+        "<par><doclink document='ABC' server='X'><run>After you've completed</run></doclink></par>";
+    String plain = "<par><run>After you've completed</run></par>";
+    assertEquals(DesignDiff.normalizeForDiff(link), DesignDiff.normalizeForDiff(plain));
   }
 }

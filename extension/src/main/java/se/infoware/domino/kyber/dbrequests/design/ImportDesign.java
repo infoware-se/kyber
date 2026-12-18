@@ -159,7 +159,8 @@ public class ImportDesign extends KyberRequest {
             ParenSoftNameFix.prepareBatch(
                 ImageSoftNameFix.prepareBatch(
                     AliasCollisionFix.prepareBatch(
-                        DesignElementImport.sortForImport(elements),
+                        ExactTitleDedupFix.prepareBatch(
+                            DesignElementImport.sortForImport(elements)),
                         AliasCollisionFix.claimsFrom(db, importTypes)),
                     softImages || softFiles
                         ? ImageSoftNameFix.softClaimsFrom(db, softImages, softFiles)
