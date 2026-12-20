@@ -860,7 +860,18 @@ final class DesignElementImport {
     if (hideWarn != null && !hideWarn.isBlank()) {
       warning = warning == null ? hideWarn : warning + "; " + hideWarn;
     }
-    return warning;
+    // Hide restore and layout save can rewrite signed items. Cover the final note.
+    try {
+      live = FramesetDxlFix.findImported(db, name, dxl);
+      SignOutcome signed = signNamed(live, "Frameset", name, dxl, stamp);
+      if (signed.warning() != null) {
+        warning = warning == null ? signed.warning() : warning + "; " + signed.warning();
+      }
+    } catch (Exception e) {
+      String message = e.getMessage() == null ? e.toString() : e.getMessage();
+      warning = warning == null ? message : warning + "; " + message;
+    }
+    return FramesetDxlFix.withoutSignatureWarnings(warning);
   }
 
   private static SignOutcome signNamed(

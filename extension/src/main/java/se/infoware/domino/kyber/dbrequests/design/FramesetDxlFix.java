@@ -144,7 +144,75 @@ final class FramesetDxlFix {
     }
     // DXL lists every <frameset> open tag in document order; walk the layout tree the same way.
     applyTree(root, lists, new int[] {0});
-    frameset.save();
+    saveAllowingResign(frameset);
+  }
+
+  /**
+   * DXL import can leave inconsistent field signatures after a comment or {@code $Comment} change.
+   * {@code save()} then throws 0x2dc until the note is signed again.
+   */
+  static void saveAllowingResign(Frameset frameset) {
+    if (frameset == null) {
+      return;
+    }
+    try {
+      frameset.save();
+    } catch (RuntimeException e) {
+      if (!isInvalidSignature(e)) {
+        throw e;
+      }
+      frameset.sign();
+      frameset.save();
+    }
+  }
+
+  static void saveAllowingResign(Document doc) {
+    if (doc == null) {
+      return;
+    }
+    try {
+      doc.save();
+    } catch (RuntimeException e) {
+      if (!isInvalidSignature(e)) {
+        throw e;
+      }
+      doc.sign();
+      doc.save();
+    }
+  }
+
+  static boolean isInvalidSignature(Throwable e) {
+    return e != null && isInvalidSignatureMessage(e.getMessage());
+  }
+
+  static boolean isInvalidSignatureMessage(String message) {
+    if (message == null || message.isBlank()) {
+      return false;
+    }
+    String lower = message.toLowerCase(Locale.ROOT);
+    return lower.contains("signature") || lower.contains("0x2dc") || lower.contains("2dc");
+  }
+
+  /**
+   * Drop 0x2dc fragments so a recovered signature does not fail the frameset import. Other repair
+   * text stays.
+   */
+  static String withoutSignatureWarnings(String warning) {
+    if (warning == null || warning.isBlank()) {
+      return null;
+    }
+    StringBuilder kept = new StringBuilder();
+    for (String part : warning.split(";")) {
+      String trimmed = part.trim();
+      if (trimmed.isEmpty() || isInvalidSignatureMessage(trimmed)) {
+        continue;
+      }
+      if (kept.length() > 0) {
+        kept.append("; ");
+      }
+      kept.append(trimmed);
+    }
+    return kept.length() == 0 ? null : kept.toString();
   }
 
   static int layoutNodeCount(FramesetLayout layout) {
@@ -262,7 +330,7 @@ final class FramesetDxlFix {
       String wantFlags = HideClient.flagsWithClientHide(flags, HideClient.hideKey(dxl));
       if (!wantFlags.equals(flags == null ? "" : flags)) {
         doc.replaceItemValue("$Flags", wantFlags);
-        doc.save();
+        saveAllowingResign(doc);
       }
       String liveHide = HideClient.hideKey(exportDxl(db, found.get()));
       String wantHide = HideClient.hideKey(dxl);

@@ -88,6 +88,23 @@ class FramesetDxlFixTest {
   }
 
   @Test
+  void signatureWarningsAreDroppedFromRepairText() {
+    assertTrue(
+        FramesetDxlFix.isInvalidSignatureMessage(
+            "Signature on document is invalid (inconsistent field signatures) (error code: 0x2dc)"));
+    assertEquals(
+        "frameset hide restore failed for SmokeFrameset: want hide=mobile live hide=",
+        FramesetDxlFix.withoutSignatureWarnings(
+            "frameset size repair failed for SmokeFrameset: Signature on document is invalid"
+                + " (inconsistent field signatures) (error code: 0x2dc); "
+                + "Signature on document is invalid (inconsistent field signatures) (error code:"
+                + " 0x2dc); frameset hide restore failed for SmokeFrameset: want hide=mobile live"
+                + " hide="));
+    assertEquals(null, FramesetDxlFix.withoutSignatureWarnings(
+        "Signature on document is invalid (inconsistent field signatures) (error code: 0x2dc)"));
+  }
+
+  @Test
   void hideKeyDistinguishesNotesAndWebFramesetSiblings() {
     String notes =
         "<frameset name='MailFS' columns='18% 82%'><frameset rows='36px 91'/></frameset>";
