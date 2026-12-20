@@ -33,6 +33,18 @@ class DesignUpsertTest {
   }
 
   @Test
+  void preserveIdentityKeepsQuotedGreaterThanInName() throws Exception {
+    String existing =
+        "<frameset name='$fsLaunch>=190'><noteinfo noteid='NT00001234' unid='AABBCCDDEEFF00112233445566778899'/></frameset>";
+    String incoming = "<frameset name='$fsLaunch>=190' rows='0px 100 0px'><frame/></frameset>";
+    String out = DesignUpsert.preserveIdentity(incoming, existing);
+    assertTrue(out.contains("name='$fsLaunch>=190'"));
+    assertTrue(out.contains("unid='AABBCCDDEEFF00112233445566778899'"));
+    assertTrue(out.indexOf("<noteinfo") > out.indexOf("name='$fsLaunch>=190'"));
+    assertTrue(out.contains("</frameset>"));
+  }
+
+  @Test
   void preserveIdentityWithoutExistingStripsIdentity() throws Exception {
     String incoming =
         "<form name='A'><noteinfo noteid='NT00001234' unid='AABBCCDDEEFF00112233445566778899'/></form>";

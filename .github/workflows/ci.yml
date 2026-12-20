@@ -12,7 +12,7 @@ permissions:
 # Full jar build needs HCL DRAPI keep-* JARs on a Domino host.
 # verify = metadata; unit-hosted = DXL fix tests via pom-hosted-unit.xml (JNX Central, no KEEP);
 # unit = optional self-hosted full suite when vars.KYBER_SELF_HOSTED_UNIT=true.
-# CodeQL covers static analysis. Smoke stays in tools/release-gate.ps1 (Kyber lab host).
+# Smoke stays in tools/release-gate.ps1 (Kyber lab host).
 # This workflow does not call Aldhani or Yavin.
 
 jobs:

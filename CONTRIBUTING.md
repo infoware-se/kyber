@@ -19,7 +19,8 @@ $env:DRAPI_HOME = "C:\Domino\restapi"
 | Layer | Command | When |
 | --- | --- | --- |
 | Version sync | `.\tools\check-version-sync.ps1` | CI `verify`; before release |
-| Unit | `.\tools\run-unit-tests.ps1` | Every change (no Domino server; needs keep-* in local Maven) |
+| Hosted unit | `.\tools\run-hosted-unit.ps1` | CI `unit-hosted` on every change (JNX Central, no KEEP) |
+| Unit | `.\tools\run-unit-tests.ps1` | Local / self-hosted full suite (needs keep-* in local Maven) |
 | Must-pass smoke | `.\tools\smoke-kyber-api.ps1` | Before merge / after install |
 | Extended smoke | `.\tools\smoke-kyber-api.ps1 -Extended` | Nightly / pre-release (heal probes) |
 | Release gate | `.\tools\release-gate.ps1` | Before tag + GitHub Release JAR |
@@ -46,7 +47,7 @@ $env:DRAPI_HOME = "C:\Domino\restapi"
 3. Keep `extension/pom.xml` version in sync with the version tables in `README.md` and `extension/README.md`, and with `info.version` in `openapi/openapi.kyber.json` (`.\tools\check-version-sync.ps1` / CI `verify`).
 4. After merge, on a lab host with `DRAPI_HOME`: run `.\tools\release-gate.ps1`, then tag `vX.Y.Z`, write release notes, and `gh release create` with the gate’s `infoware-kyber-X.Y.Z.jar`.
 
-**CI:** `verify` runs version sync on GitHub-hosted Ubuntu. Optional **unit** runs only when repository variable `KYBER_SELF_HOSTED_UNIT` is `true` on a self-hosted runner labeled `self-hosted`, `Windows`, `kyber` with `DRAPI_HOME` set. Smoke is not in Actions.
+**CI:** `verify` runs version sync on GitHub-hosted Ubuntu. `unit-hosted` runs the Domino-free DXL fix tests. Optional **unit** runs only when repository variable `KYBER_SELF_HOSTED_UNIT` is `true` on a self-hosted runner labeled `self-hosted`, `Windows`, `kyber` with `DRAPI_HOME` set. Smoke is not in Actions.
 
 ## Related
 

@@ -31,6 +31,10 @@ final class ExactTitleDedupFix {
   private static final Pattern LANGUAGE_ITEM =
       Pattern.compile(
           "(?is)<item\\s+name=(['\"])\\$LANGUAGE\\1[^>]*>\\s*<text>(.*?)</text>\\s*</item>");
+  private static final Pattern ROOT_TAG =
+      Pattern.compile("(?is)<([A-Za-z][\\w:.-]*)\\b([^>]*)>");
+  private static final Pattern ROOT_LANGUAGE =
+      Pattern.compile("(?i)\\blanguage=(['\"])(.*?)\\1");
 
   private ExactTitleDedupFix() {}
 
@@ -200,16 +204,25 @@ final class ExactTitleDedupFix {
     return Math.max(0, n - 1);
   }
 
-  /** Package-visible for tests. */
+  /** Package-visible for tests. Reads {@code $LANGUAGE} or the root {@code language=} attribute. */
   static String languageKey(String dxl) {
     if (dxl == null || dxl.isBlank()) {
       return "";
     }
     Matcher m = LANGUAGE_ITEM.matcher(dxl);
-    if (!m.find()) {
+    if (m.find()) {
+      String lang = m.group(2);
+      return lang == null ? "" : lang.trim().toLowerCase(Locale.ROOT);
+    }
+    Matcher root = ROOT_TAG.matcher(dxl);
+    if (!root.find()) {
       return "";
     }
-    String lang = m.group(2);
+    Matcher langAttr = ROOT_LANGUAGE.matcher(root.group(2));
+    if (!langAttr.find()) {
+      return "";
+    }
+    String lang = langAttr.group(2);
     return lang == null ? "" : lang.trim().toLowerCase(Locale.ROOT);
   }
 

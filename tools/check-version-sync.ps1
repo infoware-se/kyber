@@ -47,6 +47,19 @@ if (Test-Path $hostedPom) {
   }
 }
 
+$commentTest = Join-Path $RepoRoot "extension\src\test\java\se\infoware\domino\kyber\dbrequests\design\DesignCommentTest.java"
+if (-not (Select-String -Path $commentTest -SimpleMatch -Pattern "assertEquals(`"$pom`", DesignComment.version())")) {
+  throw "DesignCommentTest packagedVersionIsTheCurrentRelease must expect $pom"
+}
+if (-not (Select-String -Path $commentTest -SimpleMatch -Pattern "Kyber $pom Infoware - The Comment")) {
+  throw "DesignCommentTest must stamp Kyber $pom Infoware - The Comment"
+}
+
+$kyberProps = Join-Path $RepoRoot "extension\src\main\resources\kyber.properties"
+if (-not (Select-String -Path $kyberProps -SimpleMatch -Pattern 'kyber.version=${project.version}')) {
+  throw "kyber.properties must filter kyber.version from project.version"
+}
+
 foreach ($name in @("LICENSE", "SECURITY.md")) {
   $p = Join-Path $RepoRoot $name
   if (-not (Test-Path $p)) {

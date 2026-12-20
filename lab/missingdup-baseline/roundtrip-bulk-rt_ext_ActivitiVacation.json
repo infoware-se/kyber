@@ -1,0 +1,157 @@
+﻿{
+    "mode":  "bulk_export_import_presence",
+    "compareMode":  "presence",
+    "kyberVersion":  "0.26.29",
+    "source":  "kyber_ref\\rt_ext_ActivitiVacation.nsf",
+    "target":  "kyber_rt_bulk_rt_ext_ActivitiVacation.nsf",
+    "sourceElements":  61,
+    "targetElements":  67,
+    "sourceTypes":  "xpagesresource=16, image=9, javasource=8, xpage=8, designnote=6, view=6, customcontrol=3, form=2, applicationproperties=1, xspproperties=1, acl=1",
+    "matched":  61,
+    "dxlIdentical":  0,
+    "missingCount":  0,
+    "missingAbsentCount":  0,
+    "missingDupCount":  0,
+    "extraCount":  6,
+    "dxlChangedCount":  0,
+    "assertFailCount":  0,
+    "missing":  [
+                    [
+
+                    ]
+                ],
+    "missingAbsent":  {
+
+                      },
+    "missingDup":  {
+
+                   },
+    "extra":  [
+                  [
+                      "designnote|unid:179ED350C670450AC1258ED1005CD69C",
+                      "designnote|unid:7324392FFA9EC9BAC1258ED1005CD689",
+                      "image|$DBIcon",
+                      "webcontent|META-INF/MANIFEST.MF",
+                      "xpagesresource|.settings/org.eclipse.core.resources.prefs",
+                      "xpagesresource|Local/plugin/Activator.java"
+                  ]
+              ],
+    "dxlChanged":  [
+                       [
+
+                       ]
+                   ],
+    "assertFail":  [
+                       [
+
+                       ]
+                   ],
+    "importFailed":  0,
+    "importImported":  62,
+    "importFailSamples":  [
+
+                          ],
+    "framesetChecked":  0,
+    "byType":  {
+                   "image":  {
+                                 "matched":  9,
+                                 "dxl_identical":  0,
+                                 "missing":  0,
+                                 "extra":  1,
+                                 "dxl_changed":  0,
+                                 "assert_fail":  0
+                             },
+                   "xspproperties":  {
+                                         "matched":  1,
+                                         "dxl_identical":  0,
+                                         "missing":  0,
+                                         "extra":  0,
+                                         "dxl_changed":  0,
+                                         "assert_fail":  0
+                                     },
+                   "xpagesresource":  {
+                                          "matched":  16,
+                                          "dxl_identical":  0,
+                                          "missing":  0,
+                                          "extra":  2,
+                                          "dxl_changed":  0,
+                                          "assert_fail":  0
+                                      },
+                   "designnote":  {
+                                      "matched":  6,
+                                      "dxl_identical":  0,
+                                      "missing":  0,
+                                      "extra":  2,
+                                      "dxl_changed":  0,
+                                      "assert_fail":  0
+                                  },
+                   "customcontrol":  {
+                                         "matched":  3,
+                                         "dxl_identical":  0,
+                                         "missing":  0,
+                                         "extra":  0,
+                                         "dxl_changed":  0,
+                                         "assert_fail":  0
+                                     },
+                   "javasource":  {
+                                      "matched":  8,
+                                      "dxl_identical":  0,
+                                      "missing":  0,
+                                      "extra":  0,
+                                      "dxl_changed":  0,
+                                      "assert_fail":  0
+                                  },
+                   "xpage":  {
+                                 "matched":  8,
+                                 "dxl_identical":  0,
+                                 "missing":  0,
+                                 "extra":  0,
+                                 "dxl_changed":  0,
+                                 "assert_fail":  0
+                             },
+                   "webcontent":  {
+                                      "matched":  0,
+                                      "dxl_identical":  0,
+                                      "missing":  0,
+                                      "extra":  1,
+                                      "dxl_changed":  0,
+                                      "assert_fail":  0
+                                  },
+                   "view":  {
+                                "matched":  6,
+                                "dxl_identical":  0,
+                                "missing":  0,
+                                "extra":  0,
+                                "dxl_changed":  0,
+                                "assert_fail":  0
+                            },
+                   "applicationproperties":  {
+                                                 "matched":  1,
+                                                 "dxl_identical":  0,
+                                                 "missing":  0,
+                                                 "extra":  0,
+                                                 "dxl_changed":  0,
+                                                 "assert_fail":  0
+                                             },
+                   "form":  {
+                                "matched":  2,
+                                "dxl_identical":  0,
+                                "missing":  0,
+                                "extra":  0,
+                                "dxl_changed":  0,
+                                "assert_fail":  0
+                            },
+                   "acl":  {
+                               "matched":  1,
+                               "dxl_identical":  0,
+                               "missing":  0,
+                               "extra":  0,
+                               "dxl_changed":  0,
+                               "assert_fail":  0
+                           }
+               },
+    "typedSpotCheck":  [
+
+                       ],
+    "seconds":  7
+}

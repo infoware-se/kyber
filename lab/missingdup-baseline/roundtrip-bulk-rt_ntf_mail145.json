@@ -1,0 +1,244 @@
+﻿{
+    "mode":  "bulk_export_import_presence",
+    "compareMode":  "presence",
+    "kyberVersion":  "0.26.29",
+    "source":  "kyber_ref\\rt_ntf_mail145.nsf",
+    "target":  "kyber_rt_bulk_rt_ntf_mail145.nsf",
+    "sourceElements":  1279,
+    "targetElements":  1279,
+    "sourceTypes":  "image=584, form=163, subform=123, agent=99, view=83, scriptlibrary=53, frameset=40, page=36, sharedfield=34, folder=15, outline=13, xpagesresource=13, designnote=11, compositeapplication=2, fileresource=2, using=1, acl=1, sharedactions=1, about=1, xspproperties=1, wiringproperties=1, applicationproperties=1, databasescript=1",
+    "matched":  1277,
+    "dxlIdentical":  0,
+    "missingCount":  2,
+    "missingAbsentCount":  0,
+    "missingDupCount":  2,
+    "extraCount":  2,
+    "dxlChangedCount":  0,
+    "assertFailCount":  0,
+    "missing":  [
+                    [
+                        "xpagesresource|.settings/org.eclipse.wst.validation.prefs",
+                        "xpagesresource|WEB-INF/classes/plugin/Activator.class"
+                    ]
+                ],
+    "missingAbsent":  {
+
+                      },
+    "missingDup":  [
+                       "xpagesresource|.settings/org.eclipse.wst.validation.prefs",
+                       "xpagesresource|WEB-INF/classes/plugin/Activator.class"
+                   ],
+    "extra":  [
+                  [
+                      "designnote|unid:9C08A7CE8EEC9BD8C1258ED10059A7F2",
+                      "designnote|unid:E982ADC836C6F0A8C1258ED10059A7E1"
+                  ]
+              ],
+    "dxlChanged":  [
+                       [
+
+                       ]
+                   ],
+    "assertFail":  [
+                       [
+
+                       ]
+                   ],
+    "importFailed":  0,
+    "importImported":  1279,
+    "importFailSamples":  [
+
+                          ],
+    "framesetChecked":  36,
+    "byType":  {
+                   "designnote":  {
+                                      "matched":  11,
+                                      "dxl_identical":  0,
+                                      "missing":  0,
+                                      "extra":  2,
+                                      "dxl_changed":  0,
+                                      "assert_fail":  0
+                                  },
+                   "agent":  {
+                                 "matched":  99,
+                                 "dxl_identical":  0,
+                                 "missing":  0,
+                                 "extra":  0,
+                                 "dxl_changed":  0,
+                                 "assert_fail":  0
+                             },
+                   "about":  {
+                                 "matched":  1,
+                                 "dxl_identical":  0,
+                                 "missing":  0,
+                                 "extra":  0,
+                                 "dxl_changed":  0,
+                                 "assert_fail":  0
+                             },
+                   "page":  {
+                                "matched":  36,
+                                "dxl_identical":  0,
+                                "missing":  0,
+                                "extra":  0,
+                                "dxl_changed":  0,
+                                "assert_fail":  0
+                            },
+                   "folder":  {
+                                  "matched":  15,
+                                  "dxl_identical":  0,
+                                  "missing":  0,
+                                  "extra":  0,
+                                  "dxl_changed":  0,
+                                  "assert_fail":  0
+                              },
+                   "form":  {
+                                "matched":  163,
+                                "dxl_identical":  0,
+                                "missing":  0,
+                                "extra":  0,
+                                "dxl_changed":  0,
+                                "assert_fail":  0
+                            },
+                   "subform":  {
+                                   "matched":  123,
+                                   "dxl_identical":  0,
+                                   "missing":  0,
+                                   "extra":  0,
+                                   "dxl_changed":  0,
+                                   "assert_fail":  0
+                               },
+                   "using":  {
+                                 "matched":  1,
+                                 "dxl_identical":  0,
+                                 "missing":  0,
+                                 "extra":  0,
+                                 "dxl_changed":  0,
+                                 "assert_fail":  0
+                             },
+                   "image":  {
+                                 "matched":  584,
+                                 "dxl_identical":  0,
+                                 "missing":  0,
+                                 "extra":  0,
+                                 "dxl_changed":  0,
+                                 "assert_fail":  0
+                             },
+                   "scriptlibrary":  {
+                                         "matched":  53,
+                                         "dxl_identical":  0,
+                                         "missing":  0,
+                                         "extra":  0,
+                                         "dxl_changed":  0,
+                                         "assert_fail":  0
+                                     },
+                   "sharedactions":  {
+                                         "matched":  1,
+                                         "dxl_identical":  0,
+                                         "missing":  0,
+                                         "extra":  0,
+                                         "dxl_changed":  0,
+                                         "assert_fail":  0
+                                     },
+                   "fileresource":  {
+                                        "matched":  2,
+                                        "dxl_identical":  0,
+                                        "missing":  0,
+                                        "extra":  0,
+                                        "dxl_changed":  0,
+                                        "assert_fail":  0
+                                    },
+                   "wiringproperties":  {
+                                            "matched":  1,
+                                            "dxl_identical":  0,
+                                            "missing":  0,
+                                            "extra":  0,
+                                            "dxl_changed":  0,
+                                            "assert_fail":  0
+                                        },
+                   "frameset":  {
+                                    "matched":  40,
+                                    "dxl_identical":  0,
+                                    "missing":  0,
+                                    "extra":  0,
+                                    "dxl_changed":  0,
+                                    "assert_fail":  0
+                                },
+                   "compositeapplication":  {
+                                                "matched":  2,
+                                                "dxl_identical":  0,
+                                                "missing":  0,
+                                                "extra":  0,
+                                                "dxl_changed":  0,
+                                                "assert_fail":  0
+                                            },
+                   "applicationproperties":  {
+                                                 "matched":  1,
+                                                 "dxl_identical":  0,
+                                                 "missing":  0,
+                                                 "extra":  0,
+                                                 "dxl_changed":  0,
+                                                 "assert_fail":  0
+                                             },
+                   "outline":  {
+                                   "matched":  13,
+                                   "dxl_identical":  0,
+                                   "missing":  0,
+                                   "extra":  0,
+                                   "dxl_changed":  0,
+                                   "assert_fail":  0
+                               },
+                   "databasescript":  {
+                                          "matched":  1,
+                                          "dxl_identical":  0,
+                                          "missing":  0,
+                                          "extra":  0,
+                                          "dxl_changed":  0,
+                                          "assert_fail":  0
+                                      },
+                   "xpagesresource":  {
+                                          "matched":  11,
+                                          "dxl_identical":  0,
+                                          "missing":  0,
+                                          "extra":  0,
+                                          "dxl_changed":  0,
+                                          "assert_fail":  0,
+                                          "missing_dup":  2
+                                      },
+                   "acl":  {
+                               "matched":  1,
+                               "dxl_identical":  0,
+                               "missing":  0,
+                               "extra":  0,
+                               "dxl_changed":  0,
+                               "assert_fail":  0
+                           },
+                   "xspproperties":  {
+                                         "matched":  1,
+                                         "dxl_identical":  0,
+                                         "missing":  0,
+                                         "extra":  0,
+                                         "dxl_changed":  0,
+                                         "assert_fail":  0
+                                     },
+                   "sharedfield":  {
+                                       "matched":  34,
+                                       "dxl_identical":  0,
+                                       "missing":  0,
+                                       "extra":  0,
+                                       "dxl_changed":  0,
+                                       "assert_fail":  0
+                                   },
+                   "view":  {
+                                "matched":  83,
+                                "dxl_identical":  0,
+                                "missing":  0,
+                                "extra":  0,
+                                "dxl_changed":  0,
+                                "assert_fail":  0
+                            }
+               },
+    "typedSpotCheck":  [
+
+                       ],
+    "seconds":  331
+}

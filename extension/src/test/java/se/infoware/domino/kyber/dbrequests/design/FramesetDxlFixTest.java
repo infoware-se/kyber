@@ -80,13 +80,21 @@ class FramesetDxlFixTest {
   }
 
   @Test
+  void skipLayoutWalkWhenNodeCountDiffersFromDxlNest() {
+    String dxl =
+        "<frameset name='MailFS' columns='18% 82%'><frameset rows='36px 91'/></frameset>";
+    assertEquals(2, FramesetDxlFix.sizeListsFromDxl(dxl).size());
+    assertTrue(FramesetDxlFix.layoutNodeCount(null) != FramesetDxlFix.sizeListsFromDxl(dxl).size());
+  }
+
+  @Test
   void hideKeyDistinguishesNotesAndWebFramesetSiblings() {
     String notes =
         "<frameset name='MailFS' columns='18% 82%'><frameset rows='36px 91'/></frameset>";
     String web =
         "<frameset name='MailFS' hide='web' rows='0px 1 0px'><frameset columns='0px 100 0px'/></frameset>";
-    assertEquals("", HideVariantFix.hideKey(notes));
-    assertEquals("web", HideVariantFix.hideKey(web));
+    assertEquals("", HideClient.hideKey(notes));
+    assertEquals("web", HideClient.hideKey(web));
   }
 
   @Test

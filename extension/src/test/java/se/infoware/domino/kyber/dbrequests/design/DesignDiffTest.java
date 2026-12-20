@@ -166,6 +166,13 @@ class DesignDiffTest {
   }
 
   @Test
+  void normalizeStripsSharedActionsMaxid() {
+    String with = "<sharedactions language='en' maxid='0'/>";
+    String without = "<sharedactions language='en'/>";
+    assertEquals(DesignDiff.normalizeForDiff(with), DesignDiff.normalizeForDiff(without));
+  }
+
+  @Test
   void normalizeStripsInjectedHideV3V4Strict() {
     String with = "<sharedactions hide='v3 v4strict' language='en' maxid='2'/>";
     String without = "<sharedactions language='en' maxid='2'/>";
@@ -678,5 +685,24 @@ class DesignDiffTest {
             new DesignDiff.Side("view", "V", noProhibit, "dxl"));
     assertEquals("VOLATILE", api.getString("normalizeMode"));
     assertFalse(api.getBoolean("identical"));
+  }
+
+  @Test
+  void normalizeUnwrapsInjectedRtlReadingOrderRuns() {
+    String src = "<form name='UltraliteStylesheet' language='ar'><par def='1'>}</par></form>";
+    String after =
+        "<form name='UltraliteStylesheet' language='ar'><par def='1'>"
+            + "<run readingorder='righttoleft'>}</run></par></form>";
+    assertEquals(DesignDiff.normalizeForDiff(src), DesignDiff.normalizeForDiff(after));
+    String withFont =
+        "<form name='UltraliteStylesheet' language='ar'><par def='1'>"
+            + "<run readingorder='righttoleft'><font name='Courier New'/>}</run></par></form>";
+    assertTrue(
+        !DesignDiff.normalizeForDiff(src).equals(DesignDiff.normalizeForDiff(withFont)));
+  }
+
+  @Test
+  void knownDominoLossIncludesReadingOrder() {
+    assertTrue(DesignDiff.KNOWN_DOMINO_LOSS.contains("readingorder"));
   }
 }

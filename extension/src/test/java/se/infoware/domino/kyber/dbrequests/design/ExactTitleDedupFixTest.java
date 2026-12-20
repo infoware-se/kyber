@@ -140,4 +140,36 @@ class ExactTitleDedupFixTest {
             "<agent><item name='$LANGUAGE'><text>EN</text></item></agent>"));
     assertEquals("", ExactTitleDedupFix.languageKey("<agent/>"));
   }
+
+  @Test
+  void languageKeyReadsRootLanguageAttribute() {
+    assertEquals(
+        "en",
+        ExactTitleDedupFix.languageKey(
+            "<sharedactions language='en' hide='v3 v4strict'></sharedactions>"));
+    assertEquals(
+        "",
+        ExactTitleDedupFix.languageKey("<sharedactions hide='v3 v4strict'></sharedactions>"));
+  }
+
+  @Test
+  void keepsSharedActionsWhenRootLanguageDiffersEvenIfOneEmpty() {
+    JsonObject empty =
+        new JsonObject()
+            .put("type", "sharedactions")
+            .put("name", "$ACTIONS")
+            .put("dxl", "<sharedactions hide='v3 v4strict'></sharedactions>");
+    JsonObject english =
+        new JsonObject()
+            .put("type", "sharedactions")
+            .put("name", "$ACTIONS")
+            .put(
+                "dxl",
+                "<sharedactions language='en' maxid='2'>"
+                    + "<action id='1' title='A'/>"
+                    + "</sharedactions>");
+    ExactTitleDedupFix.Result result = ExactTitleDedupFix.prepare(List.of(empty, english));
+    assertEquals(2, result.elements.size());
+    assertTrue(result.deduped.isEmpty());
+  }
 }

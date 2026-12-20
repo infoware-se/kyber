@@ -65,6 +65,27 @@ class ImageSoftNameFixTest {
   }
 
   @Test
+  void prepareBatchLeavesSameExactTitlePairAlone() {
+    JsonObject notes =
+        new JsonObject()
+            .put("type", "image")
+            .put(
+                "dxl",
+                "<imageresource name='$PlusMinus.gif' hide='web'><gif>aa</gif></imageresource>");
+    JsonObject web =
+        new JsonObject()
+            .put("type", "image")
+            .put(
+                "dxl",
+                "<imageresource name='$PlusMinus.gif' hide='notes'><gif>bb</gif></imageresource>");
+    List<JsonObject> out = ImageSoftNameFix.prepareBatch(List.of(notes, web), Map.of());
+    assertEquals("$PlusMinus.gif", DesignDxl.designName(out.get(0).getString("dxl")));
+    assertEquals("$PlusMinus.gif", DesignDxl.designName(out.get(1).getString("dxl")));
+    assertEquals(null, out.get(0).getString(ImageSoftNameFix.FINAL_NAME));
+    assertEquals(null, out.get(1).getString(ImageSoftNameFix.FINAL_NAME));
+  }
+
+  @Test
   void prepareBatchLeavesUniqueImagesAlone() {
     JsonObject a =
         new JsonObject()

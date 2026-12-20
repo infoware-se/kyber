@@ -1,6 +1,7 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
 import com.hcl.domino.data.Database;
+import com.hcl.domino.data.Document;
 import com.hcl.domino.design.DesignElement;
 import com.hcl.domino.design.FrameContent;
 import com.hcl.domino.design.Frameset;
@@ -11,8 +12,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import se.infoware.domino.kyber.KyberLog;
 
 /**
  * Frameset DXL repairs for round-trip.
@@ -37,6 +40,8 @@ final class FramesetDxlFix {
       Pattern.compile("\\bcolumns\\s*=\\s*['\"]([^'\"]*)['\"]", Pattern.CASE_INSENSITIVE);
   private static final Pattern ROWS =
       Pattern.compile("\\brows\\s*=\\s*['\"]([^'\"]*)['\"]", Pattern.CASE_INSENSITIVE);
+
+  private static final Logger LOG = KyberLog.of(FramesetDxlFix.class);
 
   private FramesetDxlFix() {}
 
@@ -98,18 +103,28 @@ final class FramesetDxlFix {
    * getFrameset(name)} returns one sibling when Notes/Web variants share a title, and repairing
    * that sibling stamps the other variant's sizes onto it.
    */
-  static void applyAfterImport(Database db, String name, String dxl) {
+  /**
+   * @return warning when the live note cannot be resolved or JNX layout repair throws; {@code
+   *     null} when repair ran or was skipped because the layout tree does not match the DXL nest
+   */
+  static String applyAfterImport(Database db, String name, String dxl) {
     if (db == null || name == null || name.isBlank() || dxl == null || dxl.isBlank()) {
-      return;
+      return null;
     }
     try {
       Optional<Frameset> found = findImported(db, name, dxl);
       if (found.isEmpty()) {
-        return;
+        String warn = "frameset not resolved for size repair: " + name;
+        KyberLog.warn(LOG, warn);
+        return warn;
       }
       applyTo(found.get(), dxl);
-    } catch (RuntimeException ignored) {
-      // Some JNX builds throw on getFrameset / getLayout; import already stored the note.
+      return null;
+    } catch (RuntimeException e) {
+      String message = e.getMessage() == null ? e.toString() : e.getMessage();
+      String warn = "frameset size repair failed for " + name + ": " + message;
+      KyberLog.warn(LOG, warn);
+      return warn;
     }
   }
 
@@ -175,7 +190,7 @@ final class FramesetDxlFix {
         // Fall through to title+hide.
       }
     }
-    String wantHide = HideVariantFix.hideKey(dxl);
+    String wantHide = HideClient.hideKey(dxl);
     Frameset uniqueTitle = null;
     int titleMatches = 0;
     Frameset hideMatch = null;
@@ -203,7 +218,7 @@ final class FramesetDxlFix {
           if (exporter == null) {
             exporter = DxlExportOptions.create(db);
           }
-          liveHide = HideVariantFix.hideKey(exporter.exportDocument(fs.getDocument()));
+          liveHide = HideClient.hideKey(exporter.exportDocument(fs.getDocument()));
         } catch (Exception ignored) {
           liveHide = "";
         }
@@ -222,6 +237,53 @@ final class FramesetDxlFix {
       return Optional.of(uniqueTitle);
     }
     return Optional.empty();
+  }
+
+  /**
+   * Domino DXL import drops frameset {@code hide='mobile'} (ias_servers {@code $ViewFrameset}).
+   * Re-apply {@code $Flags} client bits from the incoming DXL after the last REPLACE.
+   *
+   * @return warning when the live note cannot be resolved or hide still differs after save
+   */
+  static String restoreClientHide(Database db, String name, String dxl) {
+    if (db == null || name == null || name.isBlank() || dxl == null || dxl.isBlank()) {
+      return null;
+    }
+    try {
+      Optional<Frameset> found = findImported(db, name, dxl);
+      if (found.isEmpty()) {
+        String warn = "frameset not resolved for hide restore: " + name;
+        KyberLog.warn(LOG, warn);
+        return warn;
+      }
+      Document doc = found.get().getDocument();
+      String flags =
+          doc.getFirstItem("$Flags").map(item -> item.get(String.class, "")).orElse("");
+      String wantFlags = HideClient.flagsWithClientHide(flags, HideClient.hideKey(dxl));
+      if (!wantFlags.equals(flags == null ? "" : flags)) {
+        doc.replaceItemValue("$Flags", wantFlags);
+        doc.save();
+      }
+      String liveHide = HideClient.hideKey(exportDxl(db, found.get()));
+      String wantHide = HideClient.hideKey(dxl);
+      if (!wantHide.equals(liveHide)) {
+        String warn =
+            "frameset hide restore failed for "
+                + name
+                + ": want hide="
+                + wantHide
+                + " live hide="
+                + liveHide;
+        KyberLog.warn(LOG, warn);
+        return warn;
+      }
+      return null;
+    } catch (RuntimeException e) {
+      String message = e.getMessage() == null ? e.toString() : e.getMessage();
+      String warn = "frameset hide restore failed for " + name + ": " + message;
+      KyberLog.warn(LOG, warn);
+      return warn;
+    }
   }
 
   static String exportDxl(Database db, Frameset frameset) {

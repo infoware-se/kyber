@@ -590,12 +590,16 @@ final class DesignElementImport {
     }
 
     // Domino DXL gaps corrected in one place — see docs/dxl-roundtrip-fixes.md
-    DxlImportFixes.afterImport(db, t, name, dxl);
-    if ("frameset".equals(t) && name != null) {
+    String afterWarn = DxlImportFixes.afterImport(db, t, name, dxl);
+    // Hide-variant staging notes are renamed kyberhide*; repair runs after clone REPLACE.
+    boolean hideStaging = name != null && name.startsWith("kyberhide");
+    if ("frameset".equals(t) && name != null && !hideStaging) {
       String warn = finishFramesetRepair(importer, db, name, dxl, comments);
-      if (warn != null) {
-        trace.warningOnly(warn);
+      if (warn != null && !warn.isBlank()) {
+        throw new KeepExceptionServer("frameset repair failed for %s: %s", name, warn);
       }
+    } else if (afterWarn != null && !afterWarn.isBlank() && !hideStaging) {
+      throw new KeepExceptionServer("%s", afterWarn);
     }
 
     JsonObject result = new JsonObject().put("success", true).put("type", t);
@@ -815,18 +819,18 @@ final class DesignElementImport {
       return null;
     }
     CommentUpdate stamp = comments != null ? comments : CommentUpdate.preserve(null);
-    String warning = null;
-    DxlImportFixes.afterImport(db, "frameset", name, dxl);
+    String warning = DxlImportFixes.afterImport(db, "frameset", name, dxl);
     Optional<Frameset> live = FramesetDxlFix.findImported(db, name, dxl);
     try {
       // Sign after the first size repair so the signature covers repaired layout when possible.
       // Resolve by UNID / title+hide: getFrameset(name) hits the wrong hide-variant sibling.
       SignOutcome signed = signNamed(live, "Frameset", name, dxl, stamp);
       if (signed.warning() != null) {
-        warning = signed.warning();
+        warning = warning == null ? signed.warning() : warning + "; " + signed.warning();
       }
     } catch (Exception e) {
-      warning = e.getMessage() == null ? e.toString() : e.getMessage();
+      String message = e.getMessage() == null ? e.toString() : e.getMessage();
+      warning = warning == null ? message : warning + "; " + message;
     }
     try {
       String prepared = DxlImportFixes.prepareIncoming(db, "frameset", dxl);
@@ -839,11 +843,22 @@ final class DesignElementImport {
               ? DxlDesignPatch.Mode.REPLACE
               : DxlDesignPatch.Mode.UPSERT;
       DxlDesignPatch.importDesign(importer, toImport, db, repairMode);
-      DxlImportFixes.afterImport(db, "frameset", name, toImport);
+      String again = DxlImportFixes.afterImport(db, "frameset", name, toImport);
+      if (again != null && !again.isBlank()) {
+        warning = warning == null ? again : warning + "; " + again;
+      }
     } catch (Exception e) {
-      DxlImportFixes.afterImport(db, "frameset", name, dxl);
+      String ignored = DxlImportFixes.afterImport(db, "frameset", name, dxl);
       String message = e.getMessage() == null ? e.toString() : e.getMessage();
       warning = warning == null ? message : warning + "; " + message;
+      if (ignored != null && !ignored.isBlank()) {
+        warning = warning + "; " + ignored;
+      }
+    }
+    // Last REPLACE can drop hide='mobile'. Restore $Flags after size repair.
+    String hideWarn = FramesetDxlFix.restoreClientHide(db, name, dxl);
+    if (hideWarn != null && !hideWarn.isBlank()) {
+      warning = warning == null ? hideWarn : warning + "; " + hideWarn;
     }
     return warning;
   }

@@ -375,15 +375,42 @@ function Get-KyberNamedUri([string]$Type, [string]$Name, [string]$NsfQuery) {
   return "$RestUrl/api/kyber-v1/$($Type)s/$(Encode-KyberPathSegment $Name)?$NsfQuery"
 }
 
-function Assert-FramesetsFromSource([string]$Nsf, $beforeEls, $headers) {
-  # Cheap contract check without a second full export.
-  # Source NSFs often have 2+ framesets with the same title (missingDup). Domino keeps one —
-  # pass if the target sizes match ANY source variant for that name.
+function Get-DxlHideKey([string]$Dxl) {
+  if ([string]::IsNullOrWhiteSpace($Dxl)) { return "" }
+  $m = [regex]::Match($Dxl, "(?is)<([a-z0-9]+)\b([^>]*?)\bhide\s*=\s*(['""])([^'""]*)\3")
+  if (-not $m.Success) { return "" }
+  return (($m.Groups[4].Value.Trim().ToLowerInvariant() -replace '\s+', ' '))
+}
+
+function Get-TargetFramesetDxcByUnid([string]$Nsf, $headers) {
   $q = "nsfPath=$([uri]::EscapeDataString($Nsf))"
+  $list = Invoke-Drapi -Method GET -Uri "$RestUrl/api/kyber-v1/framesets?$q" -Headers $headers
+  $rows = New-Object System.Collections.Generic.List[object]
+  foreach ($el in @($list.elements)) {
+    $unid = [string](Get-ElProp $el 'unid')
+    if ([string]::IsNullOrWhiteSpace($unid)) { continue }
+    $lookup = Invoke-Drapi -Method GET -Uri "$RestUrl/api/kyber-v1/lookup?$q&unid=$([uri]::EscapeDataString($unid))&includeDxl=true" -Headers $headers
+    $dxl = [string](Get-ElProp $lookup 'dxl')
+    $name = [string](Get-ElProp $lookup 'name')
+    if ([string]::IsNullOrWhiteSpace($name)) { $name = [string](Get-ElProp $el 'name') }
+    [void]$rows.Add([pscustomobject]@{
+      name = $name
+      hide = Get-DxlHideKey $dxl
+      unid = $unid
+      dxl = $dxl
+      sizes = [string]::Join('|', @((Get-AllFramesetSizeAttrs $dxl) | ForEach-Object { $_ }))
+    })
+  }
+  return $rows
+}
+
+function Assert-FramesetsFromSource([string]$Nsf, $beforeEls, $headers) {
+  # Assert each source frameset against the target sibling with the same title and hide=.
+  # GET /framesets/{name} returns one sibling when Notes/Web variants share a title.
   $assertFail = New-Object System.Collections.Generic.List[object]
   $checked = 0
   $skipped = 0
-  $byName = @{}
+  $wanted = New-Object System.Collections.Generic.List[object]
   foreach ($el in @($beforeEls)) {
     if ((Get-ElProp $el 'type') -ne 'frameset') { continue }
     $name = [string](Get-ElProp $el 'name')
@@ -394,41 +421,50 @@ function Assert-FramesetsFromSource([string]$Nsf, $beforeEls, $headers) {
     $before = Get-ElDxl $el
     $bs = [string]::Join('|', @((Get-AllFramesetSizeAttrs $before) | ForEach-Object { $_ }))
     if (-not $bs) { $skipped++; continue }
-    if (-not $byName.ContainsKey($name)) {
-      $byName[$name] = New-Object System.Collections.Generic.List[string]
-    }
-    if (-not $byName[$name].Contains($bs)) {
-      [void]$byName[$name].Add($bs)
-    }
+    [void]$wanted.Add([pscustomobject]@{
+        name = $name
+        hide = Get-DxlHideKey $before
+        sizes = $bs
+      })
   }
-  foreach ($name in @($byName.Keys | Sort-Object)) {
-    $variants = @($byName[$name])
-    $uri = Get-KyberNamedUri 'frameset' $name $q
-    try {
-      $afterObj = Invoke-Drapi -Method GET -Uri $uri -Headers $headers
-      $as = [string]::Join('|', @((Get-AllFramesetSizeAttrs ([string]$afterObj.dxl)) | ForEach-Object { $_ }))
-      $checked++
-      if ($variants -contains $as) {
-        Write-Host "OK     frameset|$name"
-      } else {
-        $bsShow = $variants[0]
-        [void]$assertFail.Add([pscustomobject]@{
-            key = "frameset|$name"; kind = 'frameset_columns_rows'; before = $bsShow; after = $as
-            sourceVariants = $variants.Count
-          })
-        Write-Host "ASSERT frameset|$name before=[$bsShow] after=[$as] variants=$($variants.Count)"
-      }
-    } catch {
-      $msg = $_.Exception.Message
-      $kind = 'frameset_get'
-      if ($msg -match 'not found' -or $msg -match '\(400\)') {
-        $kind = 'frameset_missing_after_import'
-        $msg = "missing on target after import (often Domino alias collision): $msg"
-      }
+  $targets = @()
+  try {
+    $targets = @(Get-TargetFramesetDxcByUnid $Nsf $headers)
+  } catch {
+    $msg = $_.Exception.Message
+    foreach ($w in $wanted) {
       [void]$assertFail.Add([pscustomobject]@{
-          key = "frameset|$name"; kind = $kind; before = $variants[0]; after = $msg; uri = $uri
+          key = "frameset|$($w.name)|$($w.hide)"; kind = 'frameset_get'; before = $w.sizes; after = $msg
         })
-      Write-Host "ASSERT frameset|$name :: $msg"
+    }
+    return ,[ordered]@{ checked = 0; skipped = $skipped; assertFail = $assertFail }
+  }
+  foreach ($w in $wanted) {
+    $checked++
+    $match = New-Object System.Collections.Generic.List[object]
+    foreach ($t in $targets) {
+      if ([string]$t.name -eq [string]$w.name -and [string]$t.hide -eq [string]$w.hide) {
+        [void]$match.Add($t)
+      }
+    }
+    $key = "frameset|$($w.name)|hide=$($w.hide)"
+    if ($match.Count -eq 0) {
+      [void]$assertFail.Add([pscustomobject]@{
+          key = $key; kind = 'frameset_missing_after_import'; before = $w.sizes
+          after = "no target frameset with same title and hide="
+        })
+      Write-Host "ASSERT $key :: missing hide sibling"
+      continue
+    }
+    $as = [string]$match[0].sizes
+    if ($as -eq $w.sizes) {
+      Write-Host "OK     $key"
+    } else {
+      [void]$assertFail.Add([pscustomobject]@{
+          key = $key; kind = 'frameset_columns_rows'; before = $w.sizes; after = $as
+          hide = $w.hide
+        })
+      Write-Host "ASSERT $key before=[$($w.sizes)] after=[$as]"
     }
   }
   return ,[ordered]@{ checked = $checked; skipped = $skipped; assertFail = $assertFail }
@@ -826,10 +862,23 @@ if (Test-Path $pomPath) {
   }
 }
 
+$kyberJarSha256 = $null
+$drapiHome = $env:DRAPI_HOME
+if (-not $drapiHome) {
+  $drapiHome = Get-EnvFileValue (Join-Path $RepoRoot ".env") "DRAPI_HOME"
+}
+if ($drapiHome) {
+  $installedJar = Join-Path $drapiHome "libs\infoware-kyber.jar"
+  if (Test-Path -LiteralPath $installedJar) {
+    $kyberJarSha256 = (Get-FileHash -LiteralPath $installedJar -Algorithm SHA256).Hash
+  }
+}
+
 $payload = [pscustomobject]@{
   mode = "bulk_export_import_$CompareMode"
   compareMode = $CompareMode
   kyberVersion = $kyberVersion
+  kyberJarSha256 = $kyberJarSha256
   source = $NsfPath
   target = $TargetNsfPath
   sourceElements = $beforeEls.Count

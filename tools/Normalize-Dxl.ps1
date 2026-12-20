@@ -27,7 +27,8 @@ function Normalize-Dxl([string]$Dxl) {
       'maintenanceversion', 'version', 'sign', 'summary', 'conflictaction',
       'prevtype', 'nexttype', 'afterparcount', 'aftercontainercount', 'afterbegincount',
       'rightmargin', 'repeat', 'controlbgcolor', 'headerbgcolor', 'marginbgcolor',
-      'dbid', 'percentused', 'numberofdocuments', 'diskspace', 'odsversion'
+      'dbid', 'percentused', 'numberofdocuments', 'diskspace', 'odsversion',
+      'maxid'
     ) -join '|'
   # TAG_INSIDE allows '>' inside quoted attrs (name='URL -> X'); *? = non-greedy
   $tagInside = '(?:[^>''"]|"[^"]*"|''[^'']*'')*?'
@@ -246,6 +247,16 @@ function Normalize-Dxl([string]$Dxl) {
   $s = [regex]::Replace($s, '(?is)<break\b[^>]*(?:/>|>\s*</break>)', '')
   # Domino drops orphan <border …/> chrome (admincentral before subformref)
   $s = [regex]::Replace($s, '(?is)<border\b[^>]*(?:/>|>\s*</border>)', '')
+
+  # Domino wraps RTL punctuation in <run readingorder='righttoleft'> on Arabic forms
+  $s = [regex]::Replace($s, '(?is)<run\b([^>]*)>(.*?)</run>', {
+      param($m)
+      $attrs = $m.Groups[1].Value
+      if ($attrs -notmatch '(?i)\breadingorder\s*=') { return $m.Value }
+      $rest = [regex]::Replace($attrs, "\s+readingorder=(['`"])[^'`"]*\1", '', 'IgnoreCase').Trim()
+      if ($rest -eq '') { return $m.Groups[2].Value }
+      return $m.Value
+    })
 
   # Empty paragraph / run shells Domino drops or injects
   $s = [regex]::Replace($s, '(?is)<par\b[^>]*/\s*>', '')

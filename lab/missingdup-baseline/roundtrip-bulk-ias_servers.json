@@ -1,0 +1,186 @@
+﻿{
+    "mode":  "bulk_export_import_presence",
+    "compareMode":  "presence",
+    "kyberVersion":  "0.26.29",
+    "source":  "ias_servers.nsf",
+    "target":  "kyber_rt_bulk_ias_servers.nsf",
+    "sourceElements":  327,
+    "targetElements":  328,
+    "sourceTypes":  "image=288, xpagesresource=8, view=5, agent=5, scriptlibrary=4, form=4, page=3, frameset=2, acl=1, applicationproperties=1, designnote=1, xspproperties=1, databasescript=1, webservice=1, outline=1, webserviceconsumer=1",
+    "matched":  326,
+    "dxlIdentical":  0,
+    "missingCount":  1,
+    "missingAbsentCount":  0,
+    "missingDupCount":  1,
+    "extraCount":  2,
+    "dxlChangedCount":  0,
+    "assertFailCount":  0,
+    "missing":  [
+                    [
+                        "image|outline/neutral/dark/URL.png"
+                    ]
+                ],
+    "missingAbsent":  {
+
+                      },
+    "missingDup":  [
+                       "image|outline/neutral/dark/URL.png"
+                   ],
+    "extra":  [
+                  [
+                      "designnote|unid:BB9EA245698C7102C1258ED1005C9888",
+                      "designnote|unid:FF6B596112705D67C1258ED1005C987D"
+                  ]
+              ],
+    "dxlChanged":  [
+                       [
+
+                       ]
+                   ],
+    "assertFail":  [
+                       [
+
+                       ]
+                   ],
+    "importFailed":  0,
+    "importImported":  327,
+    "importFailSamples":  [
+
+                          ],
+    "framesetChecked":  2,
+    "byType":  {
+                   "designnote":  {
+                                      "matched":  1,
+                                      "dxl_identical":  0,
+                                      "missing":  0,
+                                      "extra":  2,
+                                      "dxl_changed":  0,
+                                      "assert_fail":  0
+                                  },
+                   "agent":  {
+                                 "matched":  5,
+                                 "dxl_identical":  0,
+                                 "missing":  0,
+                                 "extra":  0,
+                                 "dxl_changed":  0,
+                                 "assert_fail":  0
+                             },
+                   "webservice":  {
+                                      "matched":  1,
+                                      "dxl_identical":  0,
+                                      "missing":  0,
+                                      "extra":  0,
+                                      "dxl_changed":  0,
+                                      "assert_fail":  0
+                                  },
+                   "page":  {
+                                "matched":  3,
+                                "dxl_identical":  0,
+                                "missing":  0,
+                                "extra":  0,
+                                "dxl_changed":  0,
+                                "assert_fail":  0
+                            },
+                   "form":  {
+                                "matched":  4,
+                                "dxl_identical":  0,
+                                "missing":  0,
+                                "extra":  0,
+                                "dxl_changed":  0,
+                                "assert_fail":  0
+                            },
+                   "image":  {
+                                 "matched":  287,
+                                 "dxl_identical":  0,
+                                 "missing":  0,
+                                 "extra":  0,
+                                 "dxl_changed":  0,
+                                 "assert_fail":  0,
+                                 "missing_dup":  1
+                             },
+                   "databasescript":  {
+                                          "matched":  1,
+                                          "dxl_identical":  0,
+                                          "missing":  0,
+                                          "extra":  0,
+                                          "dxl_changed":  0,
+                                          "assert_fail":  0
+                                      },
+                   "scriptlibrary":  {
+                                         "matched":  4,
+                                         "dxl_identical":  0,
+                                         "missing":  0,
+                                         "extra":  0,
+                                         "dxl_changed":  0,
+                                         "assert_fail":  0
+                                     },
+                   "frameset":  {
+                                    "matched":  2,
+                                    "dxl_identical":  0,
+                                    "missing":  0,
+                                    "extra":  0,
+                                    "dxl_changed":  0,
+                                    "assert_fail":  0
+                                },
+                   "webserviceconsumer":  {
+                                              "matched":  1,
+                                              "dxl_identical":  0,
+                                              "missing":  0,
+                                              "extra":  0,
+                                              "dxl_changed":  0,
+                                              "assert_fail":  0
+                                          },
+                   "applicationproperties":  {
+                                                 "matched":  1,
+                                                 "dxl_identical":  0,
+                                                 "missing":  0,
+                                                 "extra":  0,
+                                                 "dxl_changed":  0,
+                                                 "assert_fail":  0
+                                             },
+                   "outline":  {
+                                   "matched":  1,
+                                   "dxl_identical":  0,
+                                   "missing":  0,
+                                   "extra":  0,
+                                   "dxl_changed":  0,
+                                   "assert_fail":  0
+                               },
+                   "xpagesresource":  {
+                                          "matched":  8,
+                                          "dxl_identical":  0,
+                                          "missing":  0,
+                                          "extra":  0,
+                                          "dxl_changed":  0,
+                                          "assert_fail":  0
+                                      },
+                   "acl":  {
+                               "matched":  1,
+                               "dxl_identical":  0,
+                               "missing":  0,
+                               "extra":  0,
+                               "dxl_changed":  0,
+                               "assert_fail":  0
+                           },
+                   "xspproperties":  {
+                                         "matched":  1,
+                                         "dxl_identical":  0,
+                                         "missing":  0,
+                                         "extra":  0,
+                                         "dxl_changed":  0,
+                                         "assert_fail":  0
+                                     },
+                   "view":  {
+                                "matched":  5,
+                                "dxl_identical":  0,
+                                "missing":  0,
+                                "extra":  0,
+                                "dxl_changed":  0,
+                                "assert_fail":  0
+                            }
+               },
+    "typedSpotCheck":  [
+
+                       ],
+    "seconds":  32
+}

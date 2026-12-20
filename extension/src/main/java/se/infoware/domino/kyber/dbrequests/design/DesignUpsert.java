@@ -170,7 +170,25 @@ final class DesignUpsert {
     if (i >= dxl.length() || dxl.charAt(i) != '<') {
       return -1;
     }
-    return dxl.indexOf('>', i);
+    // '>' inside a quoted attribute (e.g. name='$fsLaunch>=190') is not the tag close.
+    char quote = 0;
+    for (int p = i + 1; p < dxl.length(); p++) {
+      char c = dxl.charAt(p);
+      if (quote != 0) {
+        if (c == quote) {
+          quote = 0;
+        }
+        continue;
+      }
+      if (c == '\'' || c == '"') {
+        quote = c;
+        continue;
+      }
+      if (c == '>') {
+        return p;
+      }
+    }
+    return -1;
   }
 
   private static String resolveName(String type, String dxl, String nameHint)

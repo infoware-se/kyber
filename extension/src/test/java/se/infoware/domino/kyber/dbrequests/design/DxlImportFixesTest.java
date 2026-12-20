@@ -18,7 +18,9 @@ class DxlImportFixesTest {
   @Test
   void framesetFixIsRegistered() {
     assertTrue(DxlImportFixes.hasAfterImportFix("frameset"));
-    assertEquals("frameset_columns_rows", DxlImportFixes.fixIdFor("frameset"));
+    assertTrue(DxlImportFixes.REGISTERED_FIXES.containsKey("frameset_columns_rows"));
+    assertTrue(DxlImportFixes.REGISTERED_FIXES.containsKey("frameset_client_hide"));
+    assertFalse(DxlImportFixes.fixIdFor("frameset").isBlank());
     assertFalse(DxlImportFixes.describe("frameset").isBlank());
   }
 
@@ -157,6 +159,12 @@ class DxlImportFixesTest {
     assertFalse(importSrc.contains("ViewDxlFix.prepareIncomingDxl"));
     assertTrue(hideSrc.contains("DxlImportFixes.prepareIncoming"));
     assertFalse(hideSrc.contains("TableDxlFix.prepareIncomingDxl"));
+    String sameTitleSrc =
+        Files.readString(
+            root.resolve(
+                "extension/src/main/java/se/infoware/domino/kyber/dbrequests/design/SameTitleDupFix.java"),
+            StandardCharsets.UTF_8);
+    assertTrue(sameTitleSrc.contains("DxlImportFixes.prepareIncoming"));
   }
 
   private static Path findRepoRoot() {

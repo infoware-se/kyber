@@ -14,13 +14,10 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.logging.Logger;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import se.infoware.domino.kyber.KyberLog;
 
@@ -71,9 +68,6 @@ final class HideVariantFix {
           "sharedcolumn",
           "image");
 
-  private static final Pattern HIDE_ATTR =
-      Pattern.compile("(?is)<([a-z0-9]+)\\b([^>]*?)\\bhide\\s*=\\s*(['\"])([^'\"]*)\\3");
-
   private HideVariantFix() {}
 
   static boolean supportsType(String type) {
@@ -81,14 +75,7 @@ final class HideVariantFix {
   }
 
   static String hideKey(String dxl) {
-    if (dxl == null || dxl.isBlank()) {
-      return "";
-    }
-    Matcher m = HIDE_ATTR.matcher(dxl);
-    if (!m.find()) {
-      return "";
-    }
-    return m.group(4).trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+    return HideClient.hideKey(dxl);
   }
 
   /**
@@ -239,7 +226,7 @@ final class HideVariantFix {
     }
     try {
       for (String type : needed) {
-        claimHides(claimed, type, namedStream(db, type));
+        claimHides(claimed, type, namedStream(db, type), db);
       }
     } catch (RuntimeException ignored) {
       // Empty / half-created NSF
@@ -321,12 +308,18 @@ final class HideVariantFix {
 
     final String stagingName = staging.trim();
     try {
-      String stagingDxl =
-          DesignElementLookup.exportDxl(db, type, stagingName)
-              .orElseThrow(
-                  () ->
-                      new KeepExceptionServer(
-                          "%s %s missing before hide-variant body replace", type, stagingName));
+      // Use the staged incoming DXL, not a live re-export. DesignElementLookup.exportDxl
+      // resolves framesets with getFrameset(name), and a staging re-export can already have
+      // nested framesets flattened by Domino.
+      String stagingDxl = el.getString("dxl", "");
+      if (stagingDxl == null || stagingDxl.isBlank()) {
+        stagingDxl =
+            DesignElementLookup.exportDxl(db, type, stagingName)
+                .orElseThrow(
+                    () ->
+                        new KeepExceptionServer(
+                            "%s %s missing before hide-variant body replace", type, stagingName));
+      }
       DxlExporter exporter = DxlExportOptions.create(db);
       String twinDxl = exporter.exportDocument(twin);
       String body =
@@ -347,9 +340,8 @@ final class HideVariantFix {
                 CommentUpdate.preserve(
                     DesignElementLookup.existingComment(db, type, finalName.trim())));
         if (warn != null && !warn.isBlank()) {
-          KyberLog.warn(
-              KyberLog.of(HideVariantFix.class),
-              "hide-variant frameset repair name=" + finalName + " " + warn);
+          throw new KeepExceptionServer(
+              "Hide-variant frameset repair for %s failed: %s", finalName, warn);
         }
       } else {
         DxlImportFixes.afterImport(db, type, finalName.trim(), toImport);
@@ -415,7 +407,8 @@ final class HideVariantFix {
   private static void claimHides(
       Map<String, Set<String>> claimed,
       String type,
-      Stream<? extends DesignElement.NamedDesignElement> stream) {
+      Stream<? extends DesignElement.NamedDesignElement> stream,
+      Database db) {
     if (stream == null) {
       return;
     }
@@ -433,7 +426,7 @@ final class HideVariantFix {
         if (name == null || name.isBlank()) {
           continue;
         }
-        String hide = hideFromDocument(el.getDocument());
+        String hide = hideFromDocument(db, el.getDocument());
         String key = type + "\0" + name.trim();
         claimed.computeIfAbsent(key, k -> new LinkedHashSet<>()).add(hide);
       } catch (RuntimeException skipped) {
@@ -442,11 +435,40 @@ final class HideVariantFix {
     }
   }
 
-  private static String hideFromDocument(Document doc) {
+  /**
+   * Live hide fingerprint for NSF claims. Prefer exported DXL {@code hide=} so the key matches
+   * incoming {@link #hideKey}; fall back to {@code $Flags} client bits when export fails.
+   */
+  static String hideFromDocument(Database db, Document doc) {
     if (doc == null) {
       return "";
     }
-    return "";
+    try {
+      Database use = db;
+      if (use == null) {
+        use = doc.getParentDatabase();
+      }
+      if (use != null) {
+        String dxl = DxlExportOptions.create(use).exportDocument(doc);
+        return hideKey(dxl);
+      }
+    } catch (Exception ignored) {
+      // Fall through to $Flags.
+    }
+    return HideClient.hideFromFlags(itemText(doc, "$Flags"));
+  }
+
+  private static String itemText(Document doc, String itemName) {
+    try {
+      var values = doc.getItemValue(itemName);
+      if (values != null && !values.isEmpty() && values.get(0) != null) {
+        String text = values.get(0).toString().trim();
+        return text.isEmpty() ? null : text;
+      }
+    } catch (Exception ignored) {
+      // missing
+    }
+    return null;
   }
 
   private static Optional<? extends DesignElement.NamedDesignElement> findExactTitle(

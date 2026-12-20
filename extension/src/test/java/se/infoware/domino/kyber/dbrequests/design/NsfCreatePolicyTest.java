@@ -94,6 +94,14 @@ class NsfCreatePolicyTest {
   }
 
   @Test
+  void importSuccessRequiresCleanCompile() {
+    assertTrue(ImportDesign.importSucceeded(0, new JsonObject().put("errorCount", 0)));
+    assertTrue(ImportDesign.importSucceeded(0, null));
+    assertFalse(ImportDesign.importSucceeded(1, new JsonObject().put("errorCount", 0)));
+    assertFalse(ImportDesign.importSucceeded(0, new JsonObject().put("errorCount", 2)));
+  }
+
+  @Test
   void knownNsfsGetATitleWhenCreateOmitsDbTitle() {
     assertEquals("Kyber Design Elements", ImportDesign.defaultTitleForNewNsf("kyber.nsf"));
     assertEquals(

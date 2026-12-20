@@ -1,0 +1,156 @@
+﻿{
+    "mode":  "bulk_export_import_presence",
+    "compareMode":  "presence",
+    "kyberVersion":  "0.26.29",
+    "source":  "kyber_ref\\rt_ext_webservice.nsf",
+    "target":  "kyber_rt_bulk_rt_ext_webservice.nsf",
+    "sourceElements":  33,
+    "targetElements":  38,
+    "sourceTypes":  "xpagesresource=10, jar=6, xpage=5, javasource=3, webserviceconsumer=3, image=2, xspproperties=1, applicationproperties=1, agent=1, acl=1",
+    "matched":  33,
+    "dxlIdentical":  0,
+    "missingCount":  0,
+    "missingAbsentCount":  0,
+    "missingDupCount":  0,
+    "extraCount":  5,
+    "dxlChangedCount":  0,
+    "assertFailCount":  0,
+    "missing":  [
+                    [
+
+                    ]
+                ],
+    "missingAbsent":  {
+
+                      },
+    "missingDup":  {
+
+                   },
+    "extra":  [
+                  [
+                      "designnote|unid:0683227F43A54012C1258ED1005CBB71",
+                      "designnote|unid:C6D7CD8399D846A9C1258ED1005CBB82",
+                      "webcontent|META-INF/MANIFEST.MF",
+                      "xpagesresource|.settings/org.eclipse.core.resources.prefs",
+                      "xpagesresource|Local/plugin/Activator.java"
+                  ]
+              ],
+    "dxlChanged":  [
+                       [
+
+                       ]
+                   ],
+    "assertFail":  [
+                       [
+
+                       ]
+                   ],
+    "importFailed":  0,
+    "importImported":  33,
+    "importFailSamples":  [
+
+                          ],
+    "framesetChecked":  0,
+    "byType":  {
+                   "image":  {
+                                 "matched":  2,
+                                 "dxl_identical":  0,
+                                 "missing":  0,
+                                 "extra":  0,
+                                 "dxl_changed":  0,
+                                 "assert_fail":  0
+                             },
+                   "xspproperties":  {
+                                         "matched":  1,
+                                         "dxl_identical":  0,
+                                         "missing":  0,
+                                         "extra":  0,
+                                         "dxl_changed":  0,
+                                         "assert_fail":  0
+                                     },
+                   "xpage":  {
+                                 "matched":  5,
+                                 "dxl_identical":  0,
+                                 "missing":  0,
+                                 "extra":  0,
+                                 "dxl_changed":  0,
+                                 "assert_fail":  0
+                             },
+                   "designnote":  {
+                                      "matched":  0,
+                                      "dxl_identical":  0,
+                                      "missing":  0,
+                                      "extra":  2,
+                                      "dxl_changed":  0,
+                                      "assert_fail":  0
+                                  },
+                   "jar":  {
+                               "matched":  6,
+                               "dxl_identical":  0,
+                               "missing":  0,
+                               "extra":  0,
+                               "dxl_changed":  0,
+                               "assert_fail":  0
+                           },
+                   "javasource":  {
+                                      "matched":  3,
+                                      "dxl_identical":  0,
+                                      "missing":  0,
+                                      "extra":  0,
+                                      "dxl_changed":  0,
+                                      "assert_fail":  0
+                                  },
+                   "xpagesresource":  {
+                                          "matched":  10,
+                                          "dxl_identical":  0,
+                                          "missing":  0,
+                                          "extra":  2,
+                                          "dxl_changed":  0,
+                                          "assert_fail":  0
+                                      },
+                   "agent":  {
+                                 "matched":  1,
+                                 "dxl_identical":  0,
+                                 "missing":  0,
+                                 "extra":  0,
+                                 "dxl_changed":  0,
+                                 "assert_fail":  0
+                             },
+                   "webcontent":  {
+                                      "matched":  0,
+                                      "dxl_identical":  0,
+                                      "missing":  0,
+                                      "extra":  1,
+                                      "dxl_changed":  0,
+                                      "assert_fail":  0
+                                  },
+                   "applicationproperties":  {
+                                                 "matched":  1,
+                                                 "dxl_identical":  0,
+                                                 "missing":  0,
+                                                 "extra":  0,
+                                                 "dxl_changed":  0,
+                                                 "assert_fail":  0
+                                             },
+                   "webserviceconsumer":  {
+                                              "matched":  3,
+                                              "dxl_identical":  0,
+                                              "missing":  0,
+                                              "extra":  0,
+                                              "dxl_changed":  0,
+                                              "assert_fail":  0
+                                          },
+                   "acl":  {
+                               "matched":  1,
+                               "dxl_identical":  0,
+                               "missing":  0,
+                               "extra":  0,
+                               "dxl_changed":  0,
+                               "assert_fail":  0
+                           }
+               },
+    "typedSpotCheck":  [
+
+                       ],
+    "seconds":  4
+}

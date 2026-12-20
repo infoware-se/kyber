@@ -314,6 +314,12 @@ class OpenApiDesignSpecTest {
     assertNotNull(putProps.getJsonObject("failed"));
     assertNotNull(putProps.getJsonObject("partial"));
     assertNotNull(putProps.getJsonObject("results"));
+    assertNotNull(putProps.getJsonObject("compile"));
+    assertNotNull(putProps.getJsonObject("importerLog"));
+    assertNotNull(putProps.getJsonObject("hideVariantStaged"));
+    assertNotNull(putProps.getJsonObject("sameTitleStaged"));
+    assertNotNull(putProps.getJsonObject("deduped"));
+    assertNotNull(putProps.getJsonObject("dedupedCount"));
     assertFalse(putProps.containsKey("lotusscript"));
     assertFalse(putProps.containsKey("log"));
     JsonObject resultRow =

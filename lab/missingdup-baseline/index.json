@@ -1,0 +1,1001 @@
+[
+    {
+        "nsf":  "kyber_ref\\rt_ntf_activity.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_activity.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_admin4.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_admin4.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_admincentral.nsf",
+        "missingDupCount":  1,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_admincentral.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_adminq.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_adminq.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_adpwsync.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_adpwsync.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_alog4.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_alog4.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_archlg50.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_archlg50.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_autcat.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_autcat.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_autosave.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_autosave.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_autoupdate.nsf",
+        "missingDupCount":  1,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_autoupdate.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_billing.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_billing.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_bookmark.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_bookmark.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_busytime.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_busytime.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_cache.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_cache.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_catalog.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_catalog.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_certlog.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_certlog.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_certpub.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_certpub.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_certstore.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_certstore.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_cldbdir4.nsf",
+        "missingDupCount":  1,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_cldbdir4.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_clusta4.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_clusta4.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_comparedbs.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_comparedbs.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_cscancfg.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_cscancfg.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_cscanlog.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_cscanlog.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_cscanquarantine.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_cscanquarantine.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_da.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_da.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_DAOSsnap.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_DAOSsnap.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_dba4.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_dba4.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_dbdirman.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_dbdirman.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_dblib4.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_dblib4.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_ddm.nsf",
+        "missingDupCount":  1,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_ddm.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_decomsrv.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_decomsrv.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_decsadm.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_decsadm.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_defaultdesigns.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_defaultdesigns.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_designsynopsis.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_designsynopsis.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_dircat5.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_dircat5.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_discussion145.nsf",
+        "missingDupCount":  2,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_discussion145.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_doclbm7.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_doclbm7.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_doclbs7.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_doclbs7.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_doclbw7.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_doclbw7.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_doladmin.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_doladmin.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_dolres.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_dolres.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_domadmin.nsf",
+        "missingDupCount":  1,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_domadmin.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_domcfg5.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_domcfg5.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_dominobackup.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_dominobackup.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_dominoblog.nsf",
+        "missingDupCount":  6,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_dominoblog.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_dominodla.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_dominodla.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_dominoiq.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_dominoiq.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_domlog.nsf",
+        "missingDupCount":  1,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_domlog.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_dsgnsyn.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_dsgnsyn.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_entitlementtrack.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_entitlementtrack.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_Forms9_x.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_Forms9_x.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_headline.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_headline.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_icl.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_icl.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_idpcat.nsf",
+        "missingDupCount":  3,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_idpcat.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_idvault.nsf",
+        "missingDupCount":  1,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_idvault.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_imapcl5.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_imapcl5.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_inetlockout.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_inetlockout.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_iwaredir.nsf",
+        "missingDupCount":  4,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_iwaredir.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_journal6.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_journal6.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_KeepAgents.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_KeepAgents.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_KeepConfig.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_KeepConfig.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_KeepOAuth.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_KeepOAuth.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_KeepSchemaBackup.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_KeepSchemaBackup.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_lndfr.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_lndfr.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_lndsutr.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_lndsutr.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_log.nsf",
+        "missingDupCount":  1,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_log.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_loga4.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_loga4.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_mail145.nsf",
+        "missingDupCount":  2,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_mail145.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_mailbox.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_mailbox.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_mailjrn.nsf",
+        "missingDupCount":  4,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_mailjrn.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_mtstore.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_mtstore.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_nntpcl6.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_nntpcl6.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_nntpdi50.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_nntpdi50.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_nntppost.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_nntppost.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_notebook145.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_notebook145.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_ntsync45.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_ntsync45.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_passkey.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_passkey.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_pernames.nsf",
+        "missingDupCount":  3,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_pernames.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_perweb50.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_perweb50.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_phonebook7.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_phonebook7.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_polcysyn.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_polcysyn.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_pubnames.nsf",
+        "missingDupCount":  1,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_pubnames.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_pubweb50.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_pubweb50.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_reports.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_reports.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_resrc145.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_resrc145.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_roamingdata.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_roamingdata.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_rss_generator.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_rss_generator.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_schema.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_schema.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_smupgrade.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_smupgrade.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_srchsite.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_srchsite.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_statrep5.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_statrep5.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_teamrm145.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_teamrm145.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_toolbox.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_toolbox.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_updatesite.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_updatesite.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_userlicenses.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_userlicenses.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_userreg.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_userreg.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_userstore.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_userstore.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ntf_websecuritystore.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ntf_websecuritystore.json"
+    },
+    {
+        "nsf":  "ias.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-ias.json"
+    },
+    {
+        "nsf":  "ias_servers.nsf",
+        "missingDupCount":  1,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-ias_servers.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ext_doclib8xl.nsf",
+        "missingDupCount":  4,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ext_doclib8xl.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ext_sbtplayground.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ext_sbtplayground.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ext_ToDo.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ext_ToDo.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ext_webservice.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ext_webservice.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ext_xpages.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ext_xpages.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ext_XPagesExt.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ext_XPagesExt.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ext_XPagesJDBC.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ext_XPagesJDBC.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ext_ActivitiVacation.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ext_ActivitiVacation.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ext_EmployeeReview.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ext_EmployeeReview.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_seed_applet_dc.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_seed_applet_dc.json"
+    },
+    {
+        "nsf":  "kyber_ref\\rt_ext_TodoBootstrap4.nsf",
+        "missingDupCount":  0,
+        "missingAbsentCount":  0,
+        "importFailed":  0,
+        "compareMode":  "presence",
+        "kyberVersion":  "0.26.29",
+        "sourceJson":  "ignore/roundtrip-bulk-rt_ext_TodoBootstrap4.json"
+    }
+]

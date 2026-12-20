@@ -3,7 +3,7 @@
   "info": {
     "title": "Kyber — Infoware REST API for design elements",
     "description": "Kyber — Infoware REST API for design elements. CRUD for Domino design elements via Domino REST API (/api/kyber-v1). Create/update accepts raw DXL (text/xml) or application/json whose dxl property is that DXL. The design comment is the comment attribute in the DXL. GET /export is the design export and PUT /import is the design import of all supported elements as DXL. The design import creates the NSF when the file is missing, after the server privilege Create databases & templates; per-type CRUD requires an existing database whose catalog category is KyberEnabled. POST /database and POST /database/fromTemplate create a missing NSF after Create databases & templates and set KyberEnabled. DELETE /database deletes an NSF that has catalog category KyberEnabled and needs Manager on that NSF. GET /databases lists databases this user can open whose catalog category is KyberEnabled. fileType defaults to database (1247). more is set when other databases of that type exist and those paths are not returned. A missing design note raises KeepExceptionNotFound (documented as 404; KEEP often maps it to HTTP 400). The first write to any NSF creates kyber.nsf without design templates when that file is missing, with the same usage text in About and Using, so templates can be added in Domino Designer. Starter DXL resolution: if kyber.nsf (or kyber.defaultNsf) exists, has catalog category KyberEnabled, and has the type (and kind when kinded), use the first match by case-insensitive alphabetical name; the database icon is not a template; otherwise embedded JAR /defaults/{type}.dxl.",
-    "version": "0.26.30"
+    "version": "0.26.31"
   },
   "servers": [
     {
@@ -993,7 +993,7 @@
                   "properties": {
                     "success": {
                       "type": "boolean",
-                      "description": "False when failed is greater than zero. HTTP remains 200; inspect success, partial, failed, and results."
+                      "description": "False when failed is greater than zero or compile.errorCount is greater than zero. HTTP remains 200; inspect success, partial, failed, compile, and results."
                     },
                     "partial": {
                       "type": "boolean",
@@ -1021,9 +1021,37 @@
                       "type": "integer",
                       "description": "Elements that were not applied. success is false when this is greater than zero. Earlier elements in the same request stay written."
                     },
+                    "hideVariantStaged": {
+                      "type": "integer",
+                      "description": "Same-title hide variants staged under unique names during this request."
+                    },
+                    "sameTitleStaged": {
+                      "type": "integer",
+                      "description": "Same-title copies staged under unique names during this request."
+                    },
                     "aclApplied": {
                       "type": "boolean",
                       "description": "True when the import payload contained an ACL. A failed ACL stops the import."
+                    },
+                    "compile": {
+                      "type": "object",
+                      "description": "LotusScript compileAll result when compile ran. errorCount greater than zero makes success false.",
+                      "properties": {
+                        "errorCount": { "type": "integer" },
+                        "errors": { "type": "array", "items": { "type": "object" } }
+                      }
+                    },
+                    "importerLog": {
+                      "type": "string",
+                      "description": "Truncated Domino DXL importer log when the importer produced one."
+                    },
+                    "deduped": {
+                      "type": "array",
+                      "description": "Empty same-title shells dropped by ExactTitleDedupFix.",
+                      "items": { "type": "object" }
+                    },
+                    "dedupedCount": {
+                      "type": "integer"
                     },
                     "results": {
                       "type": "array",
@@ -1034,7 +1062,8 @@
                           "success": { "type": "boolean" },
                           "type": { "type": "string" },
                           "name": { "type": "string" },
-                          "message": { "type": "string" }
+                          "message": { "type": "string" },
+                          "signWarning": { "type": "string" }
                         }
                       }
                     }

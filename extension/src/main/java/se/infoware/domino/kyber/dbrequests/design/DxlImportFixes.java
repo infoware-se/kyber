@@ -42,6 +42,7 @@ final class DxlImportFixes {
   static {
     Map<String, Set<String>> fixes = new LinkedHashMap<>();
     fixes.put("frameset_columns_rows", Set.of("frameset"));
+    fixes.put("frameset_client_hide", Set.of("frameset"));
     REGISTERED_FIXES = Map.copyOf(fixes);
 
     Map<String, Set<String>> prepare = new LinkedHashMap<>();
@@ -58,6 +59,7 @@ final class DxlImportFixes {
     batch.put("image_fileresource_soft_name", Set.of("image", "fileresource"));
     batch.put("paren_soft_name", Set.of("view", "folder", "form", "subform"));
     batch.put("hide_client_variant", Set.copyOf(HideVariantFix.TYPES));
+    batch.put("same_title_dup", Set.of("*"));
     BATCH_PREP_FIXES = Map.copyOf(batch);
   }
 
@@ -94,18 +96,20 @@ final class DxlImportFixes {
     return false;
   }
 
-  /** Run every registered post-import fix that matches {@code type}. */
-  static void afterImport(Database db, String type, String name, String dxl) {
+  /**
+   * Run every registered post-import fix that matches {@code type}.
+   *
+   * @return warning from the fix, or {@code null} when nothing failed
+   */
+  static String afterImport(Database db, String type, String name, String dxl) {
     if (db == null || dxl == null || dxl.isBlank()) {
-      return;
+      return null;
     }
     String t = type == null ? "" : DesignBulkTypes.normalize(type);
-    switch (t) {
+    return switch (t) {
       case "frameset" -> FramesetDxlFix.applyAfterImport(db, name, dxl);
-      default -> {
-        // No post-import fix for this type yet.
-      }
-    }
+      default -> null;
+    };
   }
 
   /** Types that currently have a {@link #afterImport} correction. */
@@ -138,7 +142,7 @@ final class DxlImportFixes {
   static String describe(String type) {
     return switch (type == null ? "" : type.toLowerCase(Locale.ROOT)) {
       case "frameset" ->
-          "Re-apply columns/rows from DXL onto FramesetLayout after Domino mis-builds $FrameSet";
+          "Re-apply columns/rows from DXL onto FramesetLayout after Domino mis-builds $FrameSet; restore $Flags client hide after the last REPLACE";
       default -> "";
     };
   }

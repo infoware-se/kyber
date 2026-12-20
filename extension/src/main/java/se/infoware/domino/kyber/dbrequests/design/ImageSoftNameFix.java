@@ -110,6 +110,28 @@ final class ImageSoftNameFix {
           }
         }
       }
+      boolean sameExactTitle = true;
+      String firstExact = null;
+      for (int i : idxs) {
+        String exact = exactNames.get(i);
+        if (exact == null || exact.isEmpty()) {
+          continue;
+        }
+        if (firstExact == null) {
+          firstExact = exact;
+        } else if (!firstExact.equals(exact)) {
+          sameExactTitle = false;
+          break;
+        }
+      }
+      if (sameExactTitle && !conflictsWithNsf) {
+        // Same exact title is not a soft-name collision. HideVariantFix and
+        // SameTitleDupFix own Notes/Web siblings and same-title copies.
+        if (firstExact != null && !firstExact.isEmpty()) {
+          softClaimed.putIfAbsent(key, firstExact);
+        }
+        continue;
+      }
       if (!multiInBatch && !conflictsWithNsf) {
         // Unique soft key and either absent in NSF or exact same title — normal upsert.
         if (!idxs.isEmpty()) {

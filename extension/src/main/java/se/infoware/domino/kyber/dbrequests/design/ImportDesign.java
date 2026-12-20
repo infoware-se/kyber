@@ -38,6 +38,11 @@ import se.infoware.domino.kyber.KyberLog;
  * <p>Optional query {@code dbTitle} sets the database title when the NSF is created (ignored if
  * the NSF already exists). Do not use {@code title} — KEEP may populate that from the bootstrap DB.
  *
+ * <p>Optional query {@code compile} defaults to true. Chunked clients pass {@code compile=false}
+ * until the last chunk so {@code compileAll} runs once. Empty import and an import where every
+ * element failed skip {@code compileAll}. Top-level {@code success} is false when {@code failed}
+ * is greater than zero or {@code compile.errorCount} is greater than zero.
+ *
  * <p>On create of {@code kyber.nsf}, the ACL matches that database: {@code -Default-} and
  * {@code Anonymous} have no access, {@code OtherDomainServers} has no access, and
  * {@code LocalKeepAdmins}, {@code LocalDomainAdmins}, and {@code LocalDomainServers} are Manager.
@@ -105,9 +110,9 @@ public class ImportDesign extends KyberRequest {
       if (!isDefaultNsfPath(target) && elements.isEmpty()) {
         BlankApplication.ensure(session, db);
       }
-      if (XPagesProject.requiredForElements(elements)) {
-        XPagesProject.ensure(session, db);
-      }
+      // Non-empty import is the source of truth for XPages project files.
+      // XPagesProject.ensure() create-if-absent plus dedupeNamed would drop extra
+      // .classpath copies from the source NSF before SameTitleDupFix can stage them.
     } else {
       DesignCatalog.require(db);
     }
@@ -159,18 +164,21 @@ public class ImportDesign extends KyberRequest {
     ExactTitleDedupFix.Result exactDedup =
         ExactTitleDedupFix.prepare(DesignElementImport.sortForImport(elements));
     List<JsonObject> ordered =
-        HideVariantFix.prepareBatch(
-            ParenSoftNameFix.prepareBatch(
-                ImageSoftNameFix.prepareBatch(
-                    AliasCollisionFix.prepareBatch(
-                        exactDedup.elements, AliasCollisionFix.claimsFrom(db, importTypes)),
-                    softImages || softFiles
-                        ? ImageSoftNameFix.softClaimsFrom(db, softImages, softFiles)
-                        : Map.of()),
-                softParens ? ParenSoftNameFix.softClaimsFrom(db, importTypes) : Map.of()),
-            hideVariants ? HideVariantFix.hideClaimsFrom(db, importTypes) : Map.of());
+        SameTitleDupFix.prepareBatch(
+            HideVariantFix.prepareBatch(
+                ParenSoftNameFix.prepareBatch(
+                    ImageSoftNameFix.prepareBatch(
+                        AliasCollisionFix.prepareBatch(
+                            exactDedup.elements, AliasCollisionFix.claimsFrom(db, importTypes)),
+                        softImages || softFiles
+                            ? ImageSoftNameFix.softClaimsFrom(db, softImages, softFiles)
+                            : Map.of()),
+                    softParens ? ParenSoftNameFix.softClaimsFrom(db, importTypes) : Map.of()),
+                hideVariants ? HideVariantFix.hideClaimsFrom(db, importTypes) : Map.of()),
+            SameTitleDupFix.claimsFrom(db));
     int hideVariantStaged = 0;
     int hideVariantCandidates = 0;
+    int sameTitleStaged = 0;
     for (JsonObject el : ordered) {
       if (el == null) {
         continue;
@@ -181,6 +189,9 @@ public class ImportDesign extends KyberRequest {
       if (HideVariantFix.needsFinalize(el)) {
         hideVariantStaged++;
       }
+      if (SameTitleDupFix.needsFinalize(el)) {
+        sameTitleStaged++;
+      }
     }
     KyberLog.info(
         LOG,
@@ -188,6 +199,8 @@ public class ImportDesign extends KyberRequest {
             + hideVariantCandidates
             + " staged="
             + hideVariantStaged
+            + " sameTitleStaged="
+            + sameTitleStaged
             + " nsf="
             + KyberLog.nsf(db));
     JsonArray results = new JsonArray();
@@ -202,6 +215,8 @@ public class ImportDesign extends KyberRequest {
     List<Integer> parenFinalizeResultIdx = new ArrayList<>();
     List<JsonObject> hideFinalize = new ArrayList<>();
     List<Integer> hideFinalizeResultIdx = new ArrayList<>();
+    List<JsonObject> sameTitleFinalize = new ArrayList<>();
+    List<Integer> sameTitleFinalizeResultIdx = new ArrayList<>();
     for (JsonObject el : ordered) {
       String type = el.getString("type", "");
       String dxl = el.getString("dxl", "");
@@ -218,30 +233,45 @@ public class ImportDesign extends KyberRequest {
               DesignElementImport.deleteOne(db, type, el.getString("name"));
         } else {
           // Staged soft-name / hide-variant notes must CREATE: UPSERT matches by title and
-          // replaces the sibling.
-          DxlDesignPatch.Mode mode =
-              ParenSoftNameFix.needsFinalize(el) || HideVariantFix.needsFinalize(el)
-                  ? DxlDesignPatch.Mode.CREATE
-                  : DxlDesignPatch.Mode.UPSERT;
-          one =
-              DesignElementImport.importOne(
-                  importer,
-                  db,
-                  type,
-                  dxl,
-                  session,
-                  mode,
-                  el.getString("name"));
+          // replaces the sibling. Shared Actions CREATE under a staging name still hits
+          // $ACTIONS, so those extras stay on the element until clone finalize.
+          if (SameTitleDupFix.skipStagingImport(el)) {
+            one =
+                new JsonObject()
+                    .put("success", true)
+                    .put("type", type)
+                    .put("name", el.getString("name"))
+                    .put("staged", true);
+          } else {
+            DxlDesignPatch.Mode mode =
+                ParenSoftNameFix.needsFinalize(el)
+                        || HideVariantFix.needsFinalize(el)
+                        || SameTitleDupFix.needsFinalize(el)
+                    ? DxlDesignPatch.Mode.CREATE
+                    : DxlDesignPatch.Mode.UPSERT;
+            one =
+                DesignElementImport.importOne(
+                    importer,
+                    db,
+                    type,
+                    dxl,
+                    session,
+                    mode,
+                    el.getString("name"));
+          }
           // Hide/paren staging also set a final-name marker; do not let image soft-name
           // finalize rename those notes before their own delayed finalize runs.
-          if (!HideVariantFix.needsFinalize(el) && !ParenSoftNameFix.needsFinalize(el)) {
+          if (!HideVariantFix.needsFinalize(el)
+              && !ParenSoftNameFix.needsFinalize(el)
+              && !SameTitleDupFix.needsFinalize(el)) {
             ImageSoftNameFix.finalizeIfStaged(db, el);
           }
           String finalName = el.getString(ImageSoftNameFix.FINAL_NAME);
           if (finalName != null
               && !finalName.isBlank()
               && !HideVariantFix.needsFinalize(el)
-              && !ParenSoftNameFix.needsFinalize(el)) {
+              && !ParenSoftNameFix.needsFinalize(el)
+              && !SameTitleDupFix.needsFinalize(el)) {
             one.put("name", finalName);
           }
           if (ParenSoftNameFix.needsFinalize(el)) {
@@ -250,6 +280,9 @@ public class ImportDesign extends KyberRequest {
           } else if (HideVariantFix.needsFinalize(el)) {
             hideFinalize.add(el);
             hideFinalizeResultIdx.add(results.size());
+          } else if (SameTitleDupFix.needsFinalize(el)) {
+            sameTitleFinalize.add(el);
+            sameTitleFinalizeResultIdx.add(results.size());
           }
         }
         results.add(one);
@@ -379,6 +412,45 @@ public class ImportDesign extends KyberRequest {
         }
       }
     }
+    for (int i = 0; i < sameTitleFinalize.size(); i++) {
+      JsonObject el = sameTitleFinalize.get(i);
+      try {
+        SameTitleDupFix.finalizeIfStaged(importer, db, el);
+        String finalName = el.getString(SameTitleDupFix.FINAL_NAME);
+        if (finalName != null && !finalName.isBlank()) {
+          int ri = sameTitleFinalizeResultIdx.get(i);
+          if (ri >= 0 && ri < results.size()) {
+            results.getJsonObject(ri).put("name", finalName);
+          }
+        }
+      } catch (Exception e) {
+        failed++;
+        ok = Math.max(0, ok - 1);
+        String message = e.getMessage() == null ? e.toString() : e.getMessage();
+        KyberLog.warn(
+            LOG,
+            "import same-title finalize failed nsf="
+                + target
+                + " type="
+                + el.getString("type", "")
+                + " name="
+                + el.getString("name", "")
+                + " → "
+                + el.getString(SameTitleDupFix.FINAL_NAME, "")
+                + " "
+                + message);
+        int ri = sameTitleFinalizeResultIdx.get(i);
+        if (ri >= 0 && ri < results.size()) {
+          results.set(
+              ri,
+              new JsonObject()
+                  .put("success", false)
+                  .put("type", el.getString("type", ""))
+                  .put("name", el.getString("name"))
+                  .put("message", message));
+        }
+      }
+    }
 
     if (hasAcl && aclError != null) {
       throw new KeepExceptionWrongDataRequest("ACL import failed: " + aclError);
@@ -419,7 +491,7 @@ public class ImportDesign extends KyberRequest {
     // Chunked clients pass compile=false until the last chunk: NSF-wide compileAll after
     // every chunk has returned Invalid memory access on large mail templates.
     JsonObject compileResult = DesignLotusScriptCompile.emptyResult();
-    if (compile && (created || ok > 0 || failed > 0)) {
+    if (compile && (created || ok > 0)) {
       try {
         compileResult = DesignLotusScriptCompile.compileAll(db);
       } catch (Exception e) {
@@ -441,7 +513,7 @@ public class ImportDesign extends KyberRequest {
     JsonObject out =
         ReplicaIds.put(
                 new JsonObject()
-                    .put("success", failed == 0)
+                    .put("success", importSucceeded(failed, compileResult))
                     .put("partial", isPartial(ok, failed))
                     .put("created", created)
                     .put("nsfPath", target),
@@ -449,6 +521,7 @@ public class ImportDesign extends KyberRequest {
             .put("imported", ok)
             .put("failed", failed)
             .put("hideVariantStaged", hideVariantStaged)
+            .put("sameTitleStaged", sameTitleStaged)
             .put("aclApplied", hasAcl)
             .put("results", results)
             .put("compile", compileResult);
@@ -466,7 +539,7 @@ public class ImportDesign extends KyberRequest {
     if (created && title != null) {
       out.put("dbTitle", title);
     }
-    if (failed == 0) {
+    if (importSucceeded(failed, compileResult)) {
       KyberLog.info(
           LOG,
           "import ok nsf="
@@ -487,7 +560,9 @@ public class ImportDesign extends KyberRequest {
               + " imported="
               + ok
               + " failed="
-              + failed);
+              + failed
+              + " compileErrors="
+              + compileErrorCount(compileResult));
     }
     request.emit(out);
     } finally {
@@ -501,6 +576,19 @@ public class ImportDesign extends KyberRequest {
    */
   static boolean isPartial(int imported, int failed) {
     return imported > 0 && failed > 0;
+  }
+
+  /** Top-level success requires every element write and a clean compile when compile ran. */
+  static boolean importSucceeded(int failed, JsonObject compileResult) {
+    return failed == 0 && compileErrorCount(compileResult) == 0;
+  }
+
+  static int compileErrorCount(JsonObject compileResult) {
+    if (compileResult == null) {
+      return 0;
+    }
+    Integer n = compileResult.getInteger("errorCount");
+    return n == null ? 0 : n;
   }
 
   static String truncateLog(String log, int max) {

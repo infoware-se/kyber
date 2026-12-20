@@ -52,7 +52,8 @@ final class DesignDiff {
           "conflictaction",
           "onclick",
           "javascript",
-          "alias=name");
+          "alias=name",
+          "readingorder");
 
   private static final int MAX_LINES = 2000;
   private static final int HUNK_CONTEXT = 2;
@@ -90,7 +91,7 @@ final class DesignDiff {
               + "noquery|path|formatnoteid|codepath|maintenanceversion|version|sign|summary|"
               + "conflictaction|prevtype|nexttype|afterparcount|aftercontainercount|"
               + "afterbegincount|rightmargin|repeat|controlbgcolor|headerbgcolor|marginbgcolor|"
-              + "dbid|percentused|numberofdocuments|diskspace|odsversion)=(['\"])[^'\"]*\\2");
+              + "dbid|percentused|numberofdocuments|diskspace|odsversion|maxid)=(['\"])[^'\"]*\\2");
   /** Designer session noise only — not {@code $Flags}/{@code $Readers}/{@code $LANGUAGE}. */
   private static final Pattern VOLATILE_ITEM_IDENTITY =
       Pattern.compile(
@@ -259,6 +260,11 @@ final class DesignDiff {
   private static final Pattern EMPTY_PAR =
       Pattern.compile("(?is)<par\\b[^>]*>\\s*(?:<run\\b[^>]*>\\s*</run>)?\\s*</par>");
   private static final Pattern EMPTY_RUN = Pattern.compile("(?is)<run\\b[^>]*>\\s*</run>");
+  /** RTL forms: Domino wraps bare punctuation in {@code <run readingorder='righttoleft'>}. */
+  private static final Pattern RUN_WITH_ATTRS =
+      Pattern.compile("(?is)<run\\b([^>]*)>(.*?)</run>");
+  private static final Pattern READINGORDER_ATTR =
+      Pattern.compile("(?i)\\s+readingorder=(['\"])[^'\"]*\\1");
   private static final Pattern EMPTY_RAWITEM_ITEM =
       Pattern.compile(
           "(?is)<item\\b[^>]*>\\s*<rawitemdata\\s*/>\\s*</item>|"
@@ -720,6 +726,7 @@ final class DesignDiff {
     s = HTMLID_ATTR.matcher(s).replaceAll("");
     s = CLIENT_DROPPED_JS.matcher(s).replaceAll("");
     s = BREAK_TAG.matcher(s).replaceAll("");
+    s = unwrapReadingOrderOnlyRuns(s);
     s = EMPTY_PAR_SELF.matcher(s).replaceAll("");
     s = EMPTY_PAR.matcher(s).replaceAll("");
     s = EMPTY_RUN.matcher(s).replaceAll("");
@@ -775,6 +782,31 @@ final class DesignDiff {
       } else {
         m.appendReplacement(sb, Matcher.quoteReplacement(" flags=" + q + kept + q));
       }
+    }
+    m.appendTail(sb);
+    return sb.toString();
+  }
+
+  /**
+   * Unwrap {@code <run>} tags whose only attribute is {@code readingorder}. Arabic forms such as
+   * iwaredir {@code UltraliteStylesheet} gain that wrap on export after import.
+   */
+  static String unwrapReadingOrderOnlyRuns(String dxl) {
+    if (dxl == null || dxl.isEmpty()) {
+      return dxl;
+    }
+    Matcher m = RUN_WITH_ATTRS.matcher(dxl);
+    StringBuffer sb = new StringBuffer(dxl.length());
+    while (m.find()) {
+      String attrs = m.group(1) == null ? "" : m.group(1);
+      if (attrs.toLowerCase(Locale.ROOT).contains("readingorder")) {
+        String rest = READINGORDER_ATTR.matcher(attrs).replaceAll("").trim();
+        if (rest.isEmpty()) {
+          m.appendReplacement(sb, Matcher.quoteReplacement(m.group(2)));
+          continue;
+        }
+      }
+      m.appendReplacement(sb, Matcher.quoteReplacement(m.group(0)));
     }
     m.appendTail(sb);
     return sb.toString();

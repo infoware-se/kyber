@@ -24,10 +24,11 @@
   inconsistent data). Default skips them — not Kyber DXL gaps.
 
 .PARAMETER SkipCompleted
-  Skip NSF when ignore/roundtrip-bulk-<name>.json already has matching compareMode
-  and is clean (importFailed=0, assertFail=0, and for presence/full missingAbsent=0).
-  After each child smoke, OutJson must be rewritten by that job (mtime + compareMode);
-  a leftover file from an earlier run is treated as a fail, not as this NSF's result.
+  Skip NSF when ignore/roundtrip-bulk-<name>.json already has matching compareMode,
+  kyberVersion, and installed JAR SHA256, and is clean (importFailed=0, assertFail=0,
+  and for presence/full missingAbsent=0). After each child smoke, OutJson must be
+  rewritten by that job (mtime + compareMode); a leftover file from an earlier run
+  is treated as a fail, not as this NSF's result.
 #>
 param(
   [switch]$SkipCertificateCheck,
@@ -48,14 +49,31 @@ param(
   # Passed to every smoke when set (pins one known-good JSON for a small/debug run).
   [string]$MissingDupBaselineJson = "",
   # Directory of prior smoke JSON; each NSF gets roundtrip-bulk-<name>.json when present.
-  # When omitted, uses ignore/missingdup-baseline if that directory exists.
+  # When omitted, uses lab/missingdup-baseline, then ignore/missingdup-baseline.
   [string]$MissingDupBaselineDir = ""
 )
 
 $ErrorActionPreference = "Continue"
 $RepoRoot = Split-Path $PSScriptRoot -Parent
 if ($Parallel -lt 1) { $Parallel = 1 }
-$seedMissingDupDir = Join-Path $RepoRoot "ignore\missingdup-baseline"
+$script:KyberPomVersion = $null
+$pomPath = Join-Path $RepoRoot "extension\pom.xml"
+if (Test-Path $pomPath) {
+  $pomVer = Select-String -Path $pomPath -Pattern '<version>([^<]+)</version>' | Select-Object -First 1
+  if ($pomVer) { $script:KyberPomVersion = $pomVer.Matches.Groups[1].Value }
+}
+$script:KyberJarSha256 = $null
+$drapiHome = $env:DRAPI_HOME
+if ($drapiHome) {
+  $installedJar = Join-Path $drapiHome "libs\infoware-kyber.jar"
+  if (Test-Path -LiteralPath $installedJar) {
+    $script:KyberJarSha256 = (Get-FileHash -LiteralPath $installedJar -Algorithm SHA256).Hash
+  }
+}
+$seedMissingDupDir = Join-Path $RepoRoot "lab\missingdup-baseline"
+if (-not (Test-Path -LiteralPath $seedMissingDupDir)) {
+  $seedMissingDupDir = Join-Path $RepoRoot "ignore\missingdup-baseline"
+}
 if (
   [string]::IsNullOrWhiteSpace($MissingDupBaselineDir) -and
   [string]::IsNullOrWhiteSpace($MissingDupBaselineJson) -and
@@ -167,9 +185,17 @@ if (-not $IncludeBrokenDominoNtf) {
 function Test-PriorResultClean($prior, [string]$Mode) {
   if ($null -eq $prior) { return $false }
   if ([string]$prior.compareMode -ne $Mode) { return $false }
+  if ($script:KyberPomVersion -and [string]$prior.kyberVersion -ne $script:KyberPomVersion) {
+    return $false
+  }
+  if ($script:KyberJarSha256) {
+    if (-not $prior.kyberJarSha256 -or [string]$prior.kyberJarSha256 -ne $script:KyberJarSha256) {
+      return $false
+    }
+  }
   if ([int]$prior.importFailed -gt 0) { return $false }
-  # Frameset size assert + normalized DXL identity are the full-mode clean gate.
-  if ($Mode -eq "full" -and [int]$prior.assertFailCount -gt 0) { return $false }
+  # Frameset size assert is a clean gate for presence and full.
+  if ($Mode -ne "import" -and [int]$prior.assertFailCount -gt 0) { return $false }
   if ($Mode -eq "full" -and $null -ne $prior.dxlChangedCount -and [int]$prior.dxlChangedCount -gt 0) {
     return $false
   }

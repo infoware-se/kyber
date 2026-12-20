@@ -130,6 +130,11 @@ final class DesignElementLookup {
           exportDoc(exporter, db.getDesign().getOutline(n).map(DesignElement::getDocument));
       case "frameset" -> {
         try {
+          Optional<com.hcl.domino.design.Frameset> found =
+              FramesetDxlFix.findImported(db, n, "<frameset name='" + n + "'/>");
+          if (found.isPresent()) {
+            yield exportDoc(exporter, Optional.of(found.get().getDocument()));
+          }
           yield exportDoc(
               exporter, db.getDesign().getFrameset(n).map(DesignElement::getDocument));
         } catch (RuntimeException e) {

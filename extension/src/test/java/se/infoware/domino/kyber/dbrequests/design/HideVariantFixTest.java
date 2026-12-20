@@ -110,6 +110,28 @@ class HideVariantFixTest {
   }
 
   @Test
+  void prepareBatchStagesImageHidePair() {
+    JsonObject notes =
+        new JsonObject()
+            .put("type", "image")
+            .put(
+                "dxl",
+                "<imageresource name='$PlusMinus.gif' hide='web'><gif>aa</gif></imageresource>");
+    JsonObject web =
+        new JsonObject()
+            .put("type", "image")
+            .put(
+                "dxl",
+                "<imageresource name='$PlusMinus.gif' hide='notes'><gif>bb</gif></imageresource>");
+    List<JsonObject> imaged = ImageSoftNameFix.prepareBatch(List.of(notes, web), Map.of());
+    List<JsonObject> out = HideVariantFix.prepareBatch(imaged, Map.of());
+    assertNull(out.get(0).getString(HideVariantFix.FINAL_NAME));
+    assertEquals("$PlusMinus.gif", DesignDxl.designName(out.get(0).getString("dxl")));
+    assertEquals("$PlusMinus.gif", out.get(1).getString(HideVariantFix.FINAL_NAME));
+    assertTrue(DesignDxl.designName(out.get(1).getString("dxl")).startsWith("kyberhide"));
+  }
+
+  @Test
   void prepareBatchStagesViewHidePair() {
     JsonObject notes =
         new JsonObject()
@@ -123,6 +145,27 @@ class HideVariantFixTest {
     assertNull(out.get(0).getString(HideVariantFix.FINAL_NAME));
     assertEquals("All", out.get(1).getString(HideVariantFix.FINAL_NAME));
     assertTrue(DesignDxl.designName(out.get(1).getString("dxl")).startsWith("kyberhide"));
+  }
+
+  @Test
+  void prepareBatchLeavesWhenNsfOwnsSameHide() {
+    JsonObject incoming =
+        new JsonObject()
+            .put("type", "page")
+            .put("dxl", "<page name='$pgBridge' hide='web mobile'></page>");
+    Map<String, Set<String>> claimed = Map.of("page\0$pgBridge", Set.of("web mobile"));
+
+    List<JsonObject> out = HideVariantFix.prepareBatch(List.of(incoming), claimed);
+    assertNull(out.get(0).getString(HideVariantFix.FINAL_NAME));
+    assertEquals("$pgBridge", DesignDxl.designName(out.get(0).getString("dxl")));
+  }
+
+  @Test
+  void hideFromFlagsMatchesDxlClientTokens() {
+    assertEquals("web mobile", HideClient.hideFromFlags("w1"));
+    assertEquals(
+        HideVariantFix.hideKey("<page name='A' hide='web mobile'></page>"),
+        HideClient.hideFromFlags("w1"));
   }
 
   @Test
