@@ -495,7 +495,12 @@ final class SameTitleDupFix {
   }
 
   private static String stagingName(int seq, String finalName) {
-    return "kybersame" + seq + "x" + Integer.toHexString(finalName.hashCode());
+    String staging = "kybersame" + seq + "x" + Integer.toHexString(finalName.hashCode());
+    // CustomControls.isCustomControl requires $TITLE to end in .xsp.
+    if (finalName != null && finalName.toLowerCase(Locale.ROOT).endsWith(".xsp")) {
+      staging += ".xsp";
+    }
+    return staging;
   }
 
   private static String rootNameAttribute(String dxl) {

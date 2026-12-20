@@ -14,6 +14,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -550,6 +551,11 @@ final class HideVariantFix {
   }
 
   private static String stagingName(int seq, String finalName) {
-    return "kyberhide" + seq + "x" + Integer.toHexString(finalName.hashCode());
+    String staging = "kyberhide" + seq + "x" + Integer.toHexString(finalName.hashCode());
+    // CustomControls.isCustomControl requires $TITLE to end in .xsp.
+    if (finalName != null && finalName.toLowerCase(Locale.ROOT).endsWith(".xsp")) {
+      staging += ".xsp";
+    }
+    return staging;
   }
 }

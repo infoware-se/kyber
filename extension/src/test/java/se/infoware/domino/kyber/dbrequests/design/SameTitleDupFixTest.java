@@ -65,6 +65,23 @@ class SameTitleDupFixTest {
   }
 
   @Test
+  void prepareBatchKeepsXspSuffixOnCustomControlStagingName() {
+    JsonObject incoming =
+        new JsonObject()
+            .put("type", "customcontrol")
+            .put(
+                "dxl",
+                "<note class='form'><item name='$TITLE'><text>SmokeControl.xsp</text></item></note>");
+    Map<String, Integer> claimed = Map.of("customcontrol\0smokecontrol.xsp", 1);
+    List<JsonObject> out = SameTitleDupFix.prepareBatch(List.of(incoming), claimed);
+    String staging = out.get(0).getString("name");
+    assertTrue(staging.startsWith("kybersame"));
+    assertTrue(staging.endsWith(".xsp"));
+    assertEquals("SmokeControl.xsp", out.get(0).getString(SameTitleDupFix.FINAL_NAME));
+    assertEquals(staging, DesignDxl.designName(out.get(0).getString("dxl")));
+  }
+
+  @Test
   void prepareBatchStagesWhenNsfAlreadyHoldsTitle() {
     JsonObject incoming =
         new JsonObject()
