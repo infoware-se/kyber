@@ -59,17 +59,25 @@ final class DesignLotusScriptCompile {
     SharedActionsNotes.stream(db)
         .forEach(el -> compileOne(el, "sharedactions", SharedActionsNotes.nameOf(el), compiled, skipped, errors, done));
 
-    compileStream(db.getDesign().getAgents(), "agent", compiled, skipped, errors, done);
-    compileStream(db.getDesign().getForms(), "form", compiled, skipped, errors, done);
-    compileStream(db.getDesign().getSubforms(), "subform", compiled, skipped, errors, done);
-    compileStream(db.getDesign().getViews(), "view", compiled, skipped, errors, done);
-    compileStream(db.getDesign().getFolders(), "folder", compiled, skipped, errors, done);
-    compileStream(db.getDesign().getPages(), "page", compiled, skipped, errors, done);
-    compileStream(db.getDesign().getOutlines(), "outline", compiled, skipped, errors, done);
-    compileStream(db.getDesign().getFramesets(), "frameset", compiled, skipped, errors, done);
-    compileStream(db.getDesign().getSharedFields(), "sharedfield", compiled, skipped, errors, done);
+    DxlExporter exporter = DxlExportOptions.create(db);
+    compileStream(exporter, db.getDesign().getAgents(), "agent", compiled, skipped, errors, done);
+    compileStream(exporter, db.getDesign().getForms(), "form", compiled, skipped, errors, done);
+    compileStream(exporter, db.getDesign().getSubforms(), "subform", compiled, skipped, errors, done);
+    compileStream(exporter, db.getDesign().getViews(), "view", compiled, skipped, errors, done);
+    compileStream(exporter, db.getDesign().getFolders(), "folder", compiled, skipped, errors, done);
+    compileStream(exporter, db.getDesign().getPages(), "page", compiled, skipped, errors, done);
+    compileStream(exporter, db.getDesign().getOutlines(), "outline", compiled, skipped, errors, done);
+    compileStream(exporter, db.getDesign().getFramesets(), "frameset", compiled, skipped, errors, done);
     compileStream(
-        db.getDesign().getSharedColumns(), "sharedcolumn", compiled, skipped, errors, done);
+        exporter, db.getDesign().getSharedFields(), "sharedfield", compiled, skipped, errors, done);
+    compileStream(
+        exporter,
+        db.getDesign().getSharedColumns(),
+        "sharedcolumn",
+        compiled,
+        skipped,
+        errors,
+        done);
 
     return new JsonObject()
         .put("compiledCount", compiled.size())
@@ -205,6 +213,7 @@ final class DesignLotusScriptCompile {
   }
 
   private static void compileStream(
+      DxlExporter exporter,
       Stream<? extends DesignElement> stream,
       String type,
       JsonArray compiled,
@@ -233,11 +242,58 @@ final class DesignLotusScriptCompile {
     }
     for (DesignElement el : list) {
       try {
-        compileOne(el, type, titleOf(el), compiled, skipped, errors, done);
+        String title = titleOf(el);
+        if (!shouldCompileLotusScript(exporter, el, type)) {
+          skipNotLotusScript(type, title, skipped, done);
+          continue;
+        }
+        compileOne(el, type, title, compiled, skipped, errors, done);
       } catch (RuntimeException skippedEl) {
         // keep compiling other elements
       }
     }
+  }
+
+  /**
+   * Formula, simple-action, and Java agents throw {@code Note item not found (0x222)} from {@code
+   * compileLotusScript}. Shared fields without LotusScript do the same. Per-element import already
+   * compiles only agents whose DXL contains {@code <lotusscript>}.
+   */
+  static boolean shouldCompileLotusScript(DxlExporter exporter, DesignElement el, String type) {
+    if (el == null) {
+      return false;
+    }
+    if (!"agent".equals(type) && !"sharedfield".equals(type) && !"sharedcolumn".equals(type)) {
+      return true;
+    }
+    try {
+      String dxl = exporter.exportDocument(el.getDocument());
+      if ("agent".equals(type)) {
+        return AgentKinds.LOTUSSCRIPT.equals(AgentKinds.detect(dxl));
+      }
+      return dxl != null && dxl.toLowerCase(Locale.ROOT).contains("<lotusscript");
+    } catch (Exception e) {
+      return false;
+    }
+  }
+
+  static boolean isLotusScriptAgentDxl(String dxl) {
+    return AgentKinds.LOTUSSCRIPT.equals(AgentKinds.detect(dxl));
+  }
+
+  private static void skipNotLotusScript(
+      String type, String title, JsonArray skipped, Set<String> done) {
+    String key = type + "|" + (title == null ? "" : title);
+    if (done.contains(key)) {
+      return;
+    }
+    JsonObject row = new JsonObject().put("type", type);
+    if (title != null && !title.isBlank()) {
+      row.put("name", title);
+    }
+    row.put("message", "not LotusScript");
+    skipped.add(row);
+    done.add(key);
   }
 
   /**

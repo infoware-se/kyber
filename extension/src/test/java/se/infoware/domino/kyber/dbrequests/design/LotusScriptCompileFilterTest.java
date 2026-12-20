@@ -23,4 +23,20 @@ class LotusScriptCompileFilterTest {
             "<scriptlibrary><code event='library'><javaproject><java name='A.java'>class A {}</java></javaproject></code></scriptlibrary>"));
     assertFalse(DesignLotusScriptCompile.isLotusScriptDxl(""));
   }
+
+  @Test
+  void onlyLotusScriptAgentsAreCompiled() {
+    assertTrue(
+        DesignLotusScriptCompile.isLotusScriptAgentDxl(
+            "<agent name='SmokeAgentLs'><code event='options'><lotusscript>Option Public</lotusscript></code></agent>"));
+    assertFalse(
+        DesignLotusScriptCompile.isLotusScriptAgentDxl(
+            "<agent name='SmokeAgentFormula'><code event='action'><formula>SELECT @All</formula></code></agent>"));
+    assertFalse(
+        DesignLotusScriptCompile.isLotusScriptAgentDxl(
+            "<agent name='SmokeAgentSimple'><code event='action'><simpleaction action='modifyfield'/></code></agent>"));
+    assertFalse(
+        DesignLotusScriptCompile.isLotusScriptAgentDxl(
+            "<agent name='SmokeAgentJava' agenttype='java'><javaproject/></agent>"));
+  }
 }
