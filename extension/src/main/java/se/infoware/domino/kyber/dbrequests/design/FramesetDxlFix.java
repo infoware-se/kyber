@@ -30,16 +30,26 @@ import se.infoware.domino.kyber.KyberLog;
  */
 final class FramesetDxlFix {
 
+  /** Allow {@code >} inside quoted attrs, e.g. {@code name='$fsLaunch>=190'}. */
+  private static final String TAG_INSIDE = "(?:[^>\"']|\"[^\"]*\"|'[^']*')*";
   private static final Pattern FRAMESET_OPEN =
-      Pattern.compile("<frameset\\b([^>]*)>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+      Pattern.compile(
+          "<frameset\\b(" + TAG_INSIDE + ")>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
   private static final Pattern EMPTY_FRAMESET =
       Pattern.compile(
-          "<frameset\\b([^>]*?)\\s*(?:/>|>\\s*</frameset>)",
+          "<frameset\\b(" + TAG_INSIDE + "?)\\s*(?:/>|>\\s*</frameset>)",
           Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
   private static final Pattern COLUMNS =
       Pattern.compile("\\bcolumns\\s*=\\s*['\"]([^'\"]*)['\"]", Pattern.CASE_INSENSITIVE);
   private static final Pattern ROWS =
       Pattern.compile("\\brows\\s*=\\s*['\"]([^'\"]*)['\"]", Pattern.CASE_INSENSITIVE);
+  private static final Pattern NEST_TOKEN =
+      Pattern.compile(
+          "(?is)</frameset\\s*>|<frameset\\b(?:"
+              + TAG_INSIDE
+              + ")(/?)>|</frame\\s*>|<frame\\b(?:"
+              + TAG_INSIDE
+              + ")(/?)>");
 
   private static final Logger LOG = KyberLog.of(FramesetDxlFix.class);
 
@@ -117,6 +127,12 @@ final class FramesetDxlFix {
         String warn = "frameset not resolved for size repair: " + name;
         KyberLog.warn(LOG, warn);
         return warn;
+      }
+      String liveDxl = exportDxl(db, found.get());
+      // JNX Frameset.save() flattens nested <frameset> children into siblings. Skip the
+      // size walk when export already has the DXL columns/rows; nest restore is a DXL REPLACE.
+      if (liveDxl != null && sizeFingerprint(liveDxl).equals(sizeFingerprint(dxl))) {
+        return null;
       }
       applyTo(found.get(), dxl);
       return null;
@@ -307,6 +323,58 @@ final class FramesetDxlFix {
     return Optional.empty();
   }
 
+  /** Same-title frameset notes, including Notes/Web/Mobile hide siblings. */
+  static int countByTitle(Database db, String name) {
+    if (db == null || name == null || name.isBlank()) {
+      return 0;
+    }
+    String want = name.trim();
+    int n = 0;
+    try {
+      var it = db.getDesign().getFramesets().iterator();
+      while (true) {
+        Frameset fs;
+        try {
+          if (!it.hasNext()) {
+            break;
+          }
+          fs = it.next();
+        } catch (RuntimeException skipped) {
+          continue;
+        }
+        if (fs != null && titleMatches(fs.getTitle(), want)) {
+          n++;
+        }
+      }
+    } catch (RuntimeException ignored) {
+      return n;
+    }
+    return n;
+  }
+
+  /**
+   * Minimal DXL used to resolve a live frameset by title and optional {@code hide=}. {@code hide}
+   * {@code null} omits the attribute so a unique title can still match.
+   */
+  static String hintDxl(String name, String hide) {
+    String n = name == null ? "" : name.trim();
+    StringBuilder out = new StringBuilder("<frameset name=");
+    out.append(quoteAttr(n));
+    if (hide != null) {
+      out.append(" hide=").append(quoteAttr(HideClient.normalizeHide(hide)));
+    }
+    out.append("/>");
+    return out.toString();
+  }
+
+  private static String quoteAttr(String value) {
+    String v = value == null ? "" : value;
+    if (v.indexOf('\'') >= 0 && v.indexOf('"') < 0) {
+      return "\"" + v + "\"";
+    }
+    return "'" + v.replace("'", "") + "'";
+  }
+
   /**
    * Domino DXL import drops frameset {@code hide='mobile'} (ias_servers {@code $ViewFrameset}).
    * Re-apply {@code $Flags} client bits from the incoming DXL after the last REPLACE.
@@ -352,6 +420,62 @@ final class FramesetDxlFix {
       KyberLog.warn(LOG, warn);
       return warn;
     }
+  }
+
+  static String sizeFingerprint(String dxl) {
+    if (dxl == null || dxl.isBlank()) {
+      return "";
+    }
+    StringBuilder out = new StringBuilder();
+    for (SizeList list : sizeListsFromDxl(dxl)) {
+      if (out.length() > 0) {
+        out.append('|');
+      }
+      out.append(list.columns() ? "c:" : "r:");
+      for (int i = 0; i < list.sizes().size(); i++) {
+        if (i > 0) {
+          out.append(' ');
+        }
+        Size size = list.sizes().get(i);
+        out.append(size.value());
+        out.append(
+            switch (size.unit()) {
+              case PIXELS -> "px";
+              case PERCENTAGE -> "%";
+              default -> "";
+            });
+      }
+    }
+    return out.toString();
+  }
+
+  /**
+   * Nesting of {@code frameset}/{@code frame} tags, ignoring attributes. Flattened Domino export
+   * turns a nested {@code <frameset>…</frameset>} into {@code <frameset/>} plus sibling frames.
+   */
+  static String nestShape(String dxl) {
+    if (dxl == null || dxl.isBlank()) {
+      return "";
+    }
+    StringBuilder out = new StringBuilder();
+    Matcher m = NEST_TOKEN.matcher(dxl);
+    while (m.find()) {
+      String token = m.group();
+      if (token.regionMatches(true, 0, "</frameset", 0, 10)) {
+        out.append('}');
+      } else if (token.regionMatches(true, 0, "<frameset", 0, 9)) {
+        out.append(token.trim().endsWith("/>") ? "E" : "{");
+      } else if (token.regionMatches(true, 0, "</frame", 0, 7)) {
+        out.append(']');
+      } else {
+        out.append(token.trim().endsWith("/>") ? "f" : "[");
+      }
+    }
+    return out.toString();
+  }
+
+  static boolean nestMatches(String liveDxl, String wantDxl) {
+    return nestShape(liveDxl).equals(nestShape(wantDxl));
   }
 
   static String exportDxl(Database db, Frameset frameset) {

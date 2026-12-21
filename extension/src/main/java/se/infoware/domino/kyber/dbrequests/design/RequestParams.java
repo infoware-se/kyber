@@ -30,6 +30,18 @@ final class RequestParams {
     return name;
   }
 
+  /**
+   * Optional frameset {@code hide=} query. {@code null} when the parameter is absent; empty string
+   * when the caller asks for the sibling with no client hide.
+   */
+  static String optionalHide(JsonObject incoming) {
+    if (incoming == null || !incoming.containsKey("hide")) {
+      return null;
+    }
+    String hide = incoming.getString("hide");
+    return hide == null ? "" : hide;
+  }
+
   /** API type from path {@code /named/{type}} (form, subform, …). */
   static String requireType(JsonObject incoming) throws KeepExceptionWrongDataRequest {
     if (incoming == null) {

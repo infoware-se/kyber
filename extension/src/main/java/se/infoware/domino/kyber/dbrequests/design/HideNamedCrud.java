@@ -1,0 +1,31 @@
+package se.infoware.domino.kyber.dbrequests.design;
+
+import com.hcl.domino.data.Database;
+import com.hcl.domino.design.DesignElement;
+import com.hcl.domino.keep.dbrequests.DbRequestParameters;
+import io.vertx.core.json.JsonObject;
+
+/** Path GET/DELETE for types that can keep same-title Notes/Web/Mobile hide siblings. */
+final class HideNamedCrud {
+
+  private HideNamedCrud() {}
+
+  static void get(DbRequestParameters<JsonObject> request, String type) throws Exception {
+    String name = RequestParams.requireName(request.incoming);
+    Database db = request.db();
+    DesignElement el =
+        HideSiblings.require(db, type, name, RequestParams.optionalHide(request.incoming), null);
+    String dxl = DxlExportOptions.create(db).exportDocument(el.getDocument());
+    request.emit(DesignPayload.note(name, dxl));
+  }
+
+  static void delete(DbRequestParameters<JsonObject> request, String type) throws Exception {
+    String name = RequestParams.requireName(request.incoming);
+    Database db = request.db();
+    DesignAccess.requireDeleteDocuments(request.session(), db);
+    DesignElement el =
+        HideSiblings.require(db, type, name, RequestParams.optionalHide(request.incoming), null);
+    el.delete();
+    request.emit(new JsonObject().put("success", true).put("name", name));
+  }
+}

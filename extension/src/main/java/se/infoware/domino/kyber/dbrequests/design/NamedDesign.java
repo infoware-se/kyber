@@ -19,12 +19,19 @@ final class NamedDesign {
     String type = RequestParams.requireType(request.incoming);
     String name = RequestParams.requireName(request.incoming);
     Database db = request.db();
-    String dxl =
-        DesignElementLookup.exportDxl(db, type, name)
-            .orElseThrow(
-                () ->
-                    new KeepExceptionNotFound(
-                        DesignElementLookup.typeLabel(type) + " not found: " + name));
+    String dxl;
+    if (HideSiblings.supports(type)) {
+      var el =
+          HideSiblings.require(db, type, name, RequestParams.optionalHide(request.incoming), null);
+      dxl = DxlExportOptions.create(db).exportDocument(el.getDocument());
+    } else {
+      dxl =
+          DesignElementLookup.exportDxl(db, type, name)
+              .orElseThrow(
+                  () ->
+                      new KeepExceptionNotFound(
+                          DesignElementLookup.typeLabel(type) + " not found: " + name));
+    }
     request.emit(DesignPayload.note(name, dxl));
   }
 
@@ -84,7 +91,8 @@ final class NamedDesign {
     String name = RequestParams.requireName(request.incoming);
     Database db = request.db();
     DesignAccess.requireDeleteDocuments(request.session(), db);
-    DesignElementLookup.deleteNamed(db, type, name);
+    String hide = RequestParams.optionalHide(request.incoming);
+    DesignElementLookup.deleteNamed(db, type, name, hide, hide != null);
     request.emit(new JsonObject().put("success", true).put("type", type).put("name", name));
   }
 }

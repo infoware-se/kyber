@@ -64,7 +64,7 @@ final class DesignUpsert {
     DxlDesignPatch.Mode mode;
     if (existed) {
       String existing =
-          DesignElementLookup.exportDxl(db, t, name).orElse(null);
+          DesignElementLookup.exportDxl(db, t, name, dxl).orElse(null);
       toImport = preserveIdentity(dxl, existing);
       mode = DxlDesignPatch.Mode.REPLACE;
       // ACL / some singletons replace via UPSERT path inside importOne; REPLACE is fine when
@@ -82,7 +82,7 @@ final class DesignUpsert {
     JsonObject imported =
         DesignElementImport.importOne(importer, db, t, toImport, session, mode, name);
     String exported =
-        DesignElementLookup.exportDxl(db, t, name).orElse(toImport);
+        DesignElementLookup.exportDxl(db, t, name, toImport).orElse(toImport);
 
     JsonObject out =
         new JsonObject()

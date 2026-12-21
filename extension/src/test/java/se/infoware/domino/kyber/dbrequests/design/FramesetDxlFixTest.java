@@ -51,6 +51,24 @@ class FramesetDxlFixTest {
   }
 
   @Test
+  void sizeListsReadColumnsWhenNameContainsGreaterThan() {
+    String dxl =
+        "<frameset bordercolor='gray' columns='200px 1' name='$fsLaunch>=190' spacing='0px'>"
+            + "<frame name='frMainLeft'/><frame name='frMainRight'/></frameset>";
+    List<FramesetDxlFix.SizeList> lists = FramesetDxlFix.sizeListsFromDxl(dxl);
+    assertEquals(1, lists.size());
+    assertTrue(lists.get(0).columns());
+    assertEquals(200, lists.get(0).sizes().get(0).value());
+    assertEquals(FrameSizeUnit.PIXELS, lists.get(0).sizes().get(0).unit());
+    assertEquals(1, lists.get(0).sizes().get(1).value());
+    String expanded =
+        FramesetDxlFix.prepareIncomingDxl(
+            "<frameset columns='1 8px' name='$fsLaunch>=190' spacing='0px'/>");
+    assertTrue(expanded.contains("<frameset columns='1 8px' name='$fsLaunch>=190' spacing='0px'>"));
+    assertTrue(expanded.contains("<frame/><frame/></frameset>"));
+  }
+
+  @Test
   void prepareIncomingExpandsEmptySelfClosingFrameset() {
     String dxl =
         """
@@ -72,6 +90,32 @@ class FramesetDxlFixTest {
     // Already-populated framesets unchanged in structure (still have named frames).
     assertTrue(fixed.contains("name='a'"));
     assertTrue(fixed.contains("name='preview'"));
+  }
+
+  @Test
+  void nestShapeDetectsFlattenedNestedFrameset() {
+    String nested =
+        "<frameset name='$fsLaunch' rows='0px 100 0px'>"
+            + "<frame border3d='false'/>"
+            + "<frameset columns='0px 1 0px'><frame/><frame/><frame/></frameset>"
+            + "<frame/></frameset>";
+    String flattened =
+        "<frameset name='$fsLaunch' rows='0px 100 0px'>"
+            + "<frame border3d='false'/>"
+            + "<frameset columns='0px 1 0px'/>"
+            + "<frame/><frame/><frame/><frame/></frameset>";
+    assertEquals("{f{fff}f}", FramesetDxlFix.nestShape(nested));
+    assertEquals("{fEffff}", FramesetDxlFix.nestShape(flattened));
+    String withClose =
+        "<frameset name='$fsLaunch' rows='0px 100 0px'>"
+            + "<frame border3d='false'></frame>"
+            + "<frameset columns='0px 1 0px'><frame></frame><frame></frame><frame></frame></frameset>"
+            + "<frame></frame></frameset>";
+    assertEquals("{[]{[][][]}[]}", FramesetDxlFix.nestShape(withClose));
+    assertFalse(FramesetDxlFix.nestMatches(flattened, nested));
+    assertTrue(FramesetDxlFix.nestMatches(nested, nested));
+    assertEquals(
+        "r:0px 100 0px|c:0px 1 0px", FramesetDxlFix.sizeFingerprint(nested));
   }
 
   @Test
@@ -102,6 +146,16 @@ class FramesetDxlFixTest {
                 + " hide="));
     assertEquals(null, FramesetDxlFix.withoutSignatureWarnings(
         "Signature on document is invalid (inconsistent field signatures) (error code: 0x2dc)"));
+  }
+
+  @Test
+  void hintDxlKeepsQuotedNameAndOptionalHide() {
+    assertEquals(
+        "<frameset name='$fsLaunch>=190'/>", FramesetDxlFix.hintDxl("$fsLaunch>=190", null));
+    assertEquals(
+        "<frameset name='MailFS' hide='web'/>", FramesetDxlFix.hintDxl("MailFS", "Web"));
+    assertEquals("web", HideClient.hideKey(FramesetDxlFix.hintDxl("MailFS", "web")));
+    assertEquals("", HideClient.hideKey(FramesetDxlFix.hintDxl("MailFS", "")));
   }
 
   @Test

@@ -1,15 +1,10 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
-import com.hcl.domino.data.Database;
-import com.hcl.domino.design.Folder;
-import com.hcl.domino.dxl.DxlExporter;
 import com.hcl.domino.keep.dbrequests.AsyncDominoJNXJson;
 import com.hcl.domino.keep.dbrequests.DbRequestParameters;
-import com.hcl.domino.keep.exceptions.KeepExceptionNotFound;
 import com.hcl.domino.keep.security.acl.MinimumAcl;
 import com.hcl.domino.security.AclLevel;
 import io.vertx.core.json.JsonObject;
-import java.util.Optional;
 
 /** Export one folder as DXL - GET /folders/{name}?nsfPath= */
 @MinimumAcl(AclLevel.DESIGNER)
@@ -17,18 +12,6 @@ public class GetFolder extends KyberRequest {
 
   @Override
   public void process(DbRequestParameters<JsonObject> request) throws Exception {
-    String name = RequestParams.requireName(request.incoming);
-    Database db = request.db();
-
-    Optional<Folder> folderOpt = db.getDesign().getFolder(name);
-    if (folderOpt.isEmpty()) {
-      throw new KeepExceptionNotFound("Folder not found: " + name);
-    }
-
-    Folder folder = folderOpt.get();
-    DxlExporter exporter = DxlExportOptions.create(db);
-    String dxl = exporter.exportDocument(folder.getDocument());
-
-    request.emit(DesignPayload.note(name, dxl));
+    HideNamedCrud.get(request, "folder");
   }
 }

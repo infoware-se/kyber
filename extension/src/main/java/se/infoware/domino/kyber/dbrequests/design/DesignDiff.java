@@ -753,8 +753,52 @@ final class DesignDiff {
                 mr ->
                     Matcher.quoteReplacement(
                         mr.group(1) + "=" + mr.group(2) + mr.group(3).trim() + mr.group(2)));
+    // LocalDomainServers cannot be removed, so ACL re-add cannot restore source entry order.
+    s = sortAclEntries(s);
     s = s.replace("\r\n", "\n").replace('\r', '\n');
     return s.trim();
+  }
+
+  private static final Pattern ACL_BLOCK =
+      Pattern.compile("(?is)<acl\\b[^>]*>.*?</acl>");
+  private static final Pattern ACL_ENTRY =
+      Pattern.compile("(?is)<aclentry\\b[^>]*/>|<aclentry\\b[^>]*>.*?</aclentry>");
+  private static final Pattern ACL_ENTRY_NAME =
+      Pattern.compile("(?is)\\bname\\s*=\\s*(['\"])(.*?)\\1");
+
+  /** ROUND_TRIP: ACL entries are a named set; Domino export order is not stable. */
+  static String sortAclEntries(String dxl) {
+    if (dxl == null || dxl.isBlank() || !dxl.toLowerCase(Locale.ROOT).contains("<acl")) {
+      return dxl;
+    }
+    Matcher block = ACL_BLOCK.matcher(dxl);
+    if (!block.find()) {
+      return dxl;
+    }
+    String acl = block.group();
+    Matcher entryMatcher = ACL_ENTRY.matcher(acl);
+    List<String> entries = new ArrayList<>();
+    int first = -1;
+    int end = -1;
+    while (entryMatcher.find()) {
+      if (first < 0) {
+        first = entryMatcher.start();
+      }
+      end = entryMatcher.end();
+      entries.add(entryMatcher.group());
+    }
+    if (entries.size() < 2 || first < 0) {
+      return dxl;
+    }
+    entries.sort(
+        (a, b) -> aclEntryName(a).compareToIgnoreCase(aclEntryName(b)));
+    String rebuilt = acl.substring(0, first) + String.join("", entries) + acl.substring(end);
+    return dxl.substring(0, block.start()) + rebuilt + dxl.substring(block.end());
+  }
+
+  private static String aclEntryName(String entry) {
+    Matcher m = ACL_ENTRY_NAME.matcher(entry);
+    return m.find() ? m.group(2) : "";
   }
 
   /** Drop {@code sign} token from {@code flags=} (file attachment seal noise). */

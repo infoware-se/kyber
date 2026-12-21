@@ -118,7 +118,20 @@ final class DxlDesignPatch {
     importer.setUnknownTokenLogOption(DXLLogOption.WARNING);
     importer.setReplicaRequiredForReplaceOrUpdate(false);
     importer.setInputValidationOption(XMLValidationOption.NEVER);
-    importer.importDxl(DesignDxl.withoutReplicaId(dxl), db);
+    importer.importDxl(DesignDxl.wrapAclForImport(DesignDxl.withoutReplicaId(dxl)), db);
+    if (importer.importErrorWasLogged()) {
+      String log = importer.getResultLog();
+      throw new IOException(
+          log == null || log.isBlank() ? "ACL DXL import logged an error" : log.trim());
+    }
+    try {
+      DesignAcl.replaceFromDxl(db, dxl);
+    } catch (KeepExceptionWrongDataRequest e) {
+      throw e;
+    } catch (Exception e) {
+      String message = e.getMessage() == null ? e.toString() : e.getMessage();
+      throw new IOException("ACL replace failed: " + message, e);
+    }
     return importer.getResultLog();
   }
 

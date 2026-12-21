@@ -495,7 +495,7 @@ final class HideVariantFix {
     return Optional.empty();
   }
 
-  private static boolean titleMatches(String type, String title, String want) {
+  static boolean titleMatches(String type, String title, String want) {
     if (title == null || want == null) {
       return false;
     }
@@ -506,7 +506,7 @@ final class HideVariantFix {
     return t != null && t.equals(want);
   }
 
-  private static Stream<? extends DesignElement.NamedDesignElement> namedStream(
+  static Stream<? extends DesignElement.NamedDesignElement> namedStream(
       Database db, String type) {
     try {
       var design = db.getDesign();

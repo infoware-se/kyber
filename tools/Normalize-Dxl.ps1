@@ -293,6 +293,8 @@ function Normalize-Dxl([string]$Dxl) {
   # Soft-identity RT rewrites aliases (AliasCollisionFix / HideVariantFix) — drop for identity
   $s = [regex]::Replace($s, "\s+alias=(['""])[^'""]*\1", '')
   $s = Invoke-TrimNameAliasValues $s
+  # LocalDomainServers cannot be removed, so ACL re-add cannot restore source entry order.
+  $s = Invoke-SortAclEntries $s
   $s = ($s -replace "`r`n", "`n") -replace "`r", "`n"
   return $s.Trim()
 }
@@ -481,6 +483,28 @@ function Invoke-TrimNameAliasValues([string]$Text) {
   }
   if ($pos -lt $Text.Length) { [void]$sb.Append($Text.Substring($pos)) }
   return $sb.ToString()
+}
+
+function Invoke-SortAclEntries([string]$Text) {
+  if ([string]::IsNullOrWhiteSpace($Text) -or $Text -notmatch '(?i)<acl\b') { return $Text }
+  $aclMatch = [regex]::Match($Text, '(?is)<acl\b[^>]*>.*?</acl>')
+  if (-not $aclMatch.Success) { return $Text }
+  $acl = $aclMatch.Value
+  $entryRe = [regex]'(?is)<aclentry\b[^>]*/>|<aclentry\b[^>]*>.*?</aclentry>'
+  $entries = @($entryRe.Matches($acl))
+  if ($entries.Count -lt 2) { return $Text }
+  $sorted = $entries | Sort-Object {
+    $nm = [regex]::Match($_.Value, "(?i)\bname=(['""])(.*?)\1")
+    if ($nm.Success) { $nm.Groups[2].Value.ToLowerInvariant() } else { '' }
+  }
+  $first = $entries[0].Index
+  $last = $entries[$entries.Count - 1]
+  $end = $last.Index + $last.Length
+  $before = $acl.Substring(0, $first)
+  $after = $acl.Substring($end)
+  $joined = ($sorted | ForEach-Object { $_.Value }) -join ''
+  $newAcl = $before + $joined + $after
+  return $Text.Substring(0, $aclMatch.Index) + $newAcl + $Text.Substring($aclMatch.Index + $aclMatch.Length)
 }
 
 function Invoke-SortTagAttributes([string]$Tag) {

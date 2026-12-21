@@ -6,6 +6,9 @@ import com.hcl.domino.design.DatabaseScriptLibrary;
 import com.hcl.domino.design.DesignElement;
 import com.hcl.domino.design.UsingDocument;
 import com.hcl.domino.dxl.DxlExporter;
+import com.hcl.domino.design.Frameset;
+import com.hcl.domino.keep.exceptions.ErrorClassification;
+import com.hcl.domino.keep.exceptions.KeepException;
 import com.hcl.domino.keep.exceptions.KeepExceptionNotFound;
 import com.hcl.domino.keep.exceptions.KeepExceptionWrongDataRequest;
 import java.util.Locale;
@@ -103,13 +106,36 @@ final class DesignElementLookup {
       if (!exists(db, t, lookup)) {
         return null;
       }
-      return exportDxl(db, t, lookup).map(DesignPayload::commentText).orElse(null);
+      return exportDxl(db, t, lookup, null).map(DesignPayload::commentText).orElse(null);
+    } catch (Exception e) {
+      return null;
+    }
+  }
+
+  static String existingComment(Database db, String type, String name, String hintDxl) {
+    try {
+      String t = DesignBulkTypes.normalize(type);
+      String lookup = name;
+      if ("dbicon".equals(t)
+          || (name != null && DBICON_NAME.equalsIgnoreCase(name.trim()))) {
+        t = "dbicon";
+        lookup = DBICON_NAME;
+      }
+      if (!exists(db, t, lookup)) {
+        return null;
+      }
+      return exportDxl(db, t, lookup, hintDxl).map(DesignPayload::commentText).orElse(null);
     } catch (Exception e) {
       return null;
     }
   }
 
   static Optional<String> exportDxl(Database db, String type, String name) throws Exception {
+    return exportDxl(db, type, name, null);
+  }
+
+  static Optional<String> exportDxl(Database db, String type, String name, String hintDxl)
+      throws Exception {
     String t = DesignBulkTypes.normalize(type);
     DxlExporter exporter = DxlExportOptions.create(db);
     if ("dbicon".equals(t) || (name != null && DBICON_NAME.equalsIgnoreCase(name.trim()))) {
@@ -124,49 +150,29 @@ final class DesignElementLookup {
     }
     String n = name.trim();
     return switch (t) {
-      case "form" -> exportDoc(exporter, db.getDesign().getForm(n).map(DesignElement::getDocument));
-      case "page" -> exportDoc(exporter, db.getDesign().getPage(n).map(DesignElement::getDocument));
-      case "outline" ->
-          exportDoc(exporter, db.getDesign().getOutline(n).map(DesignElement::getDocument));
-      case "frameset" -> {
-        try {
-          Optional<com.hcl.domino.design.Frameset> found =
-              FramesetDxlFix.findImported(db, n, "<frameset name='" + n + "'/>");
-          if (found.isPresent()) {
-            yield exportDoc(exporter, Optional.of(found.get().getDocument()));
-          }
-          yield exportDoc(
-              exporter, db.getDesign().getFrameset(n).map(DesignElement::getDocument));
-        } catch (RuntimeException e) {
-          yield Optional.empty();
-        }
-      }
-      case "view" -> exportDoc(exporter, db.getDesign().getView(n).map(DesignElement::getDocument));
-      case "folder" ->
-          exportDoc(exporter, db.getDesign().getFolder(n).map(DesignElement::getDocument));
-      case "subform" ->
-          exportDoc(exporter, db.getDesign().getSubform(n).map(DesignElement::getDocument));
-      case "sharedfield" ->
-          exportDoc(exporter, db.getDesign().getSharedField(n).map(DesignElement::getDocument));
-      case "sharedcolumn" ->
-          exportDoc(exporter, db.getDesign().getSharedColumn(n).map(DesignElement::getDocument));
+      case "form",
+          "page",
+          "outline",
+          "frameset",
+          "view",
+          "folder",
+          "subform",
+          "sharedfield",
+          "sharedcolumn",
+          "agent",
+          "scriptlibrary",
+          "image",
+          "navigator" ->
+          exportHideSibling(db, exporter, t, n, hintDxl);
       case "sharedactions" ->
           exportDoc(
               exporter, SharedActionsNotes.find(db, n).map(DesignElement::getDocument));
-      case "agent" ->
-          exportDoc(exporter, db.getDesign().getAgent(n).map(DesignElement::getDocument));
-      case "scriptlibrary" ->
-          exportDoc(exporter, db.getDesign().getScriptLibrary(n).map(DesignElement::getDocument));
-      case "image" ->
-          exportDoc(exporter, db.getDesign().getImageResource(n).map(DesignElement::getDocument));
       case "fileresource" ->
           exportDoc(exporter, db.getDesign().getFileResource(n).map(DesignElement::getDocument));
       case "stylesheet" ->
           exportDoc(exporter, db.getDesign().getStyleSheet(n).map(DesignElement::getDocument));
       case "theme" ->
           exportDoc(exporter, db.getDesign().getTheme(n).map(DesignElement::getDocument));
-      case "navigator" ->
-          exportDoc(exporter, db.getDesign().getNavigator(n).map(DesignElement::getDocument));
       case "xpage" ->
           exportDoc(exporter, db.getDesign().getXPage(n).map(DesignElement::getDocument));
       case "wiringproperties" ->
@@ -198,8 +204,101 @@ final class DesignElementLookup {
     };
   }
 
+  /**
+   * Resolve one frameset. {@code hide} {@code null} means the query omitted {@code hide=}: a unique
+   * title is enough, several hide siblings are a conflict. Incoming DXL UNID or {@code hide=} wins
+   * over the query when present.
+   */
+  static Frameset requireFrameset(Database db, String name, String hide, String dxl)
+      throws Exception {
+    DesignElement el = HideSiblings.require(db, "frameset", name, hide, dxl);
+    if (el instanceof Frameset fs) {
+      return fs;
+    }
+    throw new KeepExceptionNotFound("Frameset not found: " + name);
+  }
+
+  private static Optional<String> exportHideSibling(
+      Database db, DxlExporter exporter, String type, String name, String hintDxl)
+      throws Exception {
+    try {
+      String hint =
+          hintDxl != null && !hintDxl.isBlank()
+              ? hintDxl
+              : HideSiblings.hintDxl(type, name, null);
+      Optional<DesignElement> found = HideSiblings.find(db, type, name, hint);
+      if (found.isPresent()) {
+        return exportDoc(exporter, Optional.of(found.get().getDocument()));
+      }
+      if (HideSiblings.countByTitle(db, type, name) > 1) {
+        return Optional.empty();
+      }
+      return switch (type) {
+        case "form" -> exportDoc(exporter, db.getDesign().getForm(name).map(DesignElement::getDocument));
+        case "page" -> exportDoc(exporter, db.getDesign().getPage(name).map(DesignElement::getDocument));
+        case "outline" ->
+            exportDoc(exporter, db.getDesign().getOutline(name).map(DesignElement::getDocument));
+        case "frameset" ->
+            exportDoc(exporter, db.getDesign().getFrameset(name).map(DesignElement::getDocument));
+        case "view" -> exportDoc(exporter, db.getDesign().getView(name).map(DesignElement::getDocument));
+        case "folder" ->
+            exportDoc(exporter, db.getDesign().getFolder(name).map(DesignElement::getDocument));
+        case "subform" ->
+            exportDoc(exporter, db.getDesign().getSubform(name).map(DesignElement::getDocument));
+        case "sharedfield" ->
+            exportDoc(exporter, db.getDesign().getSharedField(name).map(DesignElement::getDocument));
+        case "sharedcolumn" ->
+            exportDoc(
+                exporter, db.getDesign().getSharedColumn(name).map(DesignElement::getDocument));
+        case "agent" ->
+            exportDoc(exporter, db.getDesign().getAgent(name).map(DesignElement::getDocument));
+        case "scriptlibrary" ->
+            exportDoc(
+                exporter, db.getDesign().getScriptLibrary(name).map(DesignElement::getDocument));
+        case "image" ->
+            exportDoc(
+                exporter, db.getDesign().getImageResource(name).map(DesignElement::getDocument));
+        case "navigator" ->
+            exportDoc(exporter, db.getDesign().getNavigator(name).map(DesignElement::getDocument));
+        default -> Optional.empty();
+      };
+    } catch (RuntimeException e) {
+      return Optional.empty();
+    }
+  }
+
   /** Delete one named design note; {@link KeepExceptionNotFound} when missing. */
   static void deleteNamed(Database db, String type, String name) throws Exception {
+    String t = DesignBulkTypes.normalize(type);
+    if (HideSiblings.supports(t) && name != null && HideSiblings.countByTitle(db, t, name.trim()) > 1) {
+      // Bulk delete-by-name still removes one same-title note per call, matching the old loop.
+      boolean removed =
+          switch (t) {
+            case "form" -> deleteOpt(db.getDesign().getForm(name.trim()));
+            case "page" -> deleteOpt(db.getDesign().getPage(name.trim()));
+            case "outline" -> deleteOpt(db.getDesign().getOutline(name.trim()));
+            case "frameset" -> deleteOpt(db.getDesign().getFrameset(name.trim()));
+            case "view" -> deleteOpt(db.getDesign().getView(name.trim()));
+            case "folder" -> deleteOpt(db.getDesign().getFolder(name.trim()));
+            case "subform" -> deleteOpt(db.getDesign().getSubform(name.trim()));
+            case "sharedfield" -> deleteOpt(db.getDesign().getSharedField(name.trim()));
+            case "sharedcolumn" -> deleteOpt(db.getDesign().getSharedColumn(name.trim()));
+            case "agent" -> deleteOpt(db.getDesign().getAgent(name.trim()));
+            case "scriptlibrary" -> deleteOpt(db.getDesign().getScriptLibrary(name.trim()));
+            case "image" -> deleteOpt(db.getDesign().getImageResource(name.trim()));
+            case "navigator" -> deleteOpt(db.getDesign().getNavigator(name.trim()));
+            default -> false;
+          };
+      if (!removed) {
+        throw new KeepExceptionNotFound(typeLabel(t) + " not found: " + name);
+      }
+      return;
+    }
+    deleteNamed(db, type, name, null, false);
+  }
+
+  static void deleteNamed(Database db, String type, String name, String hide, boolean hideSpecified)
+      throws Exception {
     String t = DesignBulkTypes.normalize(type);
     if (name == null || name.isBlank()) {
       throw new KeepExceptionWrongDataRequest(typeLabel(t) + " name is required");
@@ -207,21 +306,36 @@ final class DesignElementLookup {
     String n = name.trim();
     boolean removed =
         switch (t) {
-          case "form" -> deleteOpt(db.getDesign().getForm(n));
-          case "page" -> deleteOpt(db.getDesign().getPage(n));
-          case "outline" -> deleteOpt(db.getDesign().getOutline(n));
-          case "frameset" -> {
+          case "form",
+              "page",
+              "outline",
+              "frameset",
+              "view",
+              "folder",
+              "subform",
+              "sharedfield",
+              "sharedcolumn",
+              "agent",
+              "scriptlibrary",
+              "image",
+              "navigator" -> {
             try {
-              yield deleteOpt(db.getDesign().getFrameset(n));
+              if (hideSpecified) {
+                HideSiblings.require(db, t, n, hide, null).delete();
+                yield true;
+              }
+              if (HideSiblings.countByTitle(db, t, n) > 1) {
+                throw KeepException.status(
+                    typeLabel(t) + " name is shared by hide variants; pass hide=: " + n,
+                    ErrorClassification.CONFLICT);
+              }
+              yield deleteHideFallback(db, t, n);
+            } catch (KeepException e) {
+              throw e;
             } catch (RuntimeException e) {
               yield false;
             }
           }
-          case "view" -> deleteOpt(db.getDesign().getView(n));
-          case "folder" -> deleteOpt(db.getDesign().getFolder(n));
-          case "subform" -> deleteOpt(db.getDesign().getSubform(n));
-          case "sharedfield" -> deleteOpt(db.getDesign().getSharedField(n));
-          case "sharedcolumn" -> deleteOpt(db.getDesign().getSharedColumn(n));
           case "sharedactions" -> {
             var opt = SharedActionsNotes.find(db, n);
             if (opt.isEmpty()) {
@@ -230,13 +344,9 @@ final class DesignElementLookup {
             opt.get().delete();
             yield true;
           }
-          case "agent" -> deleteOpt(db.getDesign().getAgent(n));
-          case "scriptlibrary" -> deleteOpt(db.getDesign().getScriptLibrary(n));
-          case "image" -> deleteOpt(db.getDesign().getImageResource(n));
           case "fileresource" -> deleteOpt(db.getDesign().getFileResource(n));
           case "stylesheet" -> deleteOpt(db.getDesign().getStyleSheet(n));
           case "theme" -> deleteOpt(db.getDesign().getTheme(n));
-          case "navigator" -> deleteOpt(db.getDesign().getNavigator(n));
           case "xpage" -> deleteOpt(db.getDesign().getXPage(n));
           case "wiringproperties" -> deleteOpt(db.getDesign().getWiringPropertiesElement(n));
           case "compositeapplication" -> deleteOpt(db.getDesign().getCompositeApplication(n));
@@ -292,6 +402,25 @@ final class DesignElementLookup {
       throw new KeepExceptionNotFound(typeLabel(t) + " not found: " + n);
     }
     KyberLog.info(LOG, "delete type=" + t + " name=" + n + " nsf=" + KyberLog.nsf(db));
+  }
+
+  private static boolean deleteHideFallback(Database db, String type, String name) throws Exception {
+    return switch (type) {
+      case "form" -> deleteOpt(db.getDesign().getForm(name));
+      case "page" -> deleteOpt(db.getDesign().getPage(name));
+      case "outline" -> deleteOpt(db.getDesign().getOutline(name));
+      case "frameset" -> deleteOpt(db.getDesign().getFrameset(name));
+      case "view" -> deleteOpt(db.getDesign().getView(name));
+      case "folder" -> deleteOpt(db.getDesign().getFolder(name));
+      case "subform" -> deleteOpt(db.getDesign().getSubform(name));
+      case "sharedfield" -> deleteOpt(db.getDesign().getSharedField(name));
+      case "sharedcolumn" -> deleteOpt(db.getDesign().getSharedColumn(name));
+      case "agent" -> deleteOpt(db.getDesign().getAgent(name));
+      case "scriptlibrary" -> deleteOpt(db.getDesign().getScriptLibrary(name));
+      case "image" -> deleteOpt(db.getDesign().getImageResource(name));
+      case "navigator" -> deleteOpt(db.getDesign().getNavigator(name));
+      default -> false;
+    };
   }
 
   private static boolean deleteOpt(Optional<? extends DesignElement> opt) throws Exception {

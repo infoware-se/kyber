@@ -123,6 +123,10 @@ final class DesignCrud {
       name = lookupName;
     }
 
+    if (HideSiblings.supports(t) && mode == DxlDesignPatch.Mode.REPLACE) {
+      dxl = stampHideIdentity(db, t, name, RequestParams.optionalHide(request.incoming), dxl);
+    }
+
     // Domino DXLImportOption.CREATE is unreliable for some note types; after an explicit
     // exists-check, UPSERT is equivalent to create-only.
     DxlDesignPatch.Mode importMode =
@@ -132,7 +136,7 @@ final class DesignCrud {
     JsonObject imported =
         DesignElementImport.importOne(importer, db, t, dxl, request.session(), importMode);
     String exported =
-        DesignElementLookup.exportDxl(db, t, name).orElse(dxl);
+        DesignElementLookup.exportDxl(db, t, name, dxl).orElse(dxl);
 
     JsonObject out =
         new JsonObject()
@@ -238,13 +242,17 @@ final class DesignCrud {
       notFoundIfMissing(db, t, name);
     }
 
+    if (HideSiblings.supports(t) && mode == DxlDesignPatch.Mode.REPLACE) {
+      dxl = stampHideIdentity(db, t, name, RequestParams.optionalHide(request.incoming), dxl);
+    }
+
     DxlDesignPatch.Mode importMode =
         mode == DxlDesignPatch.Mode.CREATE ? DxlDesignPatch.Mode.UPSERT : mode;
 
     DxlImporter importer = request.session().getDxlImporter();
     JsonObject imported =
         DesignElementImport.importOne(importer, db, t, dxl, request.session(), importMode);
-    String exported = DesignElementLookup.exportDxl(db, t, name).orElse(dxl);
+    String exported = DesignElementLookup.exportDxl(db, t, name, dxl).orElse(dxl);
 
     JsonObject out =
         new JsonObject()
@@ -375,6 +383,16 @@ final class DesignCrud {
             + " nsf="
             + KyberLog.nsf(db));
     request.emit(out);
+  }
+
+  private static String stampHideIdentity(
+      Database db, String type, String name, String hide, String dxl) throws Exception {
+    HideSiblings.require(db, type, name, hide, dxl);
+    String existing = DesignElementLookup.exportDxl(db, type, name, dxl).orElse(null);
+    if (existing != null) {
+      return DesignUpsert.preserveIdentity(dxl, existing);
+    }
+    return dxl;
   }
 
   private static String opLabel(DxlDesignPatch.Mode mode) {

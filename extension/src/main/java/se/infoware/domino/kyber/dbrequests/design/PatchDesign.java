@@ -36,8 +36,15 @@ public class PatchDesign extends KyberRequest {
     String t = DesignBulkTypes.normalize(type);
     Database db = request.db();
     DesignCrud.notFoundIfMissing(db, t, name);
+    String hint =
+        HideSiblings.supports(t)
+            ? HideSiblings.hintDxl(t, name, RequestParams.optionalHide(in))
+            : null;
+    if (HideSiblings.supports(t)) {
+      HideSiblings.require(db, t, name, RequestParams.optionalHide(in), null);
+    }
     String dxl =
-        DesignElementLookup.exportDxl(db, t, name)
+        DesignElementLookup.exportDxl(db, t, name, hint)
             .orElseThrow(() -> new KeepExceptionNotFound(t + " not found: " + name));
     if (hasComment) {
       dxl = withComment(dxl, body.getString("comment"));
@@ -49,7 +56,7 @@ public class PatchDesign extends KyberRequest {
     DesignElementImport.importOne(
         importer, db, t, dxl, request.session(), DxlDesignPatch.Mode.REPLACE, name);
     String after =
-        DesignElementLookup.exportDxl(db, t, name)
+        DesignElementLookup.exportDxl(db, t, name, dxl)
             .orElseThrow(() -> new KeepExceptionServer("%s missing after patch: %s", t, name));
     JsonObject out =
         new JsonObject().put("success", true).put("type", t).put("name", name).put("dxl", after);

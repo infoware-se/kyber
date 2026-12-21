@@ -98,6 +98,14 @@ class DesignDiffTest {
     String aclRight =
         "<acl><logentry>2026/12/17 added X</logentry><aclentry name='-Default-'/></acl>";
     assertEquals(DesignDiff.normalizeForDiff(aclLeft), DesignDiff.normalizeForDiff(aclRight));
+    String aclOrderLeft =
+        "<acl maxinternetaccess='reader'><aclentry name='LocalDomainServers' level='manager'/>"
+            + "<aclentry name='LocalDomainAdmins' level='manager'/></acl>";
+    String aclOrderRight =
+        "<acl maxinternetaccess='reader'><aclentry name='LocalDomainAdmins' level='manager'/>"
+            + "<aclentry name='LocalDomainServers' level='manager'/></acl>";
+    assertEquals(
+        DesignDiff.normalizeForDiff(aclOrderLeft), DesignDiff.normalizeForDiff(aclOrderRight));
   }
 
   @Test

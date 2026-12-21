@@ -257,13 +257,17 @@ final class DesignLotusScriptCompile {
   /**
    * Formula, simple-action, and Java agents throw {@code Note item not found (0x222)} from {@code
    * compileLotusScript}. Shared fields without LotusScript do the same. Per-element import already
-   * compiles only agents whose DXL contains {@code <lotusscript>}.
+   * compiles only agents whose DXL contains {@code <lotusscript>}. Frameset {@code
+   * compileLotusScript} rebuilds {@code $FrameSet} and flattens nested framesets.
    */
   static boolean shouldCompileLotusScript(DxlExporter exporter, DesignElement el, String type) {
     if (el == null) {
       return false;
     }
-    if (!"agent".equals(type) && !"sharedfield".equals(type) && !"sharedcolumn".equals(type)) {
+    if (!"agent".equals(type)
+        && !"sharedfield".equals(type)
+        && !"sharedcolumn".equals(type)
+        && !"frameset".equals(type)) {
       return true;
     }
     try {

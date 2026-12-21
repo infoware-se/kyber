@@ -9,13 +9,18 @@ import com.hcl.domino.security.AclFlag;
 import com.hcl.domino.security.AclLevel;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
 
 /**
  * ACL entries applied when this API creates a database, plus structured entry/role CRUD for {@code
@@ -103,6 +108,394 @@ final class DesignAcl {
       upsert(acl, entry);
     }
     acl.save();
+  }
+
+  /**
+   * Replace the live ACL from DXL {@code <acl>} using JNX. Domino's DXL importer accepts the
+   * payload and leaves the ACL unchanged, so {@code PUT /acl} and bulk import apply entries here.
+   * JNX {@link Acl} has no max-internet setter, so {@code maxinternetaccess} is written afterwards
+   * with {@code NSFSetMaxPasswordAccess}.
+   */
+  static void replaceFromDxl(Database db, String dxl) throws Exception {
+    if (db == null) {
+      throw new KeepExceptionWrongDataRequest("database is required");
+    }
+    DesignDxl.requireProtectedAclEntries(dxl);
+    Element root = DesignDxl.parseAclRoot(dxl);
+    List<StarterEntry> wanted = parseDxlEntries(root);
+    Acl acl = db.getACL();
+    List<String> remove = new ArrayList<>();
+    for (AclEntry existing : acl.getEntries()) {
+      if (existing == null || existing.getName() == null || existing.getName().isBlank()) {
+        continue;
+      }
+      String name = existing.getName().trim();
+      // Drop extras, and drop rewriteable entries so they can be re-added in DXL order.
+      if (!isProtectedEntry(name)) {
+        remove.add(name);
+      }
+    }
+    for (String name : remove) {
+      acl.removeEntry(name);
+    }
+    for (String role : parseDxlRoles(root)) {
+      if (!roleExists(acl, role)) {
+        acl.addRole(role);
+      }
+    }
+    for (StarterEntry entry : wanted) {
+      upsert(acl, entry);
+    }
+    String admin = root.getAttribute("adminserver");
+    if (admin != null && !admin.isBlank()) {
+      acl.setAdminServer(admin.trim());
+    }
+    if (root.hasAttribute("uniformaccess")) {
+      acl.setUniformAccess(truthy(root.getAttribute("uniformaccess")));
+    }
+    acl.save();
+    AclLevel maxInternet = parseMaxInternetAccess(root);
+    if (maxInternet != null) {
+      setMaxInternetAccess(db, maxInternet);
+    }
+    if (root.hasAttribute("adminservermaymodify")) {
+      setAdminServerMayModify(db, root.getAttribute("adminservermaymodify"));
+    }
+  }
+
+  /** DXL {@code maxinternetaccess} on the {@code <acl>} root, or null when the attribute is absent. */
+  static AclLevel parseMaxInternetAccess(Element root) throws KeepExceptionWrongDataRequest {
+    if (root == null || !root.hasAttribute("maxinternetaccess")) {
+      return null;
+    }
+    String raw = root.getAttribute("maxinternetaccess");
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    return parseLevel(raw);
+  }
+
+  /**
+   * JNX cannot set ACL max internet access. Domino C API {@code NSFSetMaxPasswordAccess} writes the
+   * same value Notes exposes as {@code InternetLevel}.
+   */
+  static void setMaxInternetAccess(Database db, AclLevel level) throws Exception {
+    if (db == null || level == null) {
+      return;
+    }
+    int dbHandle = databaseHandle(db);
+    short status = invokeSetMaxPasswordAccess(dbHandle, level.getValue().shortValue());
+    if (status != 0) {
+      throw new KeepExceptionWrongDataRequest(
+          "ACL maxinternetaccess was not updated (status " + (status & 0xffff) + ")");
+    }
+  }
+
+  private static int databaseHandle(Database db) throws Exception {
+    Object jnaDb = db;
+    try {
+      Class<?> jnaClass = Class.forName("com.hcl.domino.jna.data.JNADatabase");
+      Object adapted = db.getAdapter(jnaClass);
+      if (adapted != null) {
+        jnaDb = adapted;
+      }
+    } catch (ClassNotFoundException ignored) {
+      // Hosted unit tests have the JNX API only.
+    }
+    Method getAllocations = findMethod(jnaDb.getClass(), "getAllocations");
+    if (getAllocations == null) {
+      throw new KeepExceptionWrongDataRequest("ACL database handle is not available");
+    }
+    getAllocations.setAccessible(true);
+    Object allocations = getAllocations.invoke(jnaDb);
+    if (allocations == null) {
+      throw new KeepExceptionWrongDataRequest("ACL database handle is not available");
+    }
+    Object handle = allocations.getClass().getMethod("getDBHandle").invoke(allocations);
+    if (handle == null) {
+      throw new KeepExceptionWrongDataRequest("ACL database handle is not available");
+    }
+    Object value = handle.getClass().getMethod("getValue").invoke(handle);
+    if (!(value instanceof Number number) || number.longValue() == 0L) {
+      throw new KeepExceptionWrongDataRequest("ACL database handle is not available");
+    }
+    return number.intValue();
+  }
+
+  /**
+   * DXL {@code adminservermaymodify='authorreaderfields'} is ACL flag {@code
+   * ADMIN_READERAUTHOR}. JNX {@link Acl} has no getter/setter for ACL-wide flags.
+   */
+  static void setAdminServerMayModify(Database db, String raw) throws Exception {
+    if (db == null) {
+      return;
+    }
+    boolean allow =
+        raw != null && raw.trim().toLowerCase(Locale.ROOT).contains("authorreaderfields");
+    int dbHandle = databaseHandle(db);
+    int aclHandle = aclHandle(db);
+    int flags = invokeAclGetFlags(aclHandle);
+    int bit = AclFlag.ADMIN_READERAUTHOR.getValue().intValue();
+    int next = allow ? (flags | bit) : (flags & ~bit);
+    if (next != flags) {
+      short status = invokeAclSetFlags(aclHandle, next);
+      if (status != 0) {
+        throw new KeepExceptionWrongDataRequest(
+            "ACL adminservermaymodify was not updated (status " + (status & 0xffff) + ")");
+      }
+      status = invokeDbStoreAcl(dbHandle, aclHandle);
+      if (status != 0) {
+        throw new KeepExceptionWrongDataRequest(
+            "ACL adminservermaymodify was not stored (status " + (status & 0xffff) + ")");
+      }
+    }
+  }
+
+  private static int aclHandle(Database db) throws Exception {
+    Object acl = db.getACL();
+    try {
+      Class<?> jnaClass = Class.forName("com.hcl.domino.jna.data.JNAAcl");
+      if (acl instanceof com.hcl.domino.data.IAdaptable adaptable) {
+        Object adapted = adaptable.getAdapter(jnaClass);
+        if (adapted != null) {
+          acl = adapted;
+        }
+      }
+    } catch (ClassNotFoundException ignored) {
+      // Hosted unit tests have the JNX API only.
+    }
+    Method getAllocations = findMethod(acl.getClass(), "getAllocations");
+    if (getAllocations == null) {
+      throw new KeepExceptionWrongDataRequest("ACL handle is not available");
+    }
+    getAllocations.setAccessible(true);
+    Object allocations = getAllocations.invoke(acl);
+    if (allocations == null) {
+      throw new KeepExceptionWrongDataRequest("ACL handle is not available");
+    }
+    Object handle = allocations.getClass().getMethod("getAclHandle").invoke(allocations);
+    if (handle == null) {
+      throw new KeepExceptionWrongDataRequest("ACL handle is not available");
+    }
+    Object value = handle.getClass().getMethod("getValue").invoke(handle);
+    if (!(value instanceof Number number) || number.longValue() == 0L) {
+      throw new KeepExceptionWrongDataRequest("ACL handle is not available");
+    }
+    return number.intValue();
+  }
+
+  private static int invokeAclGetFlags(int aclHandle) throws Exception {
+    Class<?> nativeLibrary = Class.forName("com.sun.jna.NativeLibrary");
+    Object library = nativeLibrary.getMethod("getInstance", String.class).invoke(null, "nnotes");
+    Object function =
+        library.getClass().getMethod("getFunction", String.class).invoke(library, "ACLGetFlags");
+    Class<?> intByRefClass = Class.forName("com.sun.jna.ptr.IntByReference");
+    Object flagsRef = intByRefClass.getConstructor().newInstance();
+    Object status =
+        function
+            .getClass()
+            .getMethod("invoke", Class.class, Object[].class)
+            .invoke(function, short.class, new Object[] {aclHandle, flagsRef});
+    if (!(status instanceof Number number) || number.shortValue() != 0) {
+      throw new KeepExceptionWrongDataRequest("ACL flags could not be read");
+    }
+    Object value = intByRefClass.getMethod("getValue").invoke(flagsRef);
+    if (!(value instanceof Number flags)) {
+      throw new KeepExceptionWrongDataRequest("ACL flags could not be read");
+    }
+    return flags.intValue();
+  }
+
+  private static short invokeAclSetFlags(int aclHandle, int flags) throws Exception {
+    Class<?> nativeLibrary = Class.forName("com.sun.jna.NativeLibrary");
+    Object library = nativeLibrary.getMethod("getInstance", String.class).invoke(null, "nnotes");
+    Object function =
+        library.getClass().getMethod("getFunction", String.class).invoke(library, "ACLSetFlags");
+    Object status =
+        function
+            .getClass()
+            .getMethod("invoke", Class.class, Object[].class)
+            .invoke(function, short.class, new Object[] {aclHandle, flags});
+    if (!(status instanceof Number number)) {
+      throw new KeepExceptionWrongDataRequest("ACL flags setter returned no status");
+    }
+    return number.shortValue();
+  }
+
+  private static short invokeDbStoreAcl(int dbHandle, int aclHandle) throws Exception {
+    Class<?> nativeLibrary = Class.forName("com.sun.jna.NativeLibrary");
+    Object library = nativeLibrary.getMethod("getInstance", String.class).invoke(null, "nnotes");
+    Object function =
+        library.getClass().getMethod("getFunction", String.class).invoke(library, "NSFDbStoreACL");
+    Object status =
+        function
+            .getClass()
+            .getMethod("invoke", Class.class, Object[].class)
+            .invoke(function, short.class, new Object[] {dbHandle, aclHandle, 0, (short) 0});
+    if (!(status instanceof Number number)) {
+      throw new KeepExceptionWrongDataRequest("ACL store returned no status");
+    }
+    return number.shortValue();
+  }
+
+  private static short invokeSetMaxPasswordAccess(int dbHandle, short level) throws Exception {
+    Class<?> nativeLibrary = Class.forName("com.sun.jna.NativeLibrary");
+    Object library = nativeLibrary.getMethod("getInstance", String.class).invoke(null, "nnotes");
+    Object function = library.getClass().getMethod("getFunction", String.class).invoke(library, "NSFSetMaxPasswordAccess");
+    Object status =
+        function
+            .getClass()
+            .getMethod("invoke", Class.class, Object[].class)
+            .invoke(function, short.class, new Object[] {dbHandle, level});
+    if (!(status instanceof Number number)) {
+      throw new KeepExceptionWrongDataRequest("ACL maxinternetaccess setter returned no status");
+    }
+    return number.shortValue();
+  }
+
+  private static Method findMethod(Class<?> type, String name) {
+    Class<?> current = type;
+    while (current != null) {
+      try {
+        return current.getDeclaredMethod(name);
+      } catch (NoSuchMethodException ignored) {
+        current = current.getSuperclass();
+      }
+    }
+    return null;
+  }
+
+  static List<StarterEntry> parseDxlEntries(Element root) throws KeepExceptionWrongDataRequest {
+    NodeList nodes = root.getElementsByTagNameNS("*", "aclentry");
+    if (nodes.getLength() == 0) {
+      nodes = root.getElementsByTagName("aclentry");
+    }
+    List<StarterEntry> out = new ArrayList<>();
+    for (int i = 0; i < nodes.getLength(); i++) {
+      Node node = nodes.item(i);
+      if (!(node instanceof Element entry)) {
+        continue;
+      }
+      String name = entry.getAttribute("name");
+      if (name == null || name.isBlank()) {
+        continue;
+      }
+      AclLevel level = parseLevel(entry.getAttribute("level"));
+      EnumSet<AclFlag> flags = flagsFromDxl(entry);
+      List<String> roles = new ArrayList<>();
+      NodeList children = entry.getChildNodes();
+      for (int c = 0; c < children.getLength(); c++) {
+        Node child = children.item(c);
+        if (!(child instanceof Element roleEl)) {
+          continue;
+        }
+        String local = roleEl.getLocalName() != null ? roleEl.getLocalName() : roleEl.getTagName();
+        if (!"role".equalsIgnoreCase(local)) {
+          continue;
+        }
+        String role = roleEl.getTextContent();
+        if (role != null && !role.isBlank()) {
+          roles.add(stripRoleBrackets(role));
+        }
+      }
+      out.add(entry(name.trim(), level, flags, roles));
+    }
+    return out;
+  }
+
+  private static List<String> parseDxlRoles(Element root) {
+    NodeList nodes = root.getElementsByTagNameNS("*", "role");
+    if (nodes.getLength() == 0) {
+      nodes = root.getElementsByTagName("role");
+    }
+    LinkedHashSet<String> roles = new LinkedHashSet<>();
+    for (int i = 0; i < nodes.getLength(); i++) {
+      Node node = nodes.item(i);
+      if (!(node instanceof Element roleEl)) {
+        continue;
+      }
+      Node parent = roleEl.getParentNode();
+      if (parent instanceof Element parentEl) {
+        String parentName =
+            parentEl.getLocalName() != null ? parentEl.getLocalName() : parentEl.getTagName();
+        if ("aclentry".equalsIgnoreCase(parentName)) {
+          continue;
+        }
+      }
+      String role = roleEl.getTextContent();
+      if (role != null && !role.isBlank()) {
+        roles.add(stripRoleBrackets(role));
+      }
+    }
+    return new ArrayList<>(roles);
+  }
+
+  private static EnumSet<AclFlag> flagsFromDxl(Element entry) {
+    EnumSet<AclFlag> flags = EnumSet.noneOf(AclFlag.class);
+    String type = entry.getAttribute("type");
+    if (type != null) {
+      String t = type.trim().toLowerCase(Locale.ROOT);
+      if (t.contains("person")) {
+        flags.add(AclFlag.PERSON);
+      }
+      if (t.contains("server")) {
+        flags.add(AclFlag.SERVER);
+      }
+      if (t.contains("group")) {
+        flags.add(AclFlag.GROUP);
+      }
+    }
+    if (!truthy(entry.getAttribute("deletedocs"))) {
+      flags.add(AclFlag.NODELETE);
+    }
+    if (truthy(entry.getAttribute("readpublicdocs"))) {
+      flags.add(AclFlag.PUBLICREADER);
+    }
+    if (truthy(entry.getAttribute("writepublicdocs"))) {
+      flags.add(AclFlag.PUBLICWRITER);
+    }
+    if (truthy(entry.getAttribute("noreplicate"))) {
+      flags.add(AclFlag.NOREPLICATE);
+    }
+    if (hasAttr(entry, "createdocs") && !truthy(entry.getAttribute("createdocs"))) {
+      flags.add(AclFlag.AUTHOR_NOCREATE);
+    }
+    if (truthy(entry.getAttribute("createpersonalagents"))) {
+      flags.add(AclFlag.CREATE_PRAGENT);
+    }
+    if (truthy(entry.getAttribute("createpersonalviews"))
+        || truthy(entry.getAttribute("createpersonalfolders"))) {
+      flags.add(AclFlag.CREATE_PRFOLDER);
+    }
+    if (truthy(entry.getAttribute("createsharedviews"))
+        || truthy(entry.getAttribute("createsharedfolders"))
+        || truthy(entry.getAttribute("createfolder"))) {
+      flags.add(AclFlag.CREATE_FOLDER);
+    }
+    if (truthy(entry.getAttribute("createlsjavaagents"))) {
+      flags.add(AclFlag.CREATE_LOTUSSCRIPT);
+    }
+    return flags;
+  }
+
+  private static boolean hasAttr(Element entry, String name) {
+    return entry.hasAttribute(name);
+  }
+
+  private static boolean truthy(String raw) {
+    if (raw == null) {
+      return false;
+    }
+    String v = raw.trim();
+    return "true".equalsIgnoreCase(v) || "1".equals(v) || "yes".equalsIgnoreCase(v);
+  }
+
+  private static boolean falsey(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return false;
+    }
+    String v = raw.trim();
+    return "false".equalsIgnoreCase(v) || "0".equals(v) || "no".equalsIgnoreCase(v);
   }
 
   /**

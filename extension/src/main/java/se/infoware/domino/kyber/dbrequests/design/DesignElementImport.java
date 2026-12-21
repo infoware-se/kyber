@@ -234,7 +234,7 @@ final class DesignElementImport {
     String name = null;
     CommentUpdate comments =
         CommentUpdate.preserve(
-            DesignElementLookup.existingComment(db, t, DesignDxl.designName(dxl)));
+            DesignElementLookup.existingComment(db, t, DesignDxl.designName(dxl), dxl));
     WriteTrace trace = new WriteTrace();
 
     switch (t) {
@@ -832,29 +832,7 @@ final class DesignElementImport {
       String message = e.getMessage() == null ? e.toString() : e.getMessage();
       warning = warning == null ? message : warning + "; " + message;
     }
-    try {
-      String prepared = DxlImportFixes.prepareIncoming(db, "frameset", dxl);
-      live = FramesetDxlFix.findImported(db, name, dxl);
-      String existing = live.isPresent() ? FramesetDxlFix.exportDxl(db, live.get()) : null;
-      String toImport =
-          existing != null ? DesignUpsert.preserveIdentity(prepared, existing) : prepared;
-      DxlDesignPatch.Mode repairMode =
-          NoteIds.unidFromDxl(toImport) != null
-              ? DxlDesignPatch.Mode.REPLACE
-              : DxlDesignPatch.Mode.UPSERT;
-      DxlDesignPatch.importDesign(importer, toImport, db, repairMode);
-      String again = DxlImportFixes.afterImport(db, "frameset", name, toImport);
-      if (again != null && !again.isBlank()) {
-        warning = warning == null ? again : warning + "; " + again;
-      }
-    } catch (Exception e) {
-      String ignored = DxlImportFixes.afterImport(db, "frameset", name, dxl);
-      String message = e.getMessage() == null ? e.toString() : e.getMessage();
-      warning = warning == null ? message : warning + "; " + message;
-      if (ignored != null && !ignored.isBlank()) {
-        warning = warning + "; " + ignored;
-      }
-    }
+    warning = replaceFramesetDxl(importer, db, name, dxl, warning, true);
     // Last REPLACE can drop hide='mobile'. Restore $Flags after size repair.
     String hideWarn = FramesetDxlFix.restoreClientHide(db, name, dxl);
     if (hideWarn != null && !hideWarn.isBlank()) {
@@ -871,7 +849,60 @@ final class DesignElementImport {
       String message = e.getMessage() == null ? e.toString() : e.getMessage();
       warning = warning == null ? message : warning + "; " + message;
     }
+    // Sign rebuilds $FrameSet. Re-apply DXL sizes after the last sign so columns/rows survive.
+    String afterSign = DxlImportFixes.afterImport(db, "frameset", name, dxl);
+    if (afterSign != null && !afterSign.isBlank()) {
+      warning = warning == null ? afterSign : warning + "; " + afterSign;
+    }
+    // Sign and JNX size save flatten nested framesets and can rewrite columns/rows.
+    // REPLACE the incoming DXL last so nest and sizes survive. Do not sign after that REPLACE.
+    live = FramesetDxlFix.findImported(db, name, dxl);
+    String liveDxl = live.isPresent() ? FramesetDxlFix.exportDxl(db, live.get()) : null;
+    if (liveDxl == null
+        || !FramesetDxlFix.nestMatches(liveDxl, dxl)
+        || !FramesetDxlFix.sizeFingerprint(liveDxl).equals(FramesetDxlFix.sizeFingerprint(dxl))) {
+      warning = replaceFramesetDxl(importer, db, name, dxl, warning, false);
+      hideWarn = FramesetDxlFix.restoreClientHide(db, name, dxl);
+      if (hideWarn != null && !hideWarn.isBlank()) {
+        warning = warning == null ? hideWarn : warning + "; " + hideWarn;
+      }
+    }
     return FramesetDxlFix.withoutSignatureWarnings(warning);
+  }
+
+  private static String replaceFramesetDxl(
+      DxlImporter importer,
+      Database db,
+      String name,
+      String dxl,
+      String warning,
+      boolean repairSizes) {
+    try {
+      String prepared = DxlImportFixes.prepareIncoming(db, "frameset", dxl);
+      Optional<Frameset> live = FramesetDxlFix.findImported(db, name, dxl);
+      String existing = live.isPresent() ? FramesetDxlFix.exportDxl(db, live.get()) : null;
+      String toImport =
+          existing != null ? DesignUpsert.preserveIdentity(prepared, existing) : prepared;
+      DxlDesignPatch.Mode repairMode =
+          NoteIds.unidFromDxl(toImport) != null
+              ? DxlDesignPatch.Mode.REPLACE
+              : DxlDesignPatch.Mode.UPSERT;
+      DxlDesignPatch.importDesign(importer, toImport, db, repairMode);
+      if (repairSizes) {
+        String again = DxlImportFixes.afterImport(db, "frameset", name, toImport);
+        if (again != null && !again.isBlank()) {
+          warning = warning == null ? again : warning + "; " + again;
+        }
+      }
+    } catch (Exception e) {
+      String ignored = DxlImportFixes.afterImport(db, "frameset", name, dxl);
+      String message = e.getMessage() == null ? e.toString() : e.getMessage();
+      warning = warning == null ? message : warning + "; " + message;
+      if (ignored != null && !ignored.isBlank()) {
+        warning = warning + "; " + ignored;
+      }
+    }
+    return warning;
   }
 
   private static SignOutcome signNamed(

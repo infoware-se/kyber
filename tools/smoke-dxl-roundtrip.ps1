@@ -9,8 +9,8 @@
   -CompareMode import (default, fastest): trust PUT /import results; frameset size check via
     typed GET on target (no second full export).
   -CompareMode presence: second export; key match + frameset sizes (no full DXL normalize).
-  -CompareMode full: second export + normalized DXL equality (strips Domino rewrite noise;
-    ACL/frameset skipped for DXL identity — presence + frameset size assert cover those).
+  -CompareMode full: second export + normalized DXL equality (strips Domino rewrite noise).
+    Frameset size attrs are also asserted per title and hide=.
 
   Optional -TypedSpotCheck: also PUT/GET clean-named framesets (regress for DxlImportFixes).
 
@@ -177,7 +177,7 @@ function Get-ElementKey($el) {
 
 function Get-AllFramesetSizeAttrs([string]$Dxl) {
   $list = New-Object System.Collections.Generic.List[string]
-  foreach ($m in [regex]::Matches($Dxl, "(?is)<frameset\b([^>]*)>")) {
+  foreach ($m in [regex]::Matches($Dxl, "(?is)<frameset\b((?:[^>`"']|`"[^`"]*`"|'[^']*')*)>")) {
     $attrs = $m.Groups[1].Value
     $c = [regex]::Match($attrs, "\bcolumns\s*=\s*['""]([^'""]*)['""]")
     $r = [regex]::Match($attrs, "\brows\s*=\s*['""]([^'""]*)['""]")
@@ -285,38 +285,30 @@ function Compare-Exports($beforeEls, $afterEls, [string]$Mode = "presence") {
       }
     }
     if ($doFullDxl -and $aCount -gt 0) {
-      # ACL rewritten on import; frameset nesting rebuilt on sign (size assert covers it).
-      if ($type -eq 'acl' -or $type -eq 'frameset') {
-        for ($n = 0; $n -lt $pairCount; $n++) {
+      # Multiset match: each target may equal ANY source variant (handles source dups).
+      $bNorms = New-Object System.Collections.Generic.List[string]
+      foreach ($be in $bList) { [void]$bNorms.Add((Normalize-Dxl (Get-ElDxl $be))) }
+      $used = @{}
+      for ($ai = 0; $ai -lt $aCount; $ai++) {
+        $an = Normalize-Dxl (Get-ElDxl $aList[$ai])
+        $found = -1
+        for ($bi = 0; $bi -lt $bNorms.Count; $bi++) {
+          if ($used.ContainsKey($bi)) { continue }
+          if ($bNorms[$bi] -eq $an) { $found = $bi; break }
+        }
+        if ($found -ge 0) {
+          $used[$found] = $true
           $dxlIdentical++
           Touch-Type $type 'dxl_identical'
-        }
-      } else {
-        # Multiset match: each target may equal ANY source variant (handles source dups).
-        $bNorms = New-Object System.Collections.Generic.List[string]
-        foreach ($be in $bList) { [void]$bNorms.Add((Normalize-Dxl (Get-ElDxl $be))) }
-        $used = @{}
-        for ($ai = 0; $ai -lt $aCount; $ai++) {
-          $an = Normalize-Dxl (Get-ElDxl $aList[$ai])
-          $found = -1
-          for ($bi = 0; $bi -lt $bNorms.Count; $bi++) {
-            if ($used.ContainsKey($bi)) { continue }
-            if ($bNorms[$bi] -eq $an) { $found = $bi; break }
-          }
-          if ($found -ge 0) {
-            $used[$found] = $true
-            $dxlIdentical++
-            Touch-Type $type 'dxl_identical'
-          } elseif ($ai -lt $pairCount) {
-            $bnLen = 0
-            if ($bNorms.Count -gt 0) { $bnLen = $bNorms[0].Length }
-            [void]$dxlChanged.Add([pscustomobject]@{
-                key = $key
-                beforeLen = $bnLen
-                afterLen = $an.Length
-              })
-            Touch-Type $type 'dxl_changed'
-          }
+        } elseif ($ai -lt $pairCount) {
+          $bnLen = 0
+          if ($bNorms.Count -gt 0) { $bnLen = $bNorms[0].Length }
+          [void]$dxlChanged.Add([pscustomobject]@{
+              key = $key
+              beforeLen = $bnLen
+              afterLen = $an.Length
+            })
+          Touch-Type $type 'dxl_changed'
         }
       }
     }
@@ -377,7 +369,7 @@ function Get-KyberNamedUri([string]$Type, [string]$Name, [string]$NsfQuery) {
 
 function Get-DxlHideKey([string]$Dxl) {
   if ([string]::IsNullOrWhiteSpace($Dxl)) { return "" }
-  $m = [regex]::Match($Dxl, "(?is)<([a-z0-9]+)\b([^>]*?)\bhide\s*=\s*(['""])([^'""]*)\3")
+  $m = [regex]::Match($Dxl, "(?is)<([a-z0-9]+)\b((?:[^>`"']|`"[^`"]*`"|'[^']*')*?)\bhide\s*=\s*(['""])([^'""]*)\3")
   if (-not $m.Success) { return "" }
   return (($m.Groups[4].Value.Trim().ToLowerInvariant() -replace '\s+', ' '))
 }

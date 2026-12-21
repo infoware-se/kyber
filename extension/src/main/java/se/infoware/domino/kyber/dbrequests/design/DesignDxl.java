@@ -76,6 +76,10 @@ final class DesignDxl {
    * aclentry} names count, so a log line that mentions either name does not. The level on an entry
    * may change.
    */
+  static Element parseAclRoot(String dxl) throws KeepExceptionWrongDataRequest {
+    return parseAndRequireRoot(dxl, "acl");
+  }
+
   static void requireProtectedAclEntries(String dxl) throws KeepExceptionWrongDataRequest {
     Element root = parseAndRequireRoot(dxl, "acl");
     NodeList entries = root.getElementsByTagNameNS("*", "aclentry");
@@ -352,6 +356,23 @@ final class DesignDxl {
       return dxl;
     }
     return dxl.replaceAll("(?i)\\s+replicaid=(['\"])[^'\"]*\\1", "");
+  }
+
+  /**
+   * Domino's DXL importer ignores a bare {@code <acl>} root. HCL wraps element fragments in
+   * {@code <database>} before import; ACL replace needs the same wrapper.
+   */
+  static String wrapAclForImport(String dxl) {
+    if (dxl == null || dxl.isBlank()) {
+      return dxl;
+    }
+    String body = dxl.trim();
+    body = body.replaceFirst("(?is)^<\\?xml[^?]*\\?>", "").trim();
+    body = body.replaceFirst("(?is)^<!DOCTYPE[^>]*>", "").trim();
+    if (body.regionMatches(true, 0, "<database", 0, 9)) {
+      return body;
+    }
+    return "<database xmlns='http://www.lotus.com/dxl'>" + body + "</database>";
   }
 
   /**

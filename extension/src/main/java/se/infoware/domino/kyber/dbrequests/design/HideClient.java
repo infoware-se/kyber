@@ -13,7 +13,8 @@ import java.util.regex.Pattern;
 final class HideClient {
 
   private static final Pattern HIDE_ATTR =
-      Pattern.compile("(?is)<([a-z0-9]+)\\b([^>]*?)\\bhide\\s*=\\s*(['\"])([^'\"]*)\\3");
+      Pattern.compile(
+          "(?is)<([a-z0-9]+)\\b((?:[^>\"']|\"[^\"]*\"|'[^']*')*?)\\bhide\\s*=\\s*(['\"])([^'\"]*)\\3");
 
   private HideClient() {}
 

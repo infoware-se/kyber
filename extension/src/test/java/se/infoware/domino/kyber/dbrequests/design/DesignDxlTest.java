@@ -320,4 +320,14 @@ class DesignDxlTest {
     DesignDxl.requireProtectedAclEntries(fixed);
     assertTrue(fixed.contains("LocalDomainServers"));
   }
+
+  @Test
+  void wrapAclForImportPutsBareAclInsideDatabase() {
+    String acl = "<acl xmlns='http://www.lotus.com/dxl'><aclentry name='-Default-'/></acl>";
+    String wrapped = DesignDxl.wrapAclForImport(acl);
+    assertTrue(wrapped.startsWith("<database"));
+    assertTrue(wrapped.contains(acl));
+    assertTrue(wrapped.endsWith("</database>"));
+    assertEquals(wrapped, DesignDxl.wrapAclForImport(wrapped));
+  }
 }

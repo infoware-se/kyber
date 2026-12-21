@@ -1,15 +1,10 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
-import com.hcl.domino.data.Database;
-import com.hcl.domino.design.Page;
-import com.hcl.domino.dxl.DxlExporter;
 import com.hcl.domino.keep.dbrequests.AsyncDominoJNXJson;
 import com.hcl.domino.keep.dbrequests.DbRequestParameters;
-import com.hcl.domino.keep.exceptions.KeepExceptionNotFound;
 import com.hcl.domino.keep.security.acl.MinimumAcl;
 import com.hcl.domino.security.AclLevel;
 import io.vertx.core.json.JsonObject;
-import java.util.Optional;
 
 /** Export one page as DXL - GET /pages/{name}?nsfPath= */
 @MinimumAcl(AclLevel.DESIGNER)
@@ -17,18 +12,6 @@ public class GetPage extends KyberRequest {
 
   @Override
   public void process(DbRequestParameters<JsonObject> request) throws Exception {
-    String name = RequestParams.requireName(request.incoming);
-    Database db = request.db();
-
-    Optional<Page> pageOpt = db.getDesign().getPage(name);
-    if (pageOpt.isEmpty()) {
-      throw new KeepExceptionNotFound("Page not found: " + name);
-    }
-
-    Page page = pageOpt.get();
-    DxlExporter exporter = DxlExportOptions.create(db);
-    String dxl = exporter.exportDocument(page.getDocument());
-
-    request.emit(DesignPayload.note(name, dxl));
+    HideNamedCrud.get(request, "page");
   }
 }
