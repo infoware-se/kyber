@@ -324,7 +324,7 @@ final class DesignElementLookup {
                 HideSiblings.require(db, t, n, hide, null).delete();
                 yield true;
               }
-              if (HideSiblings.countByTitle(db, t, n) > 1) {
+              if (HideSiblings.ambiguous(db, t, n)) {
                 throw KeepException.status(
                     typeLabel(t) + " name is shared by hide variants; pass hide=: " + n,
                     ErrorClassification.CONFLICT);

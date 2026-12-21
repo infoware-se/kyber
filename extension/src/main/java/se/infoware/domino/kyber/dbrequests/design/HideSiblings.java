@@ -170,10 +170,12 @@ final class HideSiblings {
       }
     }
     String wantHide = HideClient.hideKey(dxl);
+    boolean hideSpecified = !wantHide.isEmpty();
     DesignElement uniqueTitle = null;
     int titleMatches = 0;
     DesignElement hideMatch = null;
     int hideMatches = 0;
+    Set<String> hides = new HashSet<>();
     Stream<? extends DesignElement.NamedDesignElement> stream = HideVariantFix.namedStream(db, t);
     if (stream == null) {
       return Optional.empty();
@@ -204,6 +206,7 @@ final class HideSiblings {
       } catch (Exception ignored) {
         liveHide = "";
       }
+      hides.add(liveHide);
       if (wantHide.equals(liveHide)) {
         hideMatches++;
         hideMatch = el;
@@ -214,6 +217,14 @@ final class HideSiblings {
     }
     if (titleMatches == 1) {
       return Optional.of(uniqueTitle);
+    }
+    // Same-title copies that share one hide are not Notes/Web siblings. Domino's name
+    // getter returns one of them; requiring hide= here 409s a reused import NSF.
+    if (!hideSpecified && titleMatches > 1 && hides.size() == 1) {
+      return Optional.of(uniqueTitle);
+    }
+    if (hideSpecified && hideMatches > 1) {
+      return Optional.of(hideMatch);
     }
     return Optional.empty();
   }
@@ -238,11 +249,10 @@ final class HideSiblings {
     if (found.isPresent()) {
       return found.get();
     }
-    int siblings = countByTitle(db, t, n);
-    if (siblings > 1
-        && hide == null
+    if (hide == null
         && (dxl == null || HideClient.hideKey(dxl).isEmpty())
-        && (dxl == null || NoteIds.unidFromDxl(dxl) == null)) {
+        && (dxl == null || NoteIds.unidFromDxl(dxl) == null)
+        && ambiguous(db, t, n)) {
       throw KeepException.status(
           DesignElementLookup.typeLabel(t) + " name is shared by hide variants; pass hide=: " + n,
           ErrorClassification.CONFLICT);

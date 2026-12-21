@@ -9,9 +9,11 @@ import com.hcl.domino.design.FramesetLayout;
 import com.hcl.domino.design.FramesetLayout.FrameSizeUnit;
 import com.hcl.domino.dxl.DxlExporter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -275,10 +277,12 @@ final class FramesetDxlFix {
       }
     }
     String wantHide = HideClient.hideKey(dxl);
+    boolean hideSpecified = !wantHide.isEmpty();
     Frameset uniqueTitle = null;
     int titleMatches = 0;
     Frameset hideMatch = null;
     int hideMatches = 0;
+    Set<String> hides = new HashSet<>();
     DxlExporter exporter = null;
     try {
       var it = db.getDesign().getFramesets().iterator();
@@ -306,6 +310,7 @@ final class FramesetDxlFix {
         } catch (Exception ignored) {
           liveHide = "";
         }
+        hides.add(liveHide);
         if (wantHide.equals(liveHide)) {
           hideMatches++;
           hideMatch = fs;
@@ -319,6 +324,12 @@ final class FramesetDxlFix {
     }
     if (titleMatches == 1) {
       return Optional.of(uniqueTitle);
+    }
+    if (!hideSpecified && titleMatches > 1 && hides.size() == 1) {
+      return Optional.of(uniqueTitle);
+    }
+    if (hideSpecified && hideMatches > 1) {
+      return Optional.of(hideMatch);
     }
     return Optional.empty();
   }

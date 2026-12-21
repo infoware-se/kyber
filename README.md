@@ -274,7 +274,7 @@ Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here;
 
 1. ACL DXL round-trip writes through JNX `Acl`, including `maxinternetaccess` and ACL-wide flags such as `adminservermaymodify`. ROUND_TRIP sorts `aclentry` names so protected `LocalDomainServers` order does not fail compare.
 2. Nested frameset identity survives import: quoted-attr-safe tag parse, last DXL REPLACE after nest/size restore, and `compileAll` skips framesets without LotusScript so `$FrameSet` is not flattened.
-3. Hide-sibling named CRUD for form, page, frameset, view, folder, subform, agent, outline, navigator, script library, shared field, shared column, and image. Query `hide=` selects the sibling. Ambiguous title without `hide=` is HTTP 409.
+3. Hide-sibling named CRUD for form, page, frameset, view, folder, subform, agent, outline, navigator, script library, shared field, shared column, and image. Query `hide=` selects the sibling. Same-title copies that share one hide resolve to one note. Distinct hide siblings without `hide=` are HTTP 409.
 4. Import delete with a DXL UNID or `hide=` removes that one sibling. A name-only import delete still drains same-title notes. A delete-only `PUT /import` skips `compileAll` and `DxlImporter.getResultLog`.
 
 **Shipped in 0.26.31**

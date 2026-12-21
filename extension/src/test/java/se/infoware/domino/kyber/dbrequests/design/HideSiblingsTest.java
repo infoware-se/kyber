@@ -29,6 +29,7 @@ class HideSiblingsTest {
             "<form name='$fmMiniSwitcher'><noteinfo unid='8BBDF8AADB55E94F85256EFD007B98C4'/></form>"));
     assertFalse(HideSiblings.ambiguousHideGroup(1, 1));
     assertFalse(HideSiblings.ambiguousHideGroup(4, 1));
+    assertFalse(HideSiblings.ambiguousHideGroup(7, 1));
     assertTrue(HideSiblings.ambiguousHideGroup(2, 2));
   }
 }
