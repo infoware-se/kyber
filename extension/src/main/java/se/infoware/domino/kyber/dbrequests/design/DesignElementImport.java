@@ -59,12 +59,30 @@ final class DesignElementImport {
    * the export uses.
    */
   static JsonObject deleteOne(Database db, String type, String name) throws Exception {
+    return deleteOne(db, type, name, null);
+  }
+
+  /**
+   * Delete by name. DXL with a UNID or {@code hide=} removes that one sibling. A name-only delete
+   * still drains same-title notes one lookup at a time. Refusing that walk panicked nrestapi.
+   */
+  static JsonObject deleteOne(Database db, String type, String name, String dxl) throws Exception {
     String t = DesignBulkTypes.normalize(type);
     if (!DesignBulkTypes.isKnown(t)) {
       throw new KeepExceptionWrongDataRequest("Unknown design element type: " + type);
     }
     if (name == null || name.isBlank()) {
       throw new KeepExceptionWrongDataRequest("name is required to delete");
+    }
+    if (HideSiblings.supports(t) && HideSiblings.hasSelector(dxl)) {
+      HideSiblings.require(db, t, name.trim(), null, dxl).delete();
+      KyberLog.info(
+          LOG, "delete type=" + t + " name=" + name + " count=1 selector nsf=" + KyberLog.nsf(db));
+      return new JsonObject()
+          .put("success", true)
+          .put("type", t)
+          .put("deleted", 1)
+          .put("name", name);
     }
     int deleted = 0;
     // Prefer typed Domino design lookup (O(title)). BulkOnlyNotes.find historically scanned

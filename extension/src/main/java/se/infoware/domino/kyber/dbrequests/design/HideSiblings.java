@@ -7,7 +7,9 @@ import com.hcl.domino.keep.exceptions.ErrorClassification;
 import com.hcl.domino.keep.exceptions.KeepException;
 import com.hcl.domino.keep.exceptions.KeepExceptionNotFound;
 import com.hcl.domino.keep.exceptions.KeepExceptionWrongDataRequest;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -36,6 +38,31 @@ final class HideSiblings {
     }
     out.append("/>");
     return out.toString();
+  }
+
+  /** DXL UNID or a non-empty {@code hide=} picks one sibling. */
+  static boolean hasSelector(String dxl) {
+    if (dxl == null || dxl.isBlank()) {
+      return false;
+    }
+    String unid = NoteIds.unidFromDxl(dxl);
+    if (unid != null && !unid.isBlank()) {
+      return true;
+    }
+    return !HideClient.hideKey(dxl).isEmpty();
+  }
+
+  /**
+   * Several notes share the title and their hide keys are not all the same. Same-title copies with
+   * one hide stay a drainable group.
+   */
+  static boolean ambiguousHideGroup(int titleCount, int distinctHides) {
+    return titleCount > 1 && distinctHides > 1;
+  }
+
+  static boolean ambiguous(Database db, String type, String name) {
+    TitleGroup group = titleGroup(db, type, name);
+    return ambiguousHideGroup(group.count, group.distinctHides);
   }
 
   static int countByTitle(Database db, String type, String name) {
@@ -68,6 +95,57 @@ final class HideSiblings {
     }
     return n;
   }
+
+  private static TitleGroup titleGroup(Database db, String type, String name) {
+    if (db == null || name == null || name.isBlank()) {
+      return new TitleGroup(0, 0);
+    }
+    String t = DesignBulkTypes.normalize(type);
+    String want = name.trim();
+    int count = 0;
+    Set<String> hides = new HashSet<>();
+    Stream<? extends DesignElement.NamedDesignElement> stream = HideVariantFix.namedStream(db, t);
+    if (stream == null) {
+      return new TitleGroup(0, 0);
+    }
+    var it = stream.iterator();
+    while (true) {
+      DesignElement.NamedDesignElement el;
+      try {
+        if (!it.hasNext()) {
+          break;
+        }
+        el = it.next();
+      } catch (RuntimeException skipped) {
+        continue;
+      }
+      if (el == null || !HideVariantFix.titleMatches(t, el.getTitle(), want)) {
+        continue;
+      }
+      count++;
+      hides.add(hideFromFlags(el));
+    }
+    return new TitleGroup(count, hides.size());
+  }
+
+  /** Client hide from {@code $Flags}, without a DXL export on the delete path. */
+  private static String hideFromFlags(DesignElement.NamedDesignElement el) {
+    try {
+      var doc = el.getDocument();
+      if (doc == null) {
+        return "";
+      }
+      var values = doc.getItemValue("$Flags");
+      if (values == null || values.isEmpty() || values.get(0) == null) {
+        return "";
+      }
+      return HideClient.hideFromFlags(values.get(0).toString());
+    } catch (Exception ignored) {
+      return "";
+    }
+  }
+
+  private record TitleGroup(int count, int distinctHides) {}
 
   static Optional<DesignElement> find(Database db, String type, String name, String dxl) {
     if (db == null || name == null || name.isBlank()) {

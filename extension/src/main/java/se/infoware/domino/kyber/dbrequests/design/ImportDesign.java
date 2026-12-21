@@ -141,6 +141,7 @@ public class ImportDesign extends KyberRequest {
       db.setTitle(title);
     }
     DxlImporter importer = session.getDxlImporter();
+    boolean importerUsed = false;
 
     LinkedHashSet<String> importTypes = new LinkedHashSet<>();
     for (int i = 0; i < elements.size(); i++) {
@@ -230,7 +231,7 @@ public class ImportDesign extends KyberRequest {
           }
           DesignAccess.requireDeleteDocuments(session, db);
           one =
-              DesignElementImport.deleteOne(db, type, el.getString("name"));
+              DesignElementImport.deleteOne(db, type, el.getString("name"), el.getString("dxl"));
         } else {
           // Staged soft-name / hide-variant notes must CREATE: UPSERT matches by title and
           // replaces the sibling. Shared Actions CREATE under a staging name still hits
@@ -249,6 +250,7 @@ public class ImportDesign extends KyberRequest {
                         || SameTitleDupFix.needsFinalize(el)
                     ? DxlDesignPatch.Mode.CREATE
                     : DxlDesignPatch.Mode.UPSERT;
+            importerUsed = true;
             one =
                 DesignElementImport.importOne(
                     importer,
@@ -376,6 +378,7 @@ public class ImportDesign extends KyberRequest {
     for (int i = 0; i < hideFinalize.size(); i++) {
       JsonObject el = hideFinalize.get(i);
       try {
+        importerUsed = true;
         HideVariantFix.finalizeIfStaged(importer, db, el);
         String finalName = el.getString(HideVariantFix.FINAL_NAME);
         if (finalName != null && !finalName.isBlank()) {
@@ -415,6 +418,7 @@ public class ImportDesign extends KyberRequest {
     for (int i = 0; i < sameTitleFinalize.size(); i++) {
       JsonObject el = sameTitleFinalize.get(i);
       try {
+        importerUsed = true;
         SameTitleDupFix.finalizeIfStaged(importer, db, el);
         String finalName = el.getString(SameTitleDupFix.FINAL_NAME);
         if (finalName != null && !finalName.isBlank()) {
@@ -470,6 +474,7 @@ public class ImportDesign extends KyberRequest {
             DesignDefaults.productDbIconDxl()
                 .orElseThrow(
                     () -> new IllegalStateException("Embedded Kyber database icon is missing"));
+        importerUsed = true;
         JsonObject one = DesignElementImport.importOne(importer, db, "image", iconDxl, session);
         one.put("type", "dbicon");
         results.add(one);
@@ -491,7 +496,9 @@ public class ImportDesign extends KyberRequest {
     // Chunked clients pass compile=false until the last chunk: NSF-wide compileAll after
     // every chunk has returned Invalid memory access on large mail templates.
     JsonObject compileResult = DesignLotusScriptCompile.emptyResult();
-    if (compile && (created || ok > 0)) {
+    // A delete-only batch writes no DXL. compileAll and getResultLog on an unused importer
+    // have panicked nrestapi (LockMemHandle handle 0x0) after the delete itself succeeded.
+    if (compile && importerUsed && (created || ok > 0)) {
       try {
         compileResult = DesignLotusScriptCompile.compileAll(db);
       } catch (Exception e) {
@@ -532,9 +539,11 @@ public class ImportDesign extends KyberRequest {
       }
       out.put("deduped", dedupedRows).put("dedupedCount", exactDedup.deduped.size());
     }
-    String importerLog = truncateLog(importer.getResultLog(), 8000);
-    if (importerLog != null) {
-      out.put("importerLog", importerLog);
+    if (importerUsed) {
+      String importerLog = truncateLog(importer.getResultLog(), 8000);
+      if (importerLog != null) {
+        out.put("importerLog", importerLog);
+      }
     }
     if (created && title != null) {
       out.put("dbTitle", title);

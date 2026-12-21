@@ -271,7 +271,7 @@ final class DesignElementLookup {
   static void deleteNamed(Database db, String type, String name) throws Exception {
     String t = DesignBulkTypes.normalize(type);
     if (HideSiblings.supports(t) && name != null && HideSiblings.countByTitle(db, t, name.trim()) > 1) {
-      // Bulk delete-by-name still removes one same-title note per call, matching the old loop.
+      // Same-hide copies: Domino's name getter returns one note, so the caller drains the group.
       boolean removed =
           switch (t) {
             case "form" -> deleteOpt(db.getDesign().getForm(name.trim()));
