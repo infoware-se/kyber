@@ -350,6 +350,7 @@ final class DesignElementImport {
       }
       case "scriptlibrary" -> {
         name = DesignDxl.requireRootName(dxl, "scriptlibrary");
+        DesignCrud.refuseCrossKindName(db, "scriptlibrary", name);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         Optional<ScriptLibrary> lib = DesignElementLookup.scriptLibrary(db, name);
         if (dxl.toLowerCase(Locale.ROOT).contains("<lotusscript")) {
@@ -494,6 +495,7 @@ final class DesignElementImport {
         String requested =
             DesignDxl.requireDesignName(
                 dxl, "note", "fileresource", "scriptlibrary", "webservice");
+        DesignCrud.refuseCrossKindName(db, "webserviceconsumer", requested);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         WebServices.Entry entry =
             WebServices.find(db, WebServices.Kind.CONSUMER, requested)

@@ -430,7 +430,7 @@ Kinds: `lotusscript` (default), `formula`, `simpleaction`, `java`, `importedjava
 
 ### Script libraries
 
-Kinds: `lotusscript` (default), `javascript` (client), `ssjs` (server JS), `java`. Web Service Consumers stay on `/webserviceconsumers`. `GET`/`PUT`/`DELETE /scriptlibraries/{name}` return **404** for a consumer. `POST /scriptlibraries` and `PUT /upsert` with a consumer's name return **409**. `GET /lookup` and `GET /summary` report consumers as `webserviceconsumer` and providers as `webservice`.
+Kinds: `lotusscript` (default), `javascript` (client), `ssjs` (server JS), `java`. Web Service Consumers stay on `/webserviceconsumers`. `GET`/`PUT`/`DELETE /scriptlibraries/{name}` return **404** for a consumer. `POST /scriptlibraries`, `PUT /upsert`, and `PUT /import` with a consumer's name return **409** or fail that import element. `GET /lookup` and `GET /summary` report consumers as `webserviceconsumer` and providers as `webservice`.
 
 | Method | Path |
 |--------|------|

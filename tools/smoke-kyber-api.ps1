@@ -46,7 +46,8 @@
     After named CRUD, POST /compile succeeds and compiles SmokeWebServiceConsumer as
     webserviceconsumer plus SmokeWebService as webservice. GET /scriptlibraries/{consumer} is 404.
     GET /lookup of those notes reports webserviceconsumer / webservice. POST /scriptlibraries
-    with the consumer name is 409 and leaves the consumer in place.
+    with the consumer name is 409 and leaves the consumer in place. PUT /import of a script
+    library under the consumer name fails that element and leaves the consumer in place.
     /database/category on a disposable NSF, /database/fromTemplate (+ inherit when possible)
   - after that, DELETE each smoked element and the Hello World document, then create the
     design again so kybertest.nsf still holds it. -SkipDelete leaves everything in place.
@@ -1888,6 +1889,46 @@ $code = Invoke-Design POST (Design-Url "scriptlibraries" "kind=lotusscript&name=
 Assert-Code "POST /scriptlibraries consumer name" $code @("409")
 $code = Invoke-Design GET (Design-Url "webserviceconsumers/SmokeWebServiceConsumer") -OutFile $out
 Assert-Code "GET consumer after scriptlibrary name collision" $code @("200")
+$code = Invoke-Design GET (Design-Url "scriptlibraries/SmokeLibLs") -OutFile $out
+Assert-Code "GET /scriptlibraries/SmokeLibLs for import collision" $code @("200")
+$libGot = Get-ResponseText | ConvertFrom-Json
+$libDxl = [string]$libGot.dxl -replace "SmokeLibLs", "SmokeWebServiceConsumer"
+$importFile = Join-Path $env:TEMP "smoke-import-cross-kind.json"
+$importBody = @{
+  elements = @(
+    @{ type = "scriptlibrary"; name = "SmokeWebServiceConsumer"; dxl = $libDxl }
+  )
+} | ConvertTo-Json -Depth 6 -Compress
+[IO.File]::WriteAllText($importFile, $importBody)
+$code = Invoke-Design PUT (Design-Url "import" "compile=false") -BodyFile $importFile -ContentType "application/json" -OutFile $out
+Assert-Code "PUT /import scriptlibrary over consumer" $code @("200")
+$imported = Get-ResponseText | ConvertFrom-Json
+if ([int]$imported.failed -lt 1) {
+  Fail "PUT /import scriptlibrary over consumer failed=$($imported.failed): $(Get-ResponseText)"
+}
+$code = Invoke-Design GET (Design-Url "webserviceconsumers/SmokeWebServiceConsumer") -OutFile $out
+Assert-Code "GET consumer after import collision" $code @("200")
+$code = Invoke-Design GET (Design-Url "scriptlibraries/SmokeLibLs") -OutFile $out
+Assert-Code "GET /scriptlibraries/SmokeLibLs after consumer import collision" $code @("200")
+$consumerDxl = [string]$consumerGot.dxl -replace "SmokeWebServiceConsumer", "SmokeLibLs"
+$importBody = @{
+  elements = @(
+    @{ type = "webserviceconsumer"; name = "SmokeLibLs"; dxl = $consumerDxl }
+  )
+} | ConvertTo-Json -Depth 6 -Compress
+[IO.File]::WriteAllText($importFile, $importBody)
+$code = Invoke-Design PUT (Design-Url "import" "compile=false") -BodyFile $importFile -ContentType "application/json" -OutFile $out
+Assert-Code "PUT /import consumer over scriptlibrary" $code @("200")
+$imported = Get-ResponseText | ConvertFrom-Json
+if ([int]$imported.failed -lt 1) {
+  Fail "PUT /import consumer over scriptlibrary failed=$($imported.failed): $(Get-ResponseText)"
+}
+$code = Invoke-Design GET (Design-Url "scriptlibraries/SmokeLibLs") -OutFile $out
+Assert-Code "GET scriptlibrary after reverse import collision" $code @("200")
+$code = Invoke-Design GET (Design-Url "webserviceconsumers/SmokeLibLs") -OutFile $out
+Assert-Code "GET consumer SmokeLibLs after reverse import collision" $code @("404")
+$code = Invoke-Design GET (Design-Url "databases") -OutFile $out
+Assert-Code "GET /databases after failed import batch" $code @("200")
 Ok "lookup webserviceconsumer+webservice; scriptlibrary name collision 409"
 
 $code = Invoke-Design GET (Design-Url "xpagesresources") -OutFile $out

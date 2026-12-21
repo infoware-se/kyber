@@ -250,7 +250,6 @@ public class ImportDesign extends KyberRequest {
                         || SameTitleDupFix.needsFinalize(el)
                     ? DxlDesignPatch.Mode.CREATE
                     : DxlDesignPatch.Mode.UPSERT;
-            importerUsed = true;
             one =
                 DesignElementImport.importOne(
                     importer,
@@ -260,6 +259,7 @@ public class ImportDesign extends KyberRequest {
                     session,
                     mode,
                     el.getString("name"));
+            importerUsed = true;
           }
           // Hide/paren staging also set a final-name marker; do not let image soft-name
           // finalize rename those notes before their own delayed finalize runs.
@@ -498,6 +498,8 @@ public class ImportDesign extends KyberRequest {
     JsonObject compileResult = DesignLotusScriptCompile.emptyResult();
     // A delete-only batch writes no DXL. compileAll and getResultLog on an unused importer
     // have panicked nrestapi (LockMemHandle handle 0x0) after the delete itself succeeded.
+    // The same panic happened on 2026-12-21 when every import element failed before DXL
+    // import, including PUT /import of a script library onto a live consumer name.
     if (compile && importerUsed && (created || ok > 0)) {
       try {
         compileResult = DesignLotusScriptCompile.compileAll(db);
@@ -539,7 +541,7 @@ public class ImportDesign extends KyberRequest {
       }
       out.put("deduped", dedupedRows).put("dedupedCount", exactDedup.deduped.size());
     }
-    if (importerUsed) {
+    if (importerUsed && (created || ok > 0)) {
       String importerLog = truncateLog(importer.getResultLog(), 8000);
       if (importerLog != null) {
         out.put("importerLog", importerLog);
