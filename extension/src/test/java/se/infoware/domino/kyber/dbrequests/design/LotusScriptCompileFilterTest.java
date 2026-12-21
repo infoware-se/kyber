@@ -39,4 +39,12 @@ class LotusScriptCompileFilterTest {
         DesignLotusScriptCompile.isLotusScriptAgentDxl(
             "<agent name='SmokeAgentJava' agenttype='java'><javaproject/></agent>"));
   }
+
+  @Test
+  void webServiceConsumerDxlIsNotALotusScriptLibrary() {
+    assertFalse(
+        DesignLotusScriptCompile.isLotusScriptDxl(
+            "<note class='filter'><item name='$FlagsExt'><text>W</text></item>"
+                + "<item name='$ScriptLib'><text>Option Public</text></item></note>"));
+  }
 }

@@ -52,7 +52,7 @@ final class DesignElementLookup {
       case "sharedcolumn" -> db.getDesign().getSharedColumn(n).isPresent();
       case "sharedactions" -> SharedActionsNotes.find(db, n).isPresent();
       case "agent" -> db.getDesign().getAgent(n).isPresent();
-      case "scriptlibrary" -> db.getDesign().getScriptLibrary(n).isPresent();
+      case "scriptlibrary" -> scriptLibrary(db, n).isPresent();
       case "image" -> db.getDesign().getImageResource(n).isPresent();
       case "dbicon" -> db.getDesign().getImageResource(DBICON_NAME).isPresent();
       case "fileresource" -> db.getDesign().getFileResource(n).isPresent();
@@ -253,8 +253,7 @@ final class DesignElementLookup {
         case "agent" ->
             exportDoc(exporter, db.getDesign().getAgent(name).map(DesignElement::getDocument));
         case "scriptlibrary" ->
-            exportDoc(
-                exporter, db.getDesign().getScriptLibrary(name).map(DesignElement::getDocument));
+            exportDoc(exporter, scriptLibrary(db, name).map(DesignElement::getDocument));
         case "image" ->
             exportDoc(
                 exporter, db.getDesign().getImageResource(name).map(DesignElement::getDocument));
@@ -284,7 +283,7 @@ final class DesignElementLookup {
             case "sharedfield" -> deleteOpt(db.getDesign().getSharedField(name.trim()));
             case "sharedcolumn" -> deleteOpt(db.getDesign().getSharedColumn(name.trim()));
             case "agent" -> deleteOpt(db.getDesign().getAgent(name.trim()));
-            case "scriptlibrary" -> deleteOpt(db.getDesign().getScriptLibrary(name.trim()));
+            case "scriptlibrary" -> deleteOpt(scriptLibrary(db, name.trim()));
             case "image" -> deleteOpt(db.getDesign().getImageResource(name.trim()));
             case "navigator" -> deleteOpt(db.getDesign().getNavigator(name.trim()));
             default -> false;
@@ -416,11 +415,23 @@ final class DesignElementLookup {
       case "sharedfield" -> deleteOpt(db.getDesign().getSharedField(name));
       case "sharedcolumn" -> deleteOpt(db.getDesign().getSharedColumn(name));
       case "agent" -> deleteOpt(db.getDesign().getAgent(name));
-      case "scriptlibrary" -> deleteOpt(db.getDesign().getScriptLibrary(name));
+      case "scriptlibrary" -> deleteOpt(scriptLibrary(db, name));
       case "image" -> deleteOpt(db.getDesign().getImageResource(name));
       case "navigator" -> deleteOpt(db.getDesign().getNavigator(name));
       default -> false;
     };
+  }
+
+  /** Named script-library lookup that ignores Web Service Consumer notes. */
+  static Optional<com.hcl.domino.design.ScriptLibrary> scriptLibrary(Database db, String name) {
+    if (db == null || name == null || name.isBlank()) {
+      return Optional.empty();
+    }
+    Optional<com.hcl.domino.design.ScriptLibrary> lib = db.getDesign().getScriptLibrary(name.trim());
+    if (lib.isEmpty() || WebServices.isConsumer(lib.get().getDocument())) {
+      return Optional.empty();
+    }
+    return lib;
   }
 
   private static boolean deleteOpt(Optional<? extends DesignElement> opt) throws Exception {

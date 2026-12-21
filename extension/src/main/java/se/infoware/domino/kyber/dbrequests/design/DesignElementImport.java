@@ -351,7 +351,7 @@ final class DesignElementImport {
       case "scriptlibrary" -> {
         name = DesignDxl.requireRootName(dxl, "scriptlibrary");
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
-        Optional<ScriptLibrary> lib = db.getDesign().getScriptLibrary(name);
+        Optional<ScriptLibrary> lib = DesignElementLookup.scriptLibrary(db, name);
         if (dxl.toLowerCase(Locale.ROOT).contains("<lotusscript")) {
           compileLotusScript(lib.orElse(null), "ScriptLibrary", name);
           trace.accept(signNamed(lib, "ScriptLibrary", name, dxl, comments));
@@ -484,6 +484,10 @@ final class DesignElementImport {
                         new KeepExceptionServer(
                             "WebServiceProvider %s not loadable as DesignElement after import",
                             resolvedName));
+        if (WebServices.isLotusScript(db, entry.document(), WebServices.Kind.PROVIDER)
+            || WebServices.isLotusScriptDxl(dxl, WebServices.Kind.PROVIDER)) {
+          compileLotusScript(el, "WebServiceProvider", name);
+        }
         trace.accept(safeSign(el, dxl, comments));
       }
       case "webserviceconsumer" -> {
@@ -507,6 +511,10 @@ final class DesignElementImport {
                         new KeepExceptionServer(
                             "WebServiceConsumer %s not loadable as DesignElement after import",
                             resolvedName));
+        if (WebServices.isLotusScript(db, entry.document(), WebServices.Kind.CONSUMER)
+            || WebServices.isLotusScriptDxl(dxl, WebServices.Kind.CONSUMER)) {
+          compileLotusScript(el, "WebServiceConsumer", name);
+        }
         trace.accept(safeSign(el, dxl, comments));
       }
       case "xpage" -> {

@@ -379,7 +379,10 @@ final class SameTitleDupFix {
         case "agent" -> addNamed(out, design.getAgents());
         case "outline" -> addNamed(out, design.getOutlines());
         case "navigator" -> addNamed(out, design.getNavigators());
-        case "scriptlibrary" -> addNamed(out, design.getScriptLibraries());
+        case "scriptlibrary" ->
+            addNamed(
+                out,
+                design.getScriptLibraries().filter(el -> !WebServices.isConsumer(el.getDocument())));
         case "sharedfield" -> addNamed(out, design.getSharedFields());
         case "sharedcolumn" -> addNamed(out, design.getSharedColumns());
         case "image" -> addNamed(out, design.getImageResources());

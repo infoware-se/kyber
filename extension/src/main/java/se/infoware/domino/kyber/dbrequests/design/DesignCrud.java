@@ -32,6 +32,28 @@ final class DesignCrud {
               : label + " already exists: " + name;
       throw KeepException.status(msg, ErrorClassification.CONFLICT);
     }
+    refuseCrossKindName(db, type, name);
+  }
+
+  /**
+   * Consumers are script-library notes in the NSF. Creating the other kind under the same title
+   * UPSERTs and rewrites the live note.
+   */
+  static void refuseCrossKindName(Database db, String type, String name) throws Exception {
+    if (db == null || name == null || name.isBlank()) {
+      return;
+    }
+    String t = DesignBulkTypes.normalize(type);
+    String n = name.trim();
+    if ("scriptlibrary".equals(t)
+        && WebServices.find(db, WebServices.Kind.CONSUMER, n).isPresent()) {
+      throw KeepException.status(
+          "WebServiceConsumer already exists: " + n, ErrorClassification.CONFLICT);
+    }
+    if ("webserviceconsumer".equals(t) && DesignElementLookup.scriptLibrary(db, n).isPresent()) {
+      throw KeepException.status(
+          "Scriptlibrary already exists: " + n, ErrorClassification.CONFLICT);
+    }
   }
 
   static void notFoundIfMissing(Database db, String type, String name) throws Exception {

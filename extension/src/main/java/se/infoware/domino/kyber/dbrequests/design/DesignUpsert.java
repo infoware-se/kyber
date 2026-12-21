@@ -58,6 +58,9 @@ final class DesignUpsert {
         DesignBulkTypes.isSingleton(t) || "dbicon".equals(t) || "acl".equals(t)
             ? DesignElementLookup.exists(db, t, name)
             : name != null && DesignElementLookup.exists(db, t, name);
+    if (!existed) {
+      DesignCrud.refuseCrossKindName(db, t, name);
+    }
 
     JsonObject xpagesProject = null;
     String toImport;

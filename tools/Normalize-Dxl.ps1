@@ -76,7 +76,7 @@ function Normalize-Dxl([string]$Dxl) {
       '\$DesignerVersion', '\$TemplateServerName', '\$ScriptLib_error',
       '\$FileModDT', '\$EditFilePath', '\$FormulaClass', '\$Form_RepId',
       '\$Readers', '\$ClassIndexItem', '\$ClassData\d*', '\$ClassSize\d*',
-      '\$FileSize', '\$FILE', '\$LANGUAGE', '\$Flags'
+      '\$FileSize', '\$FILE', '\$LANGUAGE', '\$Flags', '\$AssistVersion'
     )) {
     $s = [regex]::Replace($s, "(?is)<item\s+name=(['""])$item\1[^>]*>.*?</item>", '', 'IgnoreCase')
     $s = [regex]::Replace($s, "(?is)<item\s+name=(['""])$item\1[^>]*/\s*>", '', 'IgnoreCase')

@@ -520,7 +520,8 @@ final class HideVariantFix {
         case "agent" -> design.getAgents();
         case "outline" -> design.getOutlines();
         case "navigator" -> design.getNavigators();
-        case "scriptlibrary" -> design.getScriptLibraries();
+        case "scriptlibrary" ->
+            design.getScriptLibraries().filter(el -> !WebServices.isConsumer(el.getDocument()));
         case "sharedfield" -> design.getSharedFields();
         case "sharedcolumn" -> design.getSharedColumns();
         case "image" -> design.getImageResources();

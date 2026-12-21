@@ -33,6 +33,7 @@
         "tags": ["design-element"],
         "operationId": "lookupDesign",
         "summary": "Lookup by unid or noteId",
+        "description": "Returns type and name for the design note. Web service consumers are type webserviceconsumer and providers are type webservice, even when DXL root is note.",
         "x-keep-version": 1,
         "security": [{ "jwt": [] }],
         "responses": {
@@ -317,7 +318,7 @@
         "tags": ["design-element"],
         "operationId": "getDesignSummary",
         "summary": "Summarize one design note (aliases, kind, trigger, field/column counts)",
-        "description": "Pass type+name or unid or noteId (not mixed). Returns inventory metadata; omit DXL unless includeDxl=true. Missing note raises KeepExceptionNotFound (404; KEEP often maps to 400).",
+        "description": "Pass type+name or unid or noteId (not mixed). Returns inventory metadata; omit DXL unless includeDxl=true. Web service consumers are type webserviceconsumer and providers are type webservice. Missing note raises KeepExceptionNotFound (404; KEEP often maps to 400).",
         "x-keep-version": 1,
         "security": [{ "jwt": [] }],
         "responses": {
@@ -569,6 +570,7 @@
         "tags": ["design-element"],
         "operationId": "compileDesign",
         "summary": "Recompile All LotusScript",
+        "description": "Compiles LotusScript agents, script libraries, web service consumers, web service providers, and other LotusScript design notes. Java web services stay uncompiled. Consumers are reported as type webserviceconsumer, not scriptlibrary.",
         "x-keep-version": 1,
         "security": [{ "jwt": [] }],
         "responses": {
@@ -9498,7 +9500,7 @@
     },
     "/scriptlibraries/{name}": {
       "summary": "Get, update, or delete a script library",
-      "description": "Retrieve, replace, or remove one named script library in the NSF (?nsfPath=).",
+      "description": "Retrieve, replace, or remove one named script library in the NSF (?nsfPath=). A Web Service Consumer with the same name is 404; use /webserviceconsumers/{name}.",
       "parameters": [
         {
           "name": "nsfPath",

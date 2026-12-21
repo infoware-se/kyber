@@ -493,6 +493,15 @@ class DesignDiffTest {
             + "<created><datetime>20210101T000000,00</datetime></created>BBBB</file></item>"
             + "</webserviceconsumer>";
     assertEquals(DesignDiff.normalizeForDiff(wsA), DesignDiff.normalizeForDiff(wsB));
+
+    String providerA =
+        "<note class='filter'><item name='$AssistVersion'><datetime>20261221T100117,34+01</datetime>"
+            + "</item><item name='$AssistAction'><rawitemdata>QQ==</rawitemdata></item></note>";
+    String providerB =
+        "<note class='filter'><item name='$AssistVersion'><datetime>20261221T100616,89+01</datetime>"
+            + "</item><item name='$AssistAction'><rawitemdata>QQ==</rawitemdata></item></note>";
+    assertEquals(DesignDiff.normalizeForDiff(providerA), DesignDiff.normalizeForDiff(providerB));
+    assertFalse(DesignDiff.normalizeVolatile(providerA).equals(DesignDiff.normalizeVolatile(providerB)));
   }
 
   @Test

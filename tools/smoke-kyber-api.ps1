@@ -43,6 +43,10 @@
   - DELETE /database refuses KeepConfig.nsf. A disposable NSF is created and then deleted. kybertest.nsf stays.
   - 0.26 product surface: lookup/search, copy/rename/patch, binary /content, /compile,
     /templates + /defaults/preview, /named/{type}, /designnotes list + missing get,
+    After named CRUD, POST /compile succeeds and compiles SmokeWebServiceConsumer as
+    webserviceconsumer plus SmokeWebService as webservice. GET /scriptlibraries/{consumer} is 404.
+    GET /lookup of those notes reports webserviceconsumer / webservice. POST /scriptlibraries
+    with the consumer name is 409 and leaves the consumer in place.
     /database/category on a disposable NSF, /database/fromTemplate (+ inherit when possible)
   - after that, DELETE each smoked element and the Hello World document, then create the
     design again so kybertest.nsf still holds it. -SkipDelete leaves everything in place.
@@ -1223,6 +1227,9 @@ function Invoke-ProductSurfaceSmoke {
   if (-not $compiled.PSObject.Properties.Name.Contains("success")) {
     Fail "POST /compile missing success: $(Get-ResponseText)"
   }
+  if (-not [bool]$compiled.success) {
+    Fail "POST /compile success=false: $(Get-ResponseText)"
+  }
   Ok "POST /compile success=$($compiled.success)"
 
   $code = Invoke-Design GET (Design-Url "templates" "type=form") -OutFile $out
@@ -1827,6 +1834,61 @@ $named = @(
 foreach ($el in $named) {
   Invoke-NamedCrud $el.coll $el.name $(if ($el.kind) { $el.kind } else { "" })
 }
+
+$code = Invoke-Design GET (Design-Url "scriptlibraries/SmokeWebServiceConsumer") -OutFile $out
+Assert-NotFound "GET /scriptlibraries/SmokeWebServiceConsumer" $code (Get-ResponseText)
+$code = Invoke-Design GET (Design-Url "webserviceconsumers/SmokeWebServiceConsumer") -OutFile $out
+Assert-Code "GET /webserviceconsumers/SmokeWebServiceConsumer" $code @("200")
+$code = Invoke-Design POST (Design-Url "compile") -OutFile $out
+Assert-Code "POST /compile after named CRUD" $code @("200")
+$compiled = Get-ResponseText | ConvertFrom-Json
+if (-not [bool]$compiled.success) {
+  Fail "POST /compile after named CRUD success=false: $(Get-ResponseText)"
+}
+$compiledRows = @($compiled.compiled)
+$consumerCompiled = @($compiledRows | Where-Object {
+    $_.type -eq "webserviceconsumer" -and $_.name -eq "SmokeWebServiceConsumer"
+  })
+if ($consumerCompiled.Count -lt 1) {
+  Fail "POST /compile missing webserviceconsumer SmokeWebServiceConsumer: $(Get-ResponseText)"
+}
+$providerCompiled = @($compiledRows | Where-Object {
+    $_.type -eq "webservice" -and $_.name -eq "SmokeWebService"
+  })
+if ($providerCompiled.Count -lt 1) {
+  Fail "POST /compile missing webservice SmokeWebService: $(Get-ResponseText)"
+}
+$consumerAsLib = @($compiledRows | Where-Object {
+    $_.type -eq "scriptlibrary" -and $_.name -eq "SmokeWebServiceConsumer"
+  })
+if ($consumerAsLib.Count -gt 0) {
+  Fail "POST /compile reported consumer as scriptlibrary"
+}
+Ok "POST /compile webserviceconsumer+webservice; consumer 404 on /scriptlibraries"
+
+$code = Invoke-Design GET (Design-Url "webserviceconsumers/SmokeWebServiceConsumer") -OutFile $out
+Assert-Code "GET /webserviceconsumers/SmokeWebServiceConsumer for lookup" $code @("200")
+$consumerGot = Get-ResponseText | ConvertFrom-Json
+$code = Invoke-Design GET (Design-Url "lookup" "unid=$($consumerGot.unid)") -OutFile $out
+Assert-Code "GET /lookup consumer" $code @("200")
+$lookedConsumer = Get-ResponseText | ConvertFrom-Json
+if ([string]$lookedConsumer.type -ne "webserviceconsumer") {
+  Fail "GET /lookup consumer type '$($lookedConsumer.type)'"
+}
+$code = Invoke-Design GET (Design-Url "webservices/SmokeWebService") -OutFile $out
+Assert-Code "GET /webservices/SmokeWebService for lookup" $code @("200")
+$providerGot = Get-ResponseText | ConvertFrom-Json
+$code = Invoke-Design GET (Design-Url "lookup" "unid=$($providerGot.unid)") -OutFile $out
+Assert-Code "GET /lookup provider" $code @("200")
+$lookedProvider = Get-ResponseText | ConvertFrom-Json
+if ([string]$lookedProvider.type -ne "webservice") {
+  Fail "GET /lookup provider type '$($lookedProvider.type)'"
+}
+$code = Invoke-Design POST (Design-Url "scriptlibraries" "kind=lotusscript&name=SmokeWebServiceConsumer") -BodyFile $empty -ContentType "text/xml" -OutFile $out
+Assert-Code "POST /scriptlibraries consumer name" $code @("409")
+$code = Invoke-Design GET (Design-Url "webserviceconsumers/SmokeWebServiceConsumer") -OutFile $out
+Assert-Code "GET consumer after scriptlibrary name collision" $code @("200")
+Ok "lookup webserviceconsumer+webservice; scriptlibrary name collision 409"
 
 $code = Invoke-Design GET (Design-Url "xpagesresources") -OutFile $out
 Assert-Code "GET /xpagesresources" $code @("200")

@@ -227,7 +227,8 @@ final class DesignDiff {
    * Designer / compile / ACL-export noise Domino drops or rewrites on RT. Includes XPage {@code
    * $Class*} (compiled bytecode Domino omits on re-export), {@code $Readers} (stripped for compare
    * when Domino drops or ViewDxlFix removes missing ACL roles), {@code $FileSize} (xpagesresource
-   * heal), and {@code $FILE} (webservice / attachment seal + timestamp churn).
+   * heal), {@code $FILE} (webservice / attachment seal + timestamp churn), and {@code
+   * $AssistVersion} (LotusScript web service provider compile timestamp).
    */
   private static final Pattern VOLATILE_ITEM =
       Pattern.compile(
@@ -235,7 +236,7 @@ final class DesignDiff {
               + "\\$Revisions|\\$DesignerVersion|\\$TemplateServerName|\\$ScriptLib_error|"
               + "\\$FileModDT|\\$EditFilePath|\\$FormulaClass|\\$Form_RepId|\\$Readers|"
               + "\\$ClassIndexItem|\\$ClassData\\d*|\\$ClassSize\\d*|\\$FileSize|\\$FILE|"
-              + "\\$LANGUAGE|\\$Flags)\\1[^>]*(?:/>|>.*?</item>)");
+              + "\\$LANGUAGE|\\$Flags|\\$AssistVersion)\\1[^>]*(?:/>|>.*?</item>)");
   /** Domino drops empty {@code <globals/>} on some views (calendar outline). */
   private static final Pattern EMPTY_GLOBALS_SELF =
       Pattern.compile("(?i)<globals\\s*/>");

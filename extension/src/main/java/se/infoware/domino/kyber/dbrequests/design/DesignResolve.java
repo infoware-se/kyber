@@ -144,7 +144,10 @@ final class DesignResolve {
     }
     DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(doc);
-    String type = typeFromDxl(dxl);
+    String type = WebServices.apiType(doc);
+    if (type == null) {
+      type = typeFromDxl(dxl);
+    }
     if (type == null) {
       type = classifyWithFallback(db, doc, name, flags, flagsExt);
     }
@@ -199,6 +202,8 @@ final class DesignResolve {
       case "frameset" -> "frameset";
       case "agent" -> "agent";
       case "scriptlibrary" -> "scriptlibrary";
+      case "webservice" -> "webservice";
+      case "webserviceconsumer" -> "webserviceconsumer";
       case "imageresource" -> "image";
       case "sharedfield" -> "sharedfield";
       case "sharedcolumn" -> "sharedcolumn";

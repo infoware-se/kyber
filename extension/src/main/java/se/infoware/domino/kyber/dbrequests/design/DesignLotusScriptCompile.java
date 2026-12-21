@@ -23,7 +23,9 @@ import java.util.stream.Stream;
  * Compile LotusScript after DXL import.
  *
  * <p>Script libraries are compiled in {@code Use}-dependency order (callees first), with retry
- * passes. Forms/views/agents compile after libraries.
+ * passes. Web service consumers and providers compile next, then libraries retry so a library
+ * that {@code Use}s a consumer can see {@code PostData}. Forms/views/agents compile after
+ * libraries.
  */
 final class DesignLotusScriptCompile {
 
@@ -49,6 +51,12 @@ final class DesignLotusScriptCompile {
     JsonArray errors = new JsonArray();
     Set<String> done = new HashSet<>();
 
+    compileScriptLibrariesOrdered(db, compiled, skipped, errors, done);
+    compileWebServices(db, WebServices.Kind.CONSUMER, compiled, skipped, errors, done);
+    compileWebServices(db, WebServices.Kind.PROVIDER, compiled, skipped, errors, done);
+    // Libraries such as IASAgentHandler Use a web service consumer. Compiling the library
+    // before that consumer leaves Call ….PostData as "Not a sub or function name". Retry
+    // libraries after consumers and providers are compiled.
     compileScriptLibrariesOrdered(db, compiled, skipped, errors, done);
 
     db.getDesign()
@@ -108,6 +116,9 @@ final class DesignLotusScriptCompile {
     Map<String, List<String>> uses = new HashMap<>();
 
     for (ScriptLibrary lib : libs) {
+      if (WebServices.isConsumer(lib.getDocument())) {
+        continue;
+      }
       String name = primaryTitle(lib.getTitle());
       if (name == null || name.isBlank()) {
         continue;
@@ -298,6 +309,38 @@ final class DesignLotusScriptCompile {
     row.put("message", "not LotusScript");
     skipped.add(row);
     done.add(key);
+  }
+
+  /**
+   * Compile LotusScript web service consumers and providers. {@code compileAll} previously walked
+   * consumers as script libraries and skipped them as {@code not LotusScript}; providers were not
+   * walked at all.
+   */
+  private static void compileWebServices(
+      Database db,
+      WebServices.Kind kind,
+      JsonArray compiled,
+      JsonArray skipped,
+      JsonArray errors,
+      Set<String> done) {
+    String type = kind == WebServices.Kind.CONSUMER ? "webserviceconsumer" : "webservice";
+    for (WebServices.Entry entry : WebServices.list(db, kind)) {
+      String title = entry.name();
+      if (!WebServices.isLotusScript(db, entry.document(), kind)) {
+        skipNotLotusScript(type, title, skipped, done);
+        continue;
+      }
+      try {
+        DesignElement el = WebServices.asDesignElement(db, entry.document()).orElse(null);
+        if (el == null) {
+          skipNotLotusScript(type, title, skipped, done);
+          continue;
+        }
+        compileOne(el, type, title, compiled, skipped, errors, done);
+      } catch (RuntimeException skippedEl) {
+        // keep compiling other web services
+      }
+    }
   }
 
   /**

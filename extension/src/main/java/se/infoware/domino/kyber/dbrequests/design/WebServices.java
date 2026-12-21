@@ -8,12 +8,16 @@ import com.hcl.domino.design.DesignElement;
 import com.hcl.domino.dxl.DxlExporter;
 import com.hcl.domino.keep.exceptions.KeepExceptionNotFound;
 import com.hcl.domino.misc.NotesConstants;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Domino Web Service Providers ({@code $Flags} contains {@code {} }) and Consumers ({@code
@@ -29,6 +33,9 @@ final class WebServices {
   private static final char FLAG_PROVIDER = NotesConstants.DESIGN_FLAG_WEBSERVICE.charAt(0);
   /** NotesConstants.DESIGN_FLAGEXT_WEBSERVICELIB */
   private static final char FLAG_CONSUMER_EXT = NotesConstants.DESIGN_FLAGEXT_WEBSERVICELIB.charAt(0);
+
+  private static final Pattern RAW_ITEM =
+      Pattern.compile("(?is)<rawitemdata\\b[^>]*>(.*?)</rawitemdata>");
 
   enum Kind {
     PROVIDER,
@@ -102,6 +109,143 @@ final class WebServices {
     }
     String flagsExt = itemText(doc, "$FlagsExt");
     return flagsExt != null && flagsExt.indexOf(FLAG_CONSUMER_EXT) >= 0;
+  }
+
+  /** API type for a live web-service note, or {@code null} when the note is neither. */
+  static String apiType(Document doc) {
+    if (isProvider(doc)) {
+      return "webservice";
+    }
+    if (isConsumer(doc)) {
+      return "webserviceconsumer";
+    }
+    return null;
+  }
+
+  /**
+   * LotusScript consumers keep source in {@code $ScriptLib}. Java consumers stay uncompiled, same
+   * rule as Java script libraries.
+   */
+  static boolean isLotusScript(Document doc, Kind kind) {
+    if (doc == null || kind == null) {
+      return false;
+    }
+    if (isJavaWebService(doc)) {
+      return false;
+    }
+    if (kind == Kind.CONSUMER) {
+      return isLotusScriptSource(itemText(doc, "$ScriptLib"));
+    }
+    return itemLooksLikeLotusScript(doc, "$AssistAction")
+        || itemLooksLikeLotusScript(doc, "$ScriptLib");
+  }
+
+  /**
+   * Live-note check, then DXL export. Provider {@code $AssistAction} is often a composite the item
+   * getter does not render as LotusScript text.
+   */
+  static boolean isLotusScript(Database db, Document doc, Kind kind) {
+    if (isLotusScript(doc, kind)) {
+      return true;
+    }
+    if (db == null || doc == null) {
+      return false;
+    }
+    try {
+      return isLotusScriptDxl(exportDxl(db, doc), kind);
+    } catch (Exception ignored) {
+      return false;
+    }
+  }
+
+  /** DXL form of {@link #isLotusScript(Document, Kind)} for unit tests and import decisions. */
+  static boolean isLotusScriptDxl(String dxl, Kind kind) {
+    if (dxl == null || dxl.isBlank() || kind == null) {
+      return false;
+    }
+    if (isJavaSource(dxl)) {
+      return false;
+    }
+    if (kind == Kind.CONSUMER) {
+      return isLotusScriptSource(dxl);
+    }
+    return containsLotusScriptMarker(dxl);
+  }
+
+  static boolean isLotusScriptSource(String source) {
+    if (source == null || source.isBlank() || isJavaSource(source)) {
+      return false;
+    }
+    String lower = source.toLowerCase(Locale.ROOT);
+    return lower.contains("lotusscript")
+        || lower.contains("option public")
+        || lower.contains("option declare")
+        || lower.contains("<lotusscript");
+  }
+
+  private static boolean isJavaSource(String source) {
+    if (source == null || source.isBlank()) {
+      return false;
+    }
+    String lower = source.toLowerCase(Locale.ROOT);
+    return lower.contains("<javaproject")
+        || lower.contains("%%source%%.jar")
+        || lower.contains("%%object%%.jar")
+        || lower.contains("public class ")
+        || lower.contains("import lotus.domino");
+  }
+
+  /** Java web services store source and object jars; LotusScript notes do not. */
+  private static boolean isJavaWebService(Document doc) {
+    if (doc == null) {
+      return false;
+    }
+    try {
+      return doc.hasItem("%%source%%.jar") || doc.hasItem("%%object%%.jar");
+    } catch (Exception ignored) {
+      return false;
+    }
+  }
+
+  private static boolean containsLotusScriptMarker(String dxl) {
+    if (isLotusScriptSource(dxl)) {
+      return true;
+    }
+    Matcher m = RAW_ITEM.matcher(dxl);
+    while (m.find()) {
+      String b64 = m.group(1).replaceAll("\\s+", "");
+      if (b64.isEmpty()) {
+        continue;
+      }
+      try {
+        String decoded = new String(Base64.getDecoder().decode(b64), StandardCharsets.ISO_8859_1);
+        if (decoded.toLowerCase(Locale.ROOT).contains("lotusscript")) {
+          return true;
+        }
+      } catch (IllegalArgumentException ignored) {
+        // not valid base64
+      }
+    }
+    return false;
+  }
+
+  private static boolean itemLooksLikeLotusScript(Document doc, String itemName) {
+    try {
+      List<?> values = doc.getItemValue(itemName);
+      if (values == null || values.isEmpty() || values.get(0) == null) {
+        return false;
+      }
+      Object first = values.get(0);
+      String text;
+      if (first instanceof byte[] bytes) {
+        text = new String(bytes, StandardCharsets.ISO_8859_1);
+      } else {
+        text = first.toString();
+      }
+      return containsLotusScriptMarker(text) || isLotusScriptSource(text);
+    } catch (Exception ignored) {
+      return false;
+    }
   }
 
   private static List<Document> designDocuments(Database db) {
