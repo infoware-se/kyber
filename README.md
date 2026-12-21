@@ -270,6 +270,12 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
 
+**Shipped in 0.26.33**
+
+1. LotusScript web service consumers and providers compile after create/update/import and in `POST /compile` as `webserviceconsumer` / `webservice`. Java web services stay uncompiled. `compileAll` retries script libraries after consumers and providers. ROUND_TRIP strips provider `$AssistVersion`.
+2. `/scriptlibraries/{name}` returns 404 for a consumer. Creating or importing a script library under a live consumer name, or a consumer under a live script library name, fails instead of rewriting the note. `/lookup` and `/summary` report consumers as `webserviceconsumer` and providers as `webservice`.
+3. A `PUT /import` batch that writes no DXL skips `compileAll` and `DxlImporter.getResultLog`, so a refused cross-kind import no longer panics nrestapi.
+
 **Shipped in 0.26.32**
 
 1. ACL DXL round-trip writes through JNX `Acl`, including `maxinternetaccess` and ACL-wide flags such as `adminservermaymodify`. ROUND_TRIP sorts `aclentry` names so protected `LocalDomainServers` order does not fail compare.
