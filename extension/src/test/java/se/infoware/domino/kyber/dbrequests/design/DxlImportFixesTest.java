@@ -91,7 +91,11 @@ class DxlImportFixesTest {
           type);
     }
     assertTrue(DxlImportFixes.hasPrepareIncomingFix("form"));
-    assertFalse(DxlImportFixes.hasPrepareIncomingFix("agent"));
+    assertTrue(DxlImportFixes.hasPrepareIncomingFix("scriptlibrary"));
+    assertTrue(DxlImportFixes.hasPrepareIncomingFix("agent"));
+    assertTrue(DxlImportFixes.hasPrepareIncomingFix("databasescript"));
+    assertTrue(DxlImportFixes.hasPrepareIncomingFix("page"));
+    assertTrue(DxlImportFixes.hasPrepareIncomingFix("subform"));
   }
 
   @Test
@@ -115,6 +119,47 @@ class DxlImportFixesTest {
         "<view name='All'><item name='$Readers' sign='true' readers='true'><text>[Admins]</text></item></view>";
     String v = DxlImportFixes.prepareIncoming(null, "view", view);
     assertFalse(v.contains("$Readers"));
+
+    String library =
+        "<scriptlibrary name='ProbeLib'>"
+            + "<code event='declarations'><lotusscript>Dim Flag As Integer\n</lotusscript></code>"
+            + "<code event='Collect'><lotusscript>Class ProbeClass\nEnd Class\n</lotusscript></code>"
+            + "</scriptlibrary>";
+    String lib = DxlImportFixes.prepareIncoming(null, "scriptlibrary", library);
+    assertTrue(lib.contains("Class ProbeClass"));
+    assertFalse(lib.contains("event='Collect'"));
+
+    String agent =
+        "<agent name='ProbeAgentClass'>"
+            + "<code event='declarations'><lotusscript>Dim Flag As Integer\n</lotusscript></code>"
+            + "<code event='Collect'><lotusscript>Class ProbeAgentClassType\nEnd Class\n</lotusscript></code>"
+            + "</agent>";
+    String preparedAgent = DxlImportFixes.prepareIncoming(null, "agent", agent);
+    assertTrue(preparedAgent.contains("Class ProbeAgentClassType"));
+    assertFalse(preparedAgent.contains("event='Collect'"));
+
+    String formLs =
+        "<form name='ProbeFormLs'>"
+            + "<code event='queryopen'><lotusscript>Sub Queryopen(Source As Notesuidocument, Mode As Integer, Isnewdoc As Variant, Continue As Variant)\n"
+            + "End Sub\n</lotusscript></code>"
+            + "<code event='weekly_data'><lotusscript>Function weekly_data As String\nEnd Function\n</lotusscript></code>"
+            + "<code event='Helper'><lotusscript>Sub Helper\nEnd Sub\n</lotusscript></code>"
+            + "<code event='Collect'><lotusscript>Class ProbeFormClass\nEnd Class\n</lotusscript></code>"
+            + "<body><richtext><par def='1'>probe</par></richtext></body></form>";
+    String preparedForm = DxlImportFixes.prepareIncoming(null, "form", formLs);
+    assertTrue(preparedForm.contains("Class ProbeFormClass"));
+    assertFalse(preparedForm.contains("event='Collect'"));
+    assertTrue(preparedForm.contains("event='queryopen'"));
+    assertTrue(preparedForm.indexOf("event='Helper'") < preparedForm.indexOf("event='weekly_data'"));
+
+    String dbScript =
+        "<databasescript>"
+            + "<code event='initialize'><lotusscript>Sub Initialize\nEnd Sub\n</lotusscript></code>"
+            + "<code event='Collect'><lotusscript>Class ProbeDbClass\nEnd Class\n</lotusscript></code>"
+            + "</databasescript>";
+    String preparedDb = DxlImportFixes.prepareIncoming(null, "databasescript", dbScript);
+    assertTrue(preparedDb.contains("Class ProbeDbClass"));
+    assertFalse(preparedDb.contains("event='Collect'"));
 
     assertEquals("keep", DxlImportFixes.prepareIncoming(null, "agent", "keep"));
   }

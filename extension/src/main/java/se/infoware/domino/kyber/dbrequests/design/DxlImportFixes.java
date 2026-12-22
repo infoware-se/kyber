@@ -51,6 +51,12 @@ final class DxlImportFixes {
     prepare.put("formula_dnt_begin", Set.of("form", "subform", "page"));
     prepare.put("picture_button_hidewhen", Set.of("form", "subform", "page"));
     prepare.put("view_readers", Set.of("view", "folder"));
+    prepare.put(
+        "scriptlibrary_class_declarations",
+        Set.of("scriptlibrary", "agent", "form", "page", "subform", "databasescript"));
+    prepare.put(
+        "scriptlibrary_sub_function_order",
+        Set.of("scriptlibrary", "agent", "form", "page", "subform", "databasescript"));
     PREPARE_INCOMING_FIXES = Map.copyOf(prepare);
 
     Map<String, Set<String>> batch = new LinkedHashMap<>();
@@ -76,8 +82,11 @@ final class DxlImportFixes {
       case "frameset" -> FramesetDxlFix.prepareIncomingDxl(dxl);
       case "view", "folder" -> ViewDxlFix.prepareIncomingDxl(db, dxl);
       case "form", "page", "subform" ->
-          PictureDxlFix.prepareIncomingDxl(
-              FormulaDxlFix.prepareIncomingDxl(TableDxlFix.prepareIncomingDxl(dxl)));
+          ScriptLibraryDxlFix.prepareIncomingDxl(
+              PictureDxlFix.prepareIncomingDxl(
+                  FormulaDxlFix.prepareIncomingDxl(TableDxlFix.prepareIncomingDxl(dxl))));
+      case "scriptlibrary", "agent", "databasescript" ->
+          ScriptLibraryDxlFix.prepareIncomingDxl(dxl);
       default -> dxl;
     };
   }

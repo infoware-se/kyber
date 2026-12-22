@@ -55,6 +55,7 @@
             <include>**/FormulaDxlFix.java</include>
             <include>**/TableDxlFix.java</include>
             <include>**/PictureDxlFix.java</include>
+            <include>**/ScriptLibraryDxlFix.java</include>
             <include>**/HideClient.java</include>
             <include>**/FramesetDxlFix.java</include>
             <include>**/NoteIds.java</include>
@@ -67,6 +68,7 @@
             <include>**/FormulaDxlFixTest.java</include>
             <include>**/TableDxlFixTest.java</include>
             <include>**/PictureDxlFixTest.java</include>
+            <include>**/ScriptLibraryDxlFixTest.java</include>
             <include>**/HideClientTest.java</include>
             <include>**/FramesetDxlFixTest.java</include>
           </testIncludes>
@@ -82,6 +84,7 @@
             <include>**/FormulaDxlFixTest.java</include>
             <include>**/TableDxlFixTest.java</include>
             <include>**/PictureDxlFixTest.java</include>
+            <include>**/ScriptLibraryDxlFixTest.java</include>
             <include>**/HideClientTest.java</include>
             <include>**/FramesetDxlFixTest.java</include>
           </includes>

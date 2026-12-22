@@ -30,7 +30,9 @@ import java.util.stream.Stream;
 final class DesignLotusScriptCompile {
 
   private static final Pattern USE_STMT =
-      Pattern.compile("(?im)^\\s*Use\\s+\"([^\"]+)\"");
+      Pattern.compile("(?im)^\\s*Use\\s+(?:\"([^\"]+)\"|&quot;(.+?)&quot;)");
+  private static final Pattern USELSX_STMT =
+      Pattern.compile("(?im)^\\s*UseLSX\\s+(?:\"([^\"]+)\"|&quot;(.+?)&quot;)");
 
   private DesignLotusScriptCompile() {}
 
@@ -62,23 +64,41 @@ final class DesignLotusScriptCompile {
     db.getDesign()
         .getDatabaseScriptLibrary()
         .ifPresent(
-            el -> compileOne(el, "databasescript", null, compiled, skipped, errors, done));
+            el -> compileOne(db, el, "databasescript", null, compiled, skipped, errors, done));
 
     SharedActionsNotes.stream(db)
-        .forEach(el -> compileOne(el, "sharedactions", SharedActionsNotes.nameOf(el), compiled, skipped, errors, done));
+        .forEach(
+            el ->
+                compileOne(
+                    db,
+                    el,
+                    "sharedactions",
+                    SharedActionsNotes.nameOf(el),
+                    compiled,
+                    skipped,
+                    errors,
+                    done));
 
     DxlExporter exporter = DxlExportOptions.create(db);
-    compileStream(exporter, db.getDesign().getAgents(), "agent", compiled, skipped, errors, done);
-    compileStream(exporter, db.getDesign().getForms(), "form", compiled, skipped, errors, done);
-    compileStream(exporter, db.getDesign().getSubforms(), "subform", compiled, skipped, errors, done);
-    compileStream(exporter, db.getDesign().getViews(), "view", compiled, skipped, errors, done);
-    compileStream(exporter, db.getDesign().getFolders(), "folder", compiled, skipped, errors, done);
-    compileStream(exporter, db.getDesign().getPages(), "page", compiled, skipped, errors, done);
-    compileStream(exporter, db.getDesign().getOutlines(), "outline", compiled, skipped, errors, done);
-    compileStream(exporter, db.getDesign().getFramesets(), "frameset", compiled, skipped, errors, done);
+    compileStream(db, exporter, db.getDesign().getAgents(), "agent", compiled, skipped, errors, done);
+    compileStream(db, exporter, db.getDesign().getForms(), "form", compiled, skipped, errors, done);
+    compileStream(db, exporter, db.getDesign().getSubforms(), "subform", compiled, skipped, errors, done);
+    compileStream(db, exporter, db.getDesign().getViews(), "view", compiled, skipped, errors, done);
+    compileStream(db, exporter, db.getDesign().getFolders(), "folder", compiled, skipped, errors, done);
+    compileStream(db, exporter, db.getDesign().getPages(), "page", compiled, skipped, errors, done);
+    compileStream(db, exporter, db.getDesign().getOutlines(), "outline", compiled, skipped, errors, done);
+    compileStream(db, exporter, db.getDesign().getFramesets(), "frameset", compiled, skipped, errors, done);
     compileStream(
-        exporter, db.getDesign().getSharedFields(), "sharedfield", compiled, skipped, errors, done);
+        db,
+        exporter,
+        db.getDesign().getSharedFields(),
+        "sharedfield",
+        compiled,
+        skipped,
+        errors,
+        done);
     compileStream(
+        db,
         exporter,
         db.getDesign().getSharedColumns(),
         "sharedcolumn",
@@ -137,13 +157,13 @@ final class DesignLotusScriptCompile {
           continue;
         }
         String title = primaryTitle(lib.getTitle());
-        compileScriptLibrary(exporter, lib, title, compiled, skipped, errors, done);
+        compileScriptLibrary(db, exporter, lib, title, compiled, skipped, errors, done);
       }
       // Also any lib missing from order (cycle / unnamed edge)
       for (Map.Entry<String, ScriptLibrary> e : byName.entrySet()) {
         if (!order.contains(e.getKey())) {
           String title = primaryTitle(e.getValue().getTitle());
-          compileScriptLibrary(exporter, e.getValue(), title, compiled, skipped, errors, done);
+          compileScriptLibrary(db, exporter, e.getValue(), title, compiled, skipped, errors, done);
         }
       }
       if (done.size() == before) {
@@ -153,18 +173,39 @@ final class DesignLotusScriptCompile {
   }
 
   private static List<String> extractUses(DxlExporter exporter, ScriptLibrary lib) {
-    List<String> out = new ArrayList<>();
     try {
-      String dxl = exporter.exportDocument(lib.getDocument());
-      Matcher m = USE_STMT.matcher(dxl);
-      while (m.find()) {
-        String dep = m.group(1).trim();
-        if (!dep.isEmpty()) {
-          out.add(dep.toLowerCase(Locale.ROOT));
-        }
+      List<String> out = new ArrayList<>();
+      for (String dep : usedModules(exporter.exportDocument(lib.getDocument()))) {
+        out.add(dep.toLowerCase(Locale.ROOT));
       }
+      return out;
     } catch (Exception ignored) {
       // fall through — unordered compile still attempted
+      return new ArrayList<>();
+    }
+  }
+
+  /** {@code Use "…"} module names in source order. */
+  static List<String> usedModules(String dxl) {
+    return matchModules(USE_STMT, dxl);
+  }
+
+  /** {@code UseLSX "…"} module names in source order. */
+  static List<String> usedLsxModules(String dxl) {
+    return matchModules(USELSX_STMT, dxl);
+  }
+
+  private static List<String> matchModules(Pattern pattern, String dxl) {
+    List<String> out = new ArrayList<>();
+    if (dxl == null || dxl.isBlank()) {
+      return out;
+    }
+    Matcher m = pattern.matcher(dxl);
+    while (m.find()) {
+      String dep = m.group(1) != null ? m.group(1) : m.group(2);
+      if (dep != null && !dep.isBlank()) {
+        out.add(dep.trim());
+      }
     }
     return out;
   }
@@ -224,6 +265,7 @@ final class DesignLotusScriptCompile {
   }
 
   private static void compileStream(
+      Database db,
       DxlExporter exporter,
       Stream<? extends DesignElement> stream,
       String type,
@@ -258,7 +300,7 @@ final class DesignLotusScriptCompile {
           skipNotLotusScript(type, title, skipped, done);
           continue;
         }
-        compileOne(el, type, title, compiled, skipped, errors, done);
+        compileOne(db, el, type, title, compiled, skipped, errors, done);
       } catch (RuntimeException skippedEl) {
         // keep compiling other elements
       }
@@ -336,7 +378,7 @@ final class DesignLotusScriptCompile {
           skipNotLotusScript(type, title, skipped, done);
           continue;
         }
-        compileOne(el, type, title, compiled, skipped, errors, done);
+        compileOne(db, el, type, title, compiled, skipped, errors, done);
       } catch (RuntimeException skippedEl) {
         // keep compiling other web services
       }
@@ -348,6 +390,7 @@ final class DesignLotusScriptCompile {
    * Designer then hangs while reading it. Only LotusScript libraries are compiled.
    */
   private static void compileScriptLibrary(
+      Database db,
       DxlExporter exporter,
       ScriptLibrary lib,
       String title,
@@ -369,7 +412,7 @@ final class DesignLotusScriptCompile {
       done.add(key);
       return;
     }
-    compileOne(lib, "scriptlibrary", title, compiled, skipped, errors, done);
+    compileOne(db, lib, "scriptlibrary", title, compiled, skipped, errors, done);
   }
 
   static boolean isLotusScriptDxl(String dxl) {
@@ -385,6 +428,7 @@ final class DesignLotusScriptCompile {
   }
 
   private static void compileOne(
+      Database db,
       DesignElement el,
       String type,
       String name,
@@ -411,12 +455,23 @@ final class DesignLotusScriptCompile {
       } catch (Exception signEx) {
         // Keep compiled code even if re-sign fails (inconsistent field signatures).
       }
+      String missing = missingUseMessage(db, doc);
+      if (missing != null) {
+        row.put("message", missing);
+        removeRowsWithKey(errors, type, name);
+        errors.add(row);
+        return;
+      }
       compiled.add(row);
       done.add(key);
       removeRowsWithKey(errors, type, name);
       removeRowsWithKey(skipped, type, name);
     } catch (Exception e) {
       String message = e.getMessage() == null ? e.toString() : e.getMessage();
+      String missing = missingUseMessage(db, el.getDocument());
+      if (missing != null) {
+        message = message + "; " + missing;
+      }
       row.put("message", message);
       if (isBenign(message)) {
         skipped.add(row);
@@ -429,6 +484,62 @@ final class DesignLotusScriptCompile {
         errors.add(row);
       }
     }
+  }
+
+  /**
+   * Designer reports {@code Error loading USE or USELSX module: LogHandler}. Domino compile often
+   * returns only {@code LotusScript Error - Syntax Error. (error code: 0x2f13)}.
+   */
+  static String missingUseMessage(Database db, Document doc) {
+    if (db == null || doc == null) {
+      return null;
+    }
+    String dxl;
+    try {
+      dxl = DxlExportOptions.create(db).exportDocument(doc);
+    } catch (Exception e) {
+      return null;
+    }
+    List<String> missingUse = new ArrayList<>();
+    List<String> missingLsx = new ArrayList<>();
+    for (String name : usedModules(dxl)) {
+      if (!useModulePresent(db, name)) {
+        missingUse.add(name);
+      }
+    }
+    for (String name : usedLsxModules(dxl)) {
+      if (!useLsxPresent(db, name)) {
+        missingLsx.add(name);
+      }
+    }
+    if (missingUse.isEmpty() && missingLsx.isEmpty()) {
+      return null;
+    }
+    StringBuilder out = new StringBuilder();
+    if (!missingUse.isEmpty()) {
+      out.append("missing Use: ").append(String.join(", ", missingUse));
+    }
+    if (!missingLsx.isEmpty()) {
+      if (out.length() > 0) {
+        out.append("; ");
+      }
+      out.append("missing UseLSX: ").append(String.join(", ", missingLsx));
+    }
+    return out.toString();
+  }
+
+  private static boolean useModulePresent(Database db, String name) {
+    if (DesignElementLookup.scriptLibrary(db, name).isPresent()) {
+      return true;
+    }
+    return WebServices.find(db, WebServices.Kind.CONSUMER, name).isPresent();
+  }
+
+  private static boolean useLsxPresent(Database db, String name) {
+    if (name != null && name.startsWith("*")) {
+      return true;
+    }
+    return DesignElementLookup.scriptLibrary(db, name).isPresent();
   }
 
   private static void removeRowsWithKey(JsonArray arr, String type, String name) {

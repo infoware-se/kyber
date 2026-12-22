@@ -1,8 +1,10 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class LotusScriptCompileFilterTest {
@@ -46,5 +48,17 @@ class LotusScriptCompileFilterTest {
         DesignLotusScriptCompile.isLotusScriptDxl(
             "<note class='filter'><item name='$FlagsExt'><text>W</text></item>"
                 + "<item name='$ScriptLib'><text>Option Public</text></item></note>"));
+  }
+
+  @Test
+  void parsesUseAndUseLsxModuleNames() {
+    String dxl =
+        "<scriptlibrary><code event='options'><lotusscript>Option Public\n"
+            + "Use \"LogHandler\"\n"
+            + "UseLSX \"*javacon\"\n"
+            + "Use &quot;EncryptionHandler&quot;\n"
+            + "</lotusscript></code></scriptlibrary>";
+    assertEquals(List.of("LogHandler", "EncryptionHandler"), DesignLotusScriptCompile.usedModules(dxl));
+    assertEquals(List.of("*javacon"), DesignLotusScriptCompile.usedLsxModules(dxl));
   }
 }

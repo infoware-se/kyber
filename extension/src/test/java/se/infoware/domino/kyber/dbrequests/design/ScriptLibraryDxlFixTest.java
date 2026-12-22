@@ -1,0 +1,240 @@
+package se.infoware.domino.kyber.dbrequests.design;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class ScriptLibraryDxlFixTest {
+
+  @Test
+  void movesClassEventIntoDeclarations() {
+    String in =
+        "<scriptlibrary name='ProbeLib'>"
+            + "<code event='options'><lotusscript>Option Public\n</lotusscript></code>"
+            + "<code event='declarations'><lotusscript>Dim Flag As Integer\n</lotusscript></code>"
+            + "<code event='initialize'><lotusscript>Sub Initialize\nEnd Sub\n</lotusscript></code>"
+            + "<code event='Collect'><lotusscript>Class ProbeClass\n"
+            + "  Public Sub Collect\n  End Sub\nEnd Class\n</lotusscript></code>"
+            + "<code event='Helper'><lotusscript>Function Helper As Integer\n"
+            + "  Helper = 1\nEnd Function</lotusscript></code>"
+            + "</scriptlibrary>";
+    String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
+    assertTrue(out.contains("event='declarations'"));
+    assertTrue(declarations(out).contains("Class ProbeClass"));
+    assertTrue(declarations(out).contains("Dim Flag As Integer"));
+    assertFalse(out.contains("event='Collect'"));
+    assertTrue(out.contains("event='Helper'"));
+    assertTrue(out.contains("event='initialize'"));
+  }
+
+  @Test
+  void keepsClassAlreadyInDeclarations() {
+    String in =
+        "<scriptlibrary name='ProbeLib'>"
+            + "<code event='declarations'><lotusscript>Dim Flag As Integer\n"
+            + "Class ProbeClass\nEnd Class\n</lotusscript></code>"
+            + "</scriptlibrary>";
+    assertEquals(in, ScriptLibraryDxlFix.prepareIncomingDxl(in));
+  }
+
+  @Test
+  void movesLeadingRemWithTheClass() {
+    String in =
+        "<scriptlibrary name='Lib'>"
+            + "<code event='declarations'><lotusscript>Dim Flag As Integer\n</lotusscript></code>"
+            + "<code event='Collect'><lotusscript>%REM\n Class ProbeClass\n Description: probe\n%END REM\n"
+            + "Class ProbeClass\nEnd Class\n</lotusscript></code>"
+            + "</scriptlibrary>";
+    String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
+    String decl = declarations(out);
+    assertTrue(decl.contains("%REM"));
+    assertTrue(decl.contains("Class ProbeClass"));
+    assertTrue(decl.contains("%END REM"));
+    assertFalse(out.contains("event='Collect'"));
+  }
+
+  @Test
+  void createsDeclarationsWhenMissing() {
+    String in =
+        "<scriptlibrary name='Lib'>"
+            + "<code event='options'><lotusscript>Option Public\n</lotusscript></code>"
+            + "<code event='Collect'><lotusscript>Class ProbeClass\nEnd Class\n</lotusscript></code>"
+            + "</scriptlibrary>";
+    String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
+    assertTrue(out.contains("event='declarations'"));
+    assertTrue(declarations(out).contains("Class ProbeClass"));
+    assertFalse(out.contains("event='Collect'"));
+    assertTrue(out.indexOf("event='options'") < out.indexOf("event='declarations'"));
+  }
+
+  @Test
+  void ignoresClassTextInsideRemComment() {
+    String in =
+        "<scriptlibrary name='Lib'>"
+            + "<code event='Helper'><lotusscript>%REM\nClass NotAClass\n%END REM\n"
+            + "Function Helper As Integer\nHelper = 1\nEnd Function\n</lotusscript></code>"
+            + "</scriptlibrary>";
+    assertEquals(in, ScriptLibraryDxlFix.prepareIncomingDxl(in));
+  }
+
+  @Test
+  void leavesJavascriptLibraryAlone() {
+    String in =
+        "<scriptlibrary name='JsLib'><code event='library'><javascript>function x() {}</javascript></code></scriptlibrary>";
+    assertEquals(in, ScriptLibraryDxlFix.prepareIncomingDxl(in));
+  }
+
+  @Test
+  void storesSubsBeforeFunctionsWhenFunctionsCameFirst() {
+    String in =
+        "<scriptlibrary name='ProbeSubs'>"
+            + "<code event='options'><lotusscript>Option Public\n</lotusscript></code>"
+            + "<code event='declarations'><lotusscript>Dim Flag As Integer\n</lotusscript></code>"
+            + "<code event='initialize'><lotusscript>Sub Initialize\nEnd Sub\n</lotusscript></code>"
+            + "<code event='weekly_data'><lotusscript>Function weekly_data As String\n"
+            + "  weekly_data = \"w\"\nEnd Function\n</lotusscript></code>"
+            + "<code event='snapshot_data'><lotusscript>Function snapshot_data As String\n"
+            + "  snapshot_data = \"s\"\nEnd Function\n</lotusscript></code>"
+            + "<code event='daily_data'><lotusscript>Function daily_data As String\n"
+            + "  daily_data = \"d\"\nEnd Function\n</lotusscript></code>"
+            + "<code event='Helper'><lotusscript>Sub Helper\nEnd Sub</lotusscript></code>"
+            + "</scriptlibrary>";
+    String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
+    assertEquals(
+        "options,declarations,initialize,Helper,weekly_data,snapshot_data,daily_data",
+        events(out));
+  }
+
+  @Test
+  void keepsDesignerSubsThenFunctionsOrder() {
+    String in =
+        "<scriptlibrary name='ProbeSubs'>"
+            + "<code event='options'><lotusscript>Option Public\n</lotusscript></code>"
+            + "<code event='initialize'><lotusscript>Sub Initialize\nEnd Sub\n</lotusscript></code>"
+            + "<code event='Helper'><lotusscript>Sub Helper\nEnd Sub\n</lotusscript></code>"
+            + "<code event='weekly_data'><lotusscript>Function weekly_data As String\n"
+            + "End Function</lotusscript></code>"
+            + "</scriptlibrary>";
+    assertEquals(in, ScriptLibraryDxlFix.prepareIncomingDxl(in));
+  }
+
+  @Test
+  void movesAgentClassEventIntoDeclarations() {
+    String in =
+        "<agent name='ProbeAgentClass'>"
+            + "<code event='options'><lotusscript>Option Public\n</lotusscript></code>"
+            + "<code event='declarations'><lotusscript>Dim Flag As Integer\n</lotusscript></code>"
+            + "<code event='initialize'><lotusscript>Sub Initialize\nEnd Sub\n</lotusscript></code>"
+            + "<code event='Collect'><lotusscript>Class ProbeAgentClassType\n"
+            + "  Public Sub Collect\n  End Sub\nEnd Class\n</lotusscript></code>"
+            + "</agent>";
+    String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
+    assertTrue(declarations(out).contains("Class ProbeAgentClassType"));
+    assertFalse(out.contains("event='Collect'"));
+    assertTrue(out.contains("event='initialize'"));
+  }
+
+  @Test
+  void storesAgentSubsBeforeFunctionsWhenFunctionsCameFirst() {
+    String in =
+        "<agent name='ProbeAgentSubs'>"
+            + "<code event='options'><lotusscript>Option Public\n</lotusscript></code>"
+            + "<code event='declarations'><lotusscript>Dim Flag As Integer\n</lotusscript></code>"
+            + "<code event='initialize'><lotusscript>Sub Initialize\nEnd Sub\n</lotusscript></code>"
+            + "<code event='weekly_data'><lotusscript>Function weekly_data As String\n"
+            + "  weekly_data = \"w\"\nEnd Function\n</lotusscript></code>"
+            + "<code event='Helper'><lotusscript>Sub Helper\nEnd Sub</lotusscript></code>"
+            + "</agent>";
+    String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
+    assertEquals("options,declarations,initialize,Helper,weekly_data", events(out));
+  }
+
+  @Test
+  void storesFormSubsBeforeFunctionsAndKeepsQueryopen() {
+    String in =
+        "<form name='ProbeFormLs'>"
+            + "<code event='options'><lotusscript>Option Public\n</lotusscript></code>"
+            + "<code event='declarations'><lotusscript>Dim Flag As Integer\n</lotusscript></code>"
+            + "<code event='queryopen'><lotusscript>Sub Queryopen(Source As Notesuidocument, Mode As Integer, Isnewdoc As Variant, Continue As Variant)\n"
+            + "End Sub\n</lotusscript></code>"
+            + "<code event='weekly_data'><lotusscript>Function weekly_data As String\n"
+            + "  weekly_data = \"w\"\nEnd Function\n</lotusscript></code>"
+            + "<code event='Helper'><lotusscript>Sub Helper\nEnd Sub\n</lotusscript></code>"
+            + "<code event='Collect'><lotusscript>Class ProbeFormClass\n"
+            + "  Public Sub Collect\n  End Sub\nEnd Class\n</lotusscript></code>"
+            + "</form>";
+    String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
+    assertTrue(declarations(out).contains("Class ProbeFormClass"));
+    assertFalse(out.contains("event='Collect'"));
+    assertEquals("options,declarations,queryopen,Helper,weekly_data", events(out));
+  }
+
+  @Test
+  void movesDatabaseScriptClassAndReordersSubs() {
+    String in =
+        "<databasescript>"
+            + "<code event='options'><lotusscript>Option Public\n</lotusscript></code>"
+            + "<code event='declarations'><lotusscript>Dim Flag As Integer\n</lotusscript></code>"
+            + "<code event='initialize'><lotusscript>Sub Initialize\nEnd Sub\n</lotusscript></code>"
+            + "<code event='weekly_data'><lotusscript>Function weekly_data As String\n"
+            + "  weekly_data = \"w\"\nEnd Function\n</lotusscript></code>"
+            + "<code event='Helper'><lotusscript>Sub Helper\nEnd Sub\n</lotusscript></code>"
+            + "<code event='Collect'><lotusscript>Class ProbeDbClass\n"
+            + "  Public Sub Collect\n  End Sub\nEnd Class\n</lotusscript></code>"
+            + "</databasescript>";
+    String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
+    assertTrue(declarations(out).contains("Class ProbeDbClass"));
+    assertFalse(out.contains("event='Collect'"));
+    assertEquals("options,declarations,initialize,Helper,weekly_data", events(out));
+  }
+
+  @Test
+  void createsAgentDeclarationsWhenMissing() {
+    String in =
+        "<agent name='ProbeAgentClass'>"
+            + "<code event='options'><lotusscript>Option Public\n</lotusscript></code>"
+            + "<code event='Collect'><lotusscript>Class ProbeAgentClassType\nEnd Class\n</lotusscript></code>"
+            + "</agent>";
+    String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
+    assertTrue(out.contains("event='declarations'"));
+    assertTrue(declarations(out).contains("Class ProbeAgentClassType"));
+    assertFalse(out.contains("event='Collect'"));
+    assertTrue(out.indexOf("event='options'") < out.indexOf("event='declarations'"));
+  }
+
+  @Test
+  void keepsInterleavedSubFunctionOrder() {
+    String in =
+        "<scriptlibrary name='IASControls'>"
+            + "<code event='initialize'><lotusscript>Sub Initialize\nEnd Sub\n</lotusscript></code>"
+            + "<code event='flag_value'><lotusscript>Private Function flag_value As String\n"
+            + "End Function\n</lotusscript></code>"
+            + "<code event='lockout_load'><lotusscript>Private Sub lockout_load\nEnd Sub\n"
+            + "</lotusscript></code>"
+            + "<code event='disk_ok'><lotusscript>Private Function disk_ok As String\n"
+            + "End Function</lotusscript></code>"
+            + "</scriptlibrary>";
+    assertEquals(in, ScriptLibraryDxlFix.prepareIncomingDxl(in));
+  }
+
+  private static String declarations(String dxl) {
+    int start = dxl.indexOf("event='declarations'");
+    int end = dxl.indexOf("</code>", start);
+    return dxl.substring(start, end);
+  }
+
+  private static String events(String dxl) {
+    java.util.regex.Matcher m =
+        java.util.regex.Pattern.compile("event='([^']+)'").matcher(dxl);
+    StringBuilder out = new StringBuilder();
+    while (m.find()) {
+      if (out.length() > 0) {
+        out.append(',');
+      }
+      out.append(m.group(1));
+    }
+    return out.toString();
+  }
+}

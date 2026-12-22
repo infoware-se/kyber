@@ -93,7 +93,7 @@ Cross-cutting routes in addition to per-type CRUD. A missing design note throws 
 | POST | `/rename?nsfPath=&type=&name=&newName=` | Rename a design element. 409 if the new name exists |
 | PATCH | `/patch?nsfPath=&type=&name=` | Safe patch of `comment` and/or `alias` (JSON body) |
 | GET\|PUT | `/content?nsfPath=&type=&name=` | Binary payload as `contentBase64` for `image`, `fileresource`, `jar`, `dbicon` |
-| POST | `/compile?nsfPath=` | Recompile All LotusScript, including LotusScript web service consumers and providers. Java web services with `%%source%%.jar` / `%%object%%.jar` stay uncompiled |
+| POST | `/compile?nsfPath=` | Recompile All LotusScript, including LotusScript web service consumers and providers. Java web services with `%%source%%.jar` / `%%object%%.jar` stay uncompiled. A missing `Use` / `UseLSX` module is named on the error row |
 | POST | `/database/inherit?nsfPath=&templateServer=` | Refresh design from the linked template (`Database.refreshDesign`). Domino/KEEP failures keep their own status — not coerced to 400 |
 | GET | `/templates?type=` | List starter template names for a type (`kind` / `nsfPath` optional) |
 | POST | `/defaults/preview?type=` | Preview the DXL an empty create would use |
@@ -276,6 +276,8 @@ Named types share the same CRUD shape: **list** `GET /{types}`, **create** `POST
 
 ### Forms
 
+A LotusScript class written as its own `<code event>` is stored in `declarations`. When the incoming DXL lists user Functions and then user Subs, those Subs are stored first. Built-in events such as `queryopen` stay in place.
+
 | Method | Path |
 |--------|------|
 | GET | `/api/kyber-v1/forms?nsfPath=` |
@@ -417,7 +419,7 @@ Named types share the same CRUD shape: **list** `GET /{types}`, **create** `POST
 
 ### Agents
 
-Kinds: `lotusscript` (default), `formula`, `simpleaction`, `java`, `importedjava`.
+Kinds: `lotusscript` (default), `formula`, `simpleaction`, `java`, `importedjava`. A LotusScript class written as its own `<code event>` is stored in `declarations`. When the incoming DXL lists user Functions and then user Subs, those Subs are stored first, matching Designer save.
 
 | Method | Path |
 |--------|------|
@@ -430,7 +432,7 @@ Kinds: `lotusscript` (default), `formula`, `simpleaction`, `java`, `importedjava
 
 ### Script libraries
 
-Kinds: `lotusscript` (default), `javascript` (client), `ssjs` (server JS), `java`. Web Service Consumers stay on `/webserviceconsumers`. `GET`/`PUT`/`DELETE /scriptlibraries/{name}` return **404** for a consumer. `POST /scriptlibraries`, `PUT /upsert`, and `PUT /import` with a consumer's name return **409** or fail that import element. `GET /lookup` and `GET /summary` report consumers as `webserviceconsumer` and providers as `webservice`.
+Kinds: `lotusscript` (default), `javascript` (client), `ssjs` (server JS), `java`. Web Service Consumers stay on `/webserviceconsumers`. `GET`/`PUT`/`DELETE /scriptlibraries/{name}` return **404** for a consumer. `POST /scriptlibraries`, `PUT /upsert`, and `PUT /import` with a consumer's name return **409** or fail that import element. A LotusScript class written as its own `<code event>` is stored in `declarations`, the same place Designer uses. When the incoming DXL lists user Functions and then user Subs, those Subs are stored first, matching Designer save. `GET /lookup` and `GET /summary` report consumers as `webserviceconsumer` and providers as `webservice`.
 
 | Method | Path |
 |--------|------|
@@ -465,6 +467,8 @@ Kinds: `class` (default), `interface`, `enum`.
 | DELETE | `/api/kyber-v1/sharedactions/{name}?nsfPath=` |
 
 ### Database Script
+
+A LotusScript class written as its own `<code event>` is stored in `declarations`. When the incoming DXL lists user Functions and then user Subs, those Subs are stored first.
 
 | Method | Path |
 |--------|------|

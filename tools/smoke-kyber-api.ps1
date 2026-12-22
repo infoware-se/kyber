@@ -48,6 +48,9 @@
     GET /lookup of those notes reports webserviceconsumer / webservice. POST /scriptlibraries
     with the consumer name is 409 and leaves the consumer in place. PUT /import of a script
     library under the consumer name fails that element and leaves the consumer in place.
+    PUT of a LotusScript class as its own code event stores that class in declarations.
+    PUT of Functions followed by a Sub stores the Sub first. The same layout is stored on
+    LotusScript agents, forms, and database script. POST /compile names a missing Use.
     /database/category on a disposable NSF, /database/fromTemplate (+ inherit when possible)
   - after that, DELETE each smoked element and the Hello World document, then create the
     design again so kybertest.nsf still holds it. -SkipDelete leaves everything in place.
@@ -1929,6 +1932,277 @@ $code = Invoke-Design GET (Design-Url "webserviceconsumers/SmokeLibLs") -OutFile
 Assert-Code "GET consumer SmokeLibLs after reverse import collision" $code @("404")
 $code = Invoke-Design GET (Design-Url "databases") -OutFile $out
 Assert-Code "GET /databases after failed import batch" $code @("200")
+$code = Invoke-Design GET (Design-Url "scriptlibraries/SmokeLibLs") -OutFile $out
+Assert-Code "GET /scriptlibraries/SmokeLibLs before class layout" $code @("200")
+$libBeforeClass = Get-ResponseText
+$libBeforeJson = $libBeforeClass | ConvertFrom-Json
+$classDxl = @"
+<?xml version='1.0' encoding='utf-8'?>
+<scriptlibrary name='SmokeLibLs' xmlns='http://www.lotus.com/dxl' version='14.5'>
+<code event='options'><lotusscript>Option Public
+Option Declare
+</lotusscript></code>
+<code event='declarations'><lotusscript>Dim SmokeClassFlag As Integer
+</lotusscript></code>
+<code event='initialize'><lotusscript>Sub Initialize
+End Sub
+</lotusscript></code>
+<code event='Collect'><lotusscript>Class SmokeProbeClass
+  Public Sub Collect
+  End Sub
+End Class
+</lotusscript></code>
+</scriptlibrary>
+"@
+$classFile = Join-Path $env:TEMP "smoke-scriptlibrary-class.dxl"
+[IO.File]::WriteAllText($classFile, $classDxl)
+$code = Invoke-Design PUT (Design-Url "scriptlibraries/SmokeLibLs") -BodyFile $classFile -ContentType "text/xml" -OutFile $out
+Assert-Code "PUT /scriptlibraries/SmokeLibLs class event" $code @("200")
+$code = Invoke-Design GET (Design-Url "scriptlibraries/SmokeLibLs") -OutFile $out
+Assert-Code "GET /scriptlibraries/SmokeLibLs after class event" $code @("200")
+$classGot = [string]((Get-ResponseText | ConvertFrom-Json).dxl)
+if ($classGot -notmatch "event='declarations'") {
+  Fail "SmokeLibLs missing declarations after class PUT"
+}
+$declMatch = [regex]::Match($classGot, "(?is)<code\b[^>]*\bevent=['\`"]declarations['\`"][^>]*>.*?</code>")
+if (-not $declMatch.Success -or $declMatch.Value -notmatch "Class SmokeProbeClass") {
+  Fail "SmokeLibLs class not stored in declarations: $classGot"
+}
+if ($classGot -match "event='Collect'") {
+  Fail "SmokeLibLs still exports class as event Collect"
+}
+$restoreFile = Join-Path $env:TEMP "smoke-scriptlibrary-restore.dxl"
+[IO.File]::WriteAllText($restoreFile, [string]$libBeforeJson.dxl)
+$code = Invoke-Design PUT (Design-Url "scriptlibraries/SmokeLibLs") -BodyFile $restoreFile -ContentType "text/xml" -OutFile $out
+Assert-Code "PUT /scriptlibraries/SmokeLibLs restore after class layout" $code @("200")
+$orderDxl = @"
+<?xml version='1.0' encoding='utf-8'?>
+<scriptlibrary name='SmokeLibLs' xmlns='http://www.lotus.com/dxl' version='14.5'>
+<code event='options'><lotusscript>Option Public
+Option Declare
+</lotusscript></code>
+<code event='declarations'><lotusscript>Dim SmokeOrderFlag As Integer
+</lotusscript></code>
+<code event='initialize'><lotusscript>Sub Initialize
+End Sub
+</lotusscript></code>
+<code event='weekly_data'><lotusscript>Function weekly_data As String
+  weekly_data = "w"
+End Function
+</lotusscript></code>
+<code event='Helper'><lotusscript>Sub Helper
+End Sub
+</lotusscript></code>
+</scriptlibrary>
+"@
+$orderFile = Join-Path $env:TEMP "smoke-scriptlibrary-order.dxl"
+[IO.File]::WriteAllText($orderFile, $orderDxl)
+$code = Invoke-Design PUT (Design-Url "scriptlibraries/SmokeLibLs") -BodyFile $orderFile -ContentType "text/xml" -OutFile $out
+Assert-Code "PUT /scriptlibraries/SmokeLibLs function then sub" $code @("200")
+$code = Invoke-Design GET (Design-Url "scriptlibraries/SmokeLibLs") -OutFile $out
+Assert-Code "GET /scriptlibraries/SmokeLibLs after function then sub" $code @("200")
+$orderGot = [string]((Get-ResponseText | ConvertFrom-Json).dxl)
+$orderEvents = [regex]::Matches($orderGot, "event='([^']+)'") | ForEach-Object { $_.Groups[1].Value }
+$orderJoined = ($orderEvents -join ",")
+if ($orderJoined -ne "options,declarations,initialize,Helper,weekly_data") {
+  Fail "SmokeLibLs event order '$orderJoined' after Functions then Sub"
+}
+$code = Invoke-Design PUT (Design-Url "scriptlibraries/SmokeLibLs") -BodyFile $restoreFile -ContentType "text/xml" -OutFile $out
+Assert-Code "PUT /scriptlibraries/SmokeLibLs restore after sub order" $code @("200")
+
+function Get-DxlEvents([string]$Dxl) {
+  return @([regex]::Matches($Dxl, "event='([^']+)'") | ForEach-Object { $_.Groups[1].Value })
+}
+function Assert-ClassInDeclarations([string]$Label, [string]$Dxl, [string]$ClassName) {
+  $declMatch = [regex]::Match($Dxl, "(?is)<code\b[^>]*\bevent=['\`"]declarations['\`"][^>]*>.*?</code>")
+  if (-not $declMatch.Success -or $declMatch.Value -notmatch [regex]::Escape("Class $ClassName")) {
+    Fail "$Label class not stored in declarations: $Dxl"
+  }
+  if ($Dxl -match "event='Collect'") {
+    Fail "$Label still exports class as event Collect"
+  }
+}
+
+$agentLayoutDxl = @"
+<?xml version='1.0' encoding='utf-8'?>
+<agent name='SmokeAgentLayout' xmlns='http://www.lotus.com/dxl' version='14.5' hide='v3'>
+<trigger type='agentlist'/>
+<documentset type='runonce'/>
+<code event='options'><lotusscript>Option Public
+Option Declare
+</lotusscript></code>
+<code event='declarations'><lotusscript>Dim SmokeAgentFlag As Integer
+</lotusscript></code>
+<code event='initialize'><lotusscript>Sub Initialize
+End Sub
+</lotusscript></code>
+<code event='weekly_data'><lotusscript>Function weekly_data As String
+  weekly_data = "w"
+End Function
+</lotusscript></code>
+<code event='Helper'><lotusscript>Sub Helper
+End Sub
+</lotusscript></code>
+<code event='Collect'><lotusscript>Class SmokeAgentClass
+  Public Sub Collect
+  End Sub
+End Class
+</lotusscript></code>
+</agent>
+"@
+$agentLayoutFile = Join-Path $env:TEMP "smoke-agent-layout.dxl"
+[IO.File]::WriteAllText($agentLayoutFile, $agentLayoutDxl)
+$code = Invoke-Design POST (Design-Url "agents") -BodyFile $agentLayoutFile -ContentType "text/xml" -OutFile $out
+Assert-Code "POST /agents SmokeAgentLayout" $code @("200", "201")
+$code = Invoke-Design GET (Design-Url "agents/SmokeAgentLayout") -OutFile $out
+Assert-Code "GET /agents/SmokeAgentLayout" $code @("200")
+$agentGot = [string]((Get-ResponseText | ConvertFrom-Json).dxl)
+Assert-ClassInDeclarations "SmokeAgentLayout" $agentGot "SmokeAgentClass"
+$agentEvents = (Get-DxlEvents $agentGot) -join ","
+if ($agentEvents -ne "options,declarations,initialize,Helper,weekly_data") {
+  Fail "SmokeAgentLayout event order '$agentEvents'"
+}
+$code = Invoke-Design DELETE (Design-Url "agents/SmokeAgentLayout") -OutFile $out
+Assert-Code "DELETE /agents/SmokeAgentLayout" $code @("200")
+
+$formLayoutDxl = @"
+<?xml version='1.0' encoding='utf-8'?>
+<form name='SmokeFormLayout' xmlns='http://www.lotus.com/dxl' version='14.5'>
+<code event='options'><lotusscript>Option Public
+Option Declare
+</lotusscript></code>
+<code event='declarations'><lotusscript>Dim SmokeFormFlag As Integer
+</lotusscript></code>
+<code event='queryopen'><lotusscript>Sub Queryopen(Source As Notesuidocument, Mode As Integer, Isnewdoc As Variant, Continue As Variant)
+End Sub
+</lotusscript></code>
+<code event='weekly_data'><lotusscript>Function weekly_data As String
+  weekly_data = "w"
+End Function
+</lotusscript></code>
+<code event='Helper'><lotusscript>Sub Helper
+End Sub
+</lotusscript></code>
+<code event='Collect'><lotusscript>Class SmokeFormClass
+  Public Sub Collect
+  End Sub
+End Class
+</lotusscript></code>
+<body><richtext><par def='1'>layout</par></richtext></body>
+</form>
+"@
+$formLayoutFile = Join-Path $env:TEMP "smoke-form-layout.dxl"
+[IO.File]::WriteAllText($formLayoutFile, $formLayoutDxl)
+$code = Invoke-Design POST (Design-Url "forms") -BodyFile $formLayoutFile -ContentType "text/xml" -OutFile $out
+Assert-Code "POST /forms SmokeFormLayout" $code @("200", "201")
+$code = Invoke-Design GET (Design-Url "forms/SmokeFormLayout") -OutFile $out
+Assert-Code "GET /forms/SmokeFormLayout" $code @("200")
+$formGot = [string]((Get-ResponseText | ConvertFrom-Json).dxl)
+Assert-ClassInDeclarations "SmokeFormLayout" $formGot "SmokeFormClass"
+$formEvents = (Get-DxlEvents $formGot) -join ","
+if ($formEvents -notmatch "queryopen" -or $formEvents -notmatch "Helper,weekly_data") {
+  Fail "SmokeFormLayout event order '$formEvents'"
+}
+$code = Invoke-Design DELETE (Design-Url "forms/SmokeFormLayout") -OutFile $out
+Assert-Code "DELETE /forms/SmokeFormLayout" $code @("200")
+
+$code = Invoke-Design GET (Design-Url "databasescript") -OutFile $out
+$dbScriptExisted = $code -eq "200"
+$dbRestore = $null
+if ($dbScriptExisted) {
+  $dbRestore = [string]((Get-ResponseText | ConvertFrom-Json).dxl)
+} elseif ($code -ne "404") {
+  Fail "GET /databasescript before layout -> HTTP $code $(Get-ResponseText)"
+}
+$dbLayoutDxl = @"
+<?xml version='1.0' encoding='utf-8'?>
+<databasescript xmlns='http://www.lotus.com/dxl' version='14.5'>
+<code event='options'><lotusscript>Option Public
+Option Declare
+</lotusscript></code>
+<code event='declarations'><lotusscript>Dim SmokeDbFlag As Integer
+</lotusscript></code>
+<code event='initialize'><lotusscript>Sub Initialize
+End Sub
+</lotusscript></code>
+<code event='weekly_data'><lotusscript>Function weekly_data As String
+  weekly_data = "w"
+End Function
+</lotusscript></code>
+<code event='Helper'><lotusscript>Sub Helper
+End Sub
+</lotusscript></code>
+<code event='Collect'><lotusscript>Class SmokeDbClass
+  Public Sub Collect
+  End Sub
+End Class
+</lotusscript></code>
+</databasescript>
+"@
+$dbLayoutFile = Join-Path $env:TEMP "smoke-databasescript-layout.dxl"
+[IO.File]::WriteAllText($dbLayoutFile, $dbLayoutDxl)
+if ($dbScriptExisted) {
+  $code = Invoke-Design PUT (Design-Url "databasescript") -BodyFile $dbLayoutFile -ContentType "text/xml" -OutFile $out
+  Assert-Code "PUT /databasescript layout" $code @("200")
+} else {
+  $code = Invoke-Design POST (Design-Url "databasescript") -BodyFile $dbLayoutFile -ContentType "text/xml" -OutFile $out
+  Assert-Code "POST /databasescript layout" $code @("200", "201")
+}
+$code = Invoke-Design GET (Design-Url "databasescript") -OutFile $out
+Assert-Code "GET /databasescript after layout" $code @("200")
+$dbGot = [string]((Get-ResponseText | ConvertFrom-Json).dxl)
+Assert-ClassInDeclarations "databasescript" $dbGot "SmokeDbClass"
+$dbEvents = (Get-DxlEvents $dbGot) -join ","
+if ($dbEvents -ne "options,declarations,initialize,Helper,weekly_data") {
+  Fail "databasescript event order '$dbEvents'"
+}
+if ($dbScriptExisted) {
+  $dbRestoreFile = Join-Path $env:TEMP "smoke-databasescript-restore.dxl"
+  [IO.File]::WriteAllText($dbRestoreFile, $dbRestore)
+  $code = Invoke-Design PUT (Design-Url "databasescript") -BodyFile $dbRestoreFile -ContentType "text/xml" -OutFile $out
+  Assert-Code "PUT /databasescript restore after layout" $code @("200")
+} else {
+  $code = Invoke-Design DELETE (Design-Url "databasescript") -OutFile $out
+  Assert-Code "DELETE /databasescript after layout" $code @("200")
+}
+
+$missingDxl = @"
+<?xml version='1.0' encoding='utf-8'?>
+<scriptlibrary name='SmokeMissingUse' xmlns='http://www.lotus.com/dxl' version='14.5'>
+<code event='options'><lotusscript>Option Public
+Option Declare
+Use "NoSuchSmokeLib"
+</lotusscript></code>
+<code event='initialize'><lotusscript>Sub Initialize
+End Sub
+</lotusscript></code>
+</scriptlibrary>
+"@
+$missingFile = Join-Path $env:TEMP "smoke-scriptlibrary-missing-use.dxl"
+[IO.File]::WriteAllText($missingFile, $missingDxl)
+$code = Invoke-Design POST (Design-Url "scriptlibraries") -BodyFile $missingFile -ContentType "text/xml" -OutFile $out
+Assert-Code "POST /scriptlibraries/SmokeMissingUse" $code @("200", "201")
+$code = Invoke-Design POST (Design-Url "compile") -OutFile $out
+Assert-Code "POST /compile missing Use" $code @("200")
+$missingCompiled = Get-ResponseText | ConvertFrom-Json
+if ([bool]$missingCompiled.success) {
+  Fail "POST /compile missing Use success=true: $(Get-ResponseText)"
+}
+$missingRows = @($missingCompiled.errors | Where-Object { $_.name -eq "SmokeMissingUse" })
+if ($missingRows.Count -lt 1) {
+  Fail "POST /compile missing SmokeMissingUse error: $(Get-ResponseText)"
+}
+if ([string]$missingRows[0].message -notmatch "NoSuchSmokeLib") {
+  Fail "POST /compile missing Use message '$($missingRows[0].message)'"
+}
+$code = Invoke-Design DELETE (Design-Url "scriptlibraries/SmokeMissingUse") -OutFile $out
+Assert-Code "DELETE /scriptlibraries/SmokeMissingUse" $code @("200")
+$code = Invoke-Design POST (Design-Url "compile") -OutFile $out
+Assert-Code "POST /compile after missing Use cleanup" $code @("200")
+$cleaned = Get-ResponseText | ConvertFrom-Json
+if (-not [bool]$cleaned.success) {
+  Fail "POST /compile after missing Use cleanup success=false: $(Get-ResponseText)"
+}
 Ok "lookup webserviceconsumer+webservice; scriptlibrary name collision 409"
 
 $code = Invoke-Design GET (Design-Url "xpagesresources") -OutFile $out

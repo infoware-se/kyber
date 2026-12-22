@@ -204,6 +204,10 @@ final class DesignElementImport {
         dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
       }
+      case "agent", "databasescript" -> {
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
+        DxlDesignPatch.importDesign(importer, dxl, db, mode);
+      }
       case "webcontent" -> {
         String name =
             DesignDxl.requireDesignName(
@@ -314,6 +318,7 @@ final class DesignElementImport {
       }
       case "databasescript" -> {
         DesignDxl.requireRootOnly(dxl, "databasescript");
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         DatabaseScriptLibrary el =
             db.getDesign()
@@ -351,6 +356,7 @@ final class DesignElementImport {
       case "scriptlibrary" -> {
         name = DesignDxl.requireRootName(dxl, "scriptlibrary");
         DesignCrud.refuseCrossKindName(db, "scriptlibrary", name);
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         Optional<ScriptLibrary> lib = DesignElementLookup.scriptLibrary(db, name);
         if (dxl.toLowerCase(Locale.ROOT).contains("<lotusscript")) {
@@ -432,6 +438,7 @@ final class DesignElementImport {
       }
       case "agent" -> {
         name = DesignDxl.requireRootName(dxl, "agent");
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         Optional<DesignAgent> agent = db.getDesign().getAgent(name);
         if (dxl.toLowerCase(Locale.ROOT).contains("<lotusscript")) {

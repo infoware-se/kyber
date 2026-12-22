@@ -570,7 +570,7 @@
         "tags": ["design-element"],
         "operationId": "compileDesign",
         "summary": "Recompile All LotusScript",
-        "description": "Compiles LotusScript agents, script libraries, web service consumers, web service providers, and other LotusScript design notes. Java web services stay uncompiled. Consumers are reported as type webserviceconsumer, not scriptlibrary.",
+        "description": "Compiles LotusScript agents, script libraries, web service consumers, web service providers, and other LotusScript design notes. Java web services stay uncompiled. Consumers are reported as type webserviceconsumer, not scriptlibrary. A missing Use or UseLSX module is named on the error row.",
         "x-keep-version": 1,
         "security": [{ "jwt": [] }],
         "responses": {
@@ -3255,7 +3255,7 @@
     },
     "/forms/{name}": {
       "summary": "Get, update, or delete a form",
-      "description": "Retrieve, replace, or remove one named form in the NSF (?nsfPath=).",
+      "description": "Retrieve, replace, or remove one named form in the NSF (?nsfPath=). A LotusScript class written as its own code event is stored in declarations. When incoming DXL lists user Functions and then user Subs, those Subs are stored first. Built-in events such as queryopen stay in place.",
       "parameters": [
         {
           "name": "nsfPath",
@@ -8966,7 +8966,7 @@
     },
     "/agents/{name}": {
       "summary": "Get, update, or delete an agent",
-      "description": "Retrieve, replace, or remove one named agent in the NSF (?nsfPath=).",
+      "description": "Retrieve, replace, or remove one named agent in the NSF (?nsfPath=). A LotusScript class written as its own code event is stored in declarations. When incoming DXL lists user Functions and then user Subs, those Subs are stored first.",
       "parameters": [
         {
           "name": "nsfPath",
@@ -9500,7 +9500,7 @@
     },
     "/scriptlibraries/{name}": {
       "summary": "Get, update, or delete a script library",
-      "description": "Retrieve, replace, or remove one named script library in the NSF (?nsfPath=). A Web Service Consumer with the same name is 404; use /webserviceconsumers/{name}.",
+      "description": "Retrieve, replace, or remove one named script library in the NSF (?nsfPath=). A Web Service Consumer with the same name is 404; use /webserviceconsumers/{name}. A LotusScript class written as its own code event is stored in declarations. When incoming DXL lists user Functions and then user Subs, those Subs are stored first.",
       "parameters": [
         {
           "name": "nsfPath",
@@ -10711,7 +10711,7 @@
     },
     "/databasescript": {
       "summary": "Get, create, update, or delete the Database Script",
-      "description": "Singleton Database Script (no name path parameter). Requires ?nsfPath=. Create-only on POST (409 if exists); update-only on PUT (404 if missing).",
+      "description": "Singleton Database Script (no name path parameter). Requires ?nsfPath=. Create-only on POST (409 if exists); update-only on PUT (404 if missing). A LotusScript class written as its own code event is stored in declarations. When incoming DXL lists user Functions and then user Subs, those Subs are stored first.",
       "parameters": [
         {
           "name": "nsfPath",
