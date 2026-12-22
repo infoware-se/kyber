@@ -190,6 +190,11 @@ final class DesignElementImport {
       case "sharedactions" -> {
         dxl = DesignDxl.ensureSharedActionsDxl(dxl, preferredName);
         DesignDxl.requireSharedActionsName(dxl);
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
+        DxlDesignPatch.importDesign(importer, dxl, db, mode);
+      }
+      case "sharedfield" -> {
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
       }
       case "subform", "form", "page" -> {
@@ -305,6 +310,7 @@ final class DesignElementImport {
       case "sharedactions" -> {
         dxl = DesignDxl.ensureSharedActionsDxl(dxl, preferredName);
         name = DesignDxl.requireSharedActionsName(dxl);
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         final String sharedActionsName = name;
         SharedActions el =
@@ -374,6 +380,7 @@ final class DesignElementImport {
       }
       case "sharedfield" -> {
         name = DesignDxl.requireRootName(dxl, "sharedfield");
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         trace.accept(signNamed(db.getDesign().getSharedField(name), "SharedField", name, dxl, comments));
       }

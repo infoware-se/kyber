@@ -61,7 +61,9 @@ final class DxlImportFixes {
             "subform",
             "view",
             "folder",
-            "databasescript"));
+            "databasescript",
+            "sharedfield",
+            "sharedactions"));
     prepare.put(
         "scriptlibrary_sub_function_order",
         Set.of(
@@ -72,7 +74,9 @@ final class DxlImportFixes {
             "subform",
             "view",
             "folder",
-            "databasescript"));
+            "databasescript",
+            "sharedfield",
+            "sharedactions"));
     PREPARE_INCOMING_FIXES = Map.copyOf(prepare);
 
     Map<String, Set<String>> batch = new LinkedHashMap<>();
@@ -102,7 +106,7 @@ final class DxlImportFixes {
           ScriptLibraryDxlFix.prepareIncomingDxl(
               PictureDxlFix.prepareIncomingDxl(
                   FormulaDxlFix.prepareIncomingDxl(TableDxlFix.prepareIncomingDxl(dxl))));
-      case "scriptlibrary", "agent", "databasescript" ->
+      case "scriptlibrary", "agent", "databasescript", "sharedfield", "sharedactions" ->
           ScriptLibraryDxlFix.prepareIncomingDxl(dxl);
       default -> dxl;
     };

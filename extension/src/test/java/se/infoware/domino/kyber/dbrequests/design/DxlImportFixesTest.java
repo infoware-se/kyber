@@ -98,6 +98,8 @@ class DxlImportFixesTest {
     assertTrue(DxlImportFixes.hasPrepareIncomingFix("subform"));
     assertTrue(DxlImportFixes.hasPrepareIncomingFix("view"));
     assertTrue(DxlImportFixes.hasPrepareIncomingFix("folder"));
+    assertTrue(DxlImportFixes.hasPrepareIncomingFix("sharedfield"));
+    assertTrue(DxlImportFixes.hasPrepareIncomingFix("sharedactions"));
   }
 
   @Test
@@ -176,6 +178,17 @@ class DxlImportFixesTest {
     assertFalse(preparedView.contains("event='Collect'"));
     assertTrue(preparedView.contains("event='queryopendocument'"));
     assertTrue(preparedView.indexOf("event='Helper'") < preparedView.indexOf("event='weekly_data'"));
+
+    String fieldLs =
+        "<sharedfield name='ProbeFieldLs'><field type='text' name='ProbeFieldLs'>"
+            + "<code event='Helper'><lotusscript>Function Helper As String\nEnd Function\n</lotusscript></code>"
+            + "<code event='weekly_data'><lotusscript>Sub weekly_data\nEnd Sub\n</lotusscript></code>"
+            + "<code event='Collect'><lotusscript>Class ProbeFieldClass\nEnd Class\n</lotusscript></code>"
+            + "</field></sharedfield>";
+    String preparedField = DxlImportFixes.prepareIncoming(null, "sharedfield", fieldLs);
+    assertTrue(preparedField.contains("Class ProbeFieldClass"));
+    assertFalse(preparedField.contains("event='Collect'"));
+    assertTrue(preparedField.indexOf("event='weekly_data'") < preparedField.indexOf("event='Helper'"));
 
     assertEquals("keep", DxlImportFixes.prepareIncoming(null, "agent", "keep"));
   }

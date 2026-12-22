@@ -50,7 +50,8 @@
     library under the consumer name fails that element and leaves the consumer in place.
     PUT of a LotusScript class as its own code event stores that class in declarations.
     PUT of Functions followed by a Sub stores the Sub first. The same layout is stored on
-    LotusScript agents, forms, views, folders, and database script. POST /compile names a missing Use
+    LotusScript agents, forms, pages, subforms, views, folders, database script, shared fields,
+    and shared actions. Action-bar click stays on the action. POST /compile names a missing Use
     on a script library and on a LotusScript web service provider.
     /database/category on a disposable NSF, /database/fromTemplate (+ inherit when possible)
   - after that, DELETE each smoked element and the Hello World document, then create the
@@ -2255,6 +2256,143 @@ if ($dbScriptExisted) {
 } else {
   $code = Invoke-Design DELETE (Design-Url "databasescript") -OutFile $out
   Assert-Code "DELETE /databasescript after layout" $code @("200")
+}
+
+$formActionLayoutDxl = @"
+<?xml version='1.0' encoding='utf-8'?>
+<form name='SmokeFormActionLayout' xmlns='http://www.lotus.com/dxl' version='14.5'>
+<code event='options'><lotusscript>Option Public
+Option Declare
+</lotusscript></code>
+<code event='Helper'><lotusscript>Function Helper As String
+  Helper = "ok"
+End Function
+</lotusscript></code>
+<code event='weekly_data'><lotusscript>Sub weekly_data
+End Sub
+</lotusscript></code>
+<actionbar><action title='ProbeClick'><code event='click'><lotusscript>Sub Click(Source As Button)
+End Sub
+</lotusscript></code></action></actionbar>
+<body><richtext><par def='1'>layout</par></richtext></body>
+</form>
+"@
+$formActionLayoutFile = Join-Path $env:TEMP "smoke-form-action-layout.dxl"
+[IO.File]::WriteAllText($formActionLayoutFile, $formActionLayoutDxl)
+$code = Invoke-Design POST (Design-Url "forms") -BodyFile $formActionLayoutFile -ContentType "text/xml" -OutFile $out
+Assert-Code "POST /forms SmokeFormActionLayout" $code @("200", "201")
+$code = Invoke-Design GET (Design-Url "forms/SmokeFormActionLayout") -OutFile $out
+Assert-Code "GET /forms/SmokeFormActionLayout" $code @("200")
+$formActionGot = [string]((Get-ResponseText | ConvertFrom-Json).dxl)
+$formActionEvents = (Get-DxlEvents $formActionGot) -join ","
+if ($formActionEvents -notmatch "weekly_data,Helper") {
+  Fail "SmokeFormActionLayout event order '$formActionEvents'"
+}
+if ($formActionGot -notmatch "(?is)<action\b[^>]*>[\s\S]*?<code\s+event=['\`"]click['\`"]") {
+  Fail "SmokeFormActionLayout lost action click"
+}
+if ($formActionGot -match "(?is)<action\b[^>]*>[\s\S]*?Function Helper") {
+  Fail "SmokeFormActionLayout moved Helper into the action"
+}
+$code = Invoke-Design DELETE (Design-Url "forms/SmokeFormActionLayout") -OutFile $out
+Assert-Code "DELETE /forms/SmokeFormActionLayout" $code @("200")
+
+$fieldLayoutDxl = @"
+<?xml version='1.0' encoding='utf-8'?>
+<sharedfield name='SmokeFieldLayout' xmlns='http://www.lotus.com/dxl' version='14.5'>
+<field type='text' kind='editable' name='SmokeFieldLayout'>
+<code event='options'><lotusscript>Option Public
+Option Declare
+</lotusscript></code>
+<code event='Helper'><lotusscript>Function Helper As String
+  Helper = "ok"
+End Function
+</lotusscript></code>
+<code event='weekly_data'><lotusscript>Sub weekly_data
+End Sub
+</lotusscript></code>
+<code event='Collect'><lotusscript>Class SmokeFieldClass
+  Public Sub Collect
+  End Sub
+End Class
+</lotusscript></code>
+<code event='onchange'><lotusscript>Sub Onchange(Source As Field)
+End Sub
+</lotusscript></code>
+</field>
+</sharedfield>
+"@
+$fieldLayoutFile = Join-Path $env:TEMP "smoke-field-layout.dxl"
+[IO.File]::WriteAllText($fieldLayoutFile, $fieldLayoutDxl)
+$code = Invoke-Design POST (Design-Url "sharedfields") -BodyFile $fieldLayoutFile -ContentType "text/xml" -OutFile $out
+Assert-Code "POST /sharedfields SmokeFieldLayout" $code @("200", "201")
+$code = Invoke-Design GET (Design-Url "sharedfields/SmokeFieldLayout") -OutFile $out
+Assert-Code "GET /sharedfields/SmokeFieldLayout" $code @("200")
+$fieldGot = [string]((Get-ResponseText | ConvertFrom-Json).dxl)
+Assert-ClassInDeclarations "SmokeFieldLayout" $fieldGot "SmokeFieldClass"
+$fieldEvents = (Get-DxlEvents $fieldGot) -join ","
+if ($fieldEvents -notmatch "weekly_data,Helper" -or $fieldEvents -notmatch "onchange") {
+  Fail "SmokeFieldLayout event order '$fieldEvents'"
+}
+$code = Invoke-Design DELETE (Design-Url "sharedfields/SmokeFieldLayout") -OutFile $out
+Assert-Code "DELETE /sharedfields/SmokeFieldLayout" $code @("200")
+
+$saPath = "sharedactions/$([uri]::EscapeDataString('$ACTIONS'))"
+$code = Invoke-Design GET (Design-Url $saPath) -OutFile $out
+$saExisted = $code -eq "200"
+$saRestore = $null
+if ($saExisted) {
+  $saRestore = [string]((Get-ResponseText | ConvertFrom-Json).dxl)
+} elseif ($code -ne "404") {
+  Fail "GET /sharedactions/`$ACTIONS before layout -> HTTP $code $(Get-ResponseText)"
+}
+$saLayoutDxl = @"
+<?xml version='1.0' encoding='utf-8'?>
+<sharedactions name='`$ACTIONS' xmlns='http://www.lotus.com/dxl' version='14.5'>
+<action title='SmokeSaLayout'>
+<code event='options'><lotusscript>Option Declare
+</lotusscript></code>
+<code event='Helper'><lotusscript>Function Helper As String
+  Helper = "ok"
+End Function
+</lotusscript></code>
+<code event='click'><lotusscript>Sub Click(Source As Button)
+End Sub
+</lotusscript></code>
+<code event='Collect'><lotusscript>Class SmokeSaClass
+  Public Sub Collect
+  End Sub
+End Class
+</lotusscript></code>
+</action>
+<item name='`$`$ScriptName' summary='false' sign='true'><text>`$ACTIONS</text></item>
+</sharedactions>
+"@
+$saLayoutFile = Join-Path $env:TEMP "smoke-sa-layout.dxl"
+[IO.File]::WriteAllText($saLayoutFile, $saLayoutDxl)
+if ($saExisted) {
+  $code = Invoke-Design PUT (Design-Url $saPath) -BodyFile $saLayoutFile -ContentType "text/xml" -OutFile $out
+  Assert-Code "PUT /sharedactions/`$ACTIONS layout" $code @("200")
+} else {
+  $code = Invoke-Design POST (Design-Url "sharedactions") -BodyFile $saLayoutFile -ContentType "text/xml" -OutFile $out
+  Assert-Code "POST /sharedactions layout" $code @("200", "201")
+}
+$code = Invoke-Design GET (Design-Url $saPath) -OutFile $out
+Assert-Code "GET /sharedactions/`$ACTIONS after layout" $code @("200")
+$saGot = [string]((Get-ResponseText | ConvertFrom-Json).dxl)
+Assert-ClassInDeclarations "sharedactions" $saGot "SmokeSaClass"
+$saEvents = (Get-DxlEvents $saGot) -join ","
+if ($saEvents -notmatch "click,Helper") {
+  Fail "sharedactions event order '$saEvents'"
+}
+if ($saExisted) {
+  $saRestoreFile = Join-Path $env:TEMP "smoke-sa-restore.dxl"
+  [IO.File]::WriteAllText($saRestoreFile, $saRestore)
+  $code = Invoke-Design PUT (Design-Url $saPath) -BodyFile $saRestoreFile -ContentType "text/xml" -OutFile $out
+  Assert-Code "PUT /sharedactions/`$ACTIONS restore after layout" $code @("200")
+} else {
+  $code = Invoke-Design DELETE (Design-Url $saPath) -OutFile $out
+  Assert-Code "DELETE /sharedactions/`$ACTIONS after layout" $code @("200")
 }
 
 $missingDxl = @"

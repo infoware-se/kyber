@@ -1,8 +1,10 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -19,7 +21,9 @@ import java.util.regex.Pattern;
  * Designer-saved notes stay as written. Built-in form and agent events stay in place.
  *
  * <p>The same layout is used by script libraries, agents, forms, subforms, pages, views, folders,
- * and database script.
+ * database script, shared fields, and shared actions. Action-bar {@code click} events stay on the
+ * action. Sub/Function reorder runs inside one action or among note-level events, not across those
+ * scopes.
  */
 final class ScriptLibraryDxlFix {
 
@@ -40,7 +44,11 @@ final class ScriptLibraryDxlFix {
   private static final Pattern REM_END = Pattern.compile("(?i)^\\s*%END\\s+REM\\b");
   private static final Pattern ROOT_OPEN =
       Pattern.compile(
-          "(?is)<(scriptlibrary|agent|form|subform|page|view|folder|databasescript)\\b[^>]*>");
+          "(?is)<(scriptlibrary|agent|form|subform|page|view|folder|databasescript|sharedfield|sharedactions)\\b[^>]*>");
+  private static final Pattern ACTION_BLOCK =
+      Pattern.compile("(?is)<action\\b[^>]*>.*?</action\\s*>");
+  private static final Pattern ACTION_OPEN = Pattern.compile("(?is)<action\\b[^>]*>");
+  private static final Pattern FIELD_OPEN = Pattern.compile("(?is)<field\\b[^>]*>");
   private static final Set<String> RESERVED_EVENTS =
       Set.of(
           "options",
@@ -71,7 +79,8 @@ final class ScriptLibraryDxlFix {
           "inviewedit",
           "onblur",
           "onfocus",
-          "onselect");
+          "onselect",
+          "onchange");
 
   private ScriptLibraryDxlFix() {}
 
@@ -96,7 +105,8 @@ final class ScriptLibraryDxlFix {
       return dxl;
     }
 
-    List<String> moved = new ArrayList<>();
+    List<int[]> ranges = actionRanges(dxl);
+    Map<Integer, List<String>> movedByScope = new LinkedHashMap<>();
     boolean changed = false;
     for (CodeBlock block : blocks) {
       if (block.lotusScript == null || "declarations".equalsIgnoreCase(block.event)) {
@@ -107,7 +117,8 @@ final class ScriptLibraryDxlFix {
         continue;
       }
       changed = true;
-      moved.addAll(extracted.classes);
+      int scope = scopeOf(block.start, ranges);
+      movedByScope.computeIfAbsent(scope, key -> new ArrayList<>()).addAll(extracted.classes);
       block.lotusScript = extracted.remainder;
       block.drop = isBlankLotusScript(extracted.remainder);
     }
@@ -115,9 +126,7 @@ final class ScriptLibraryDxlFix {
       return dxl;
     }
 
-    String declarationsBody = joinClasses(moved);
-    boolean wroteDeclarations = false;
-    StringBuilder out = new StringBuilder(dxl.length() + declarationsBody.length());
+    StringBuilder out = new StringBuilder(dxl.length() + 128);
     int cursor = 0;
     for (CodeBlock block : blocks) {
       out.append(dxl, cursor, block.start);
@@ -125,10 +134,7 @@ final class ScriptLibraryDxlFix {
         cursor = block.end;
         continue;
       }
-      if ("declarations".equalsIgnoreCase(block.event) && block.lotusOpen != null) {
-        wroteDeclarations = true;
-        out.append(rewriteLotusScript(block, appendDeclarations(block.lotusScript, declarationsBody)));
-      } else if (block.lotusOpen != null && block.lotusScript != null) {
+      if (block.lotusOpen != null && block.lotusScript != null) {
         out.append(rewriteLotusScript(block, block.lotusScript));
       } else {
         out.append(dxl, block.start, block.end);
@@ -137,8 +143,10 @@ final class ScriptLibraryDxlFix {
     }
     out.append(dxl, cursor, dxl.length());
     String rewritten = out.toString();
-    if (!wroteDeclarations) {
-      rewritten = insertDeclarations(rewritten, declarationsBody);
+    List<Integer> scopes = new ArrayList<>(movedByScope.keySet());
+    scopes.sort((a, b) -> Integer.compare(b, a));
+    for (int scope : scopes) {
+      rewritten = placeClasses(rewritten, scope, joinClasses(movedByScope.get(scope)));
     }
     return rewritten;
   }
@@ -153,49 +161,66 @@ final class ScriptLibraryDxlFix {
     if (blocks.isEmpty()) {
       return dxl;
     }
-    List<Integer> userSlots = new ArrayList<>();
-    List<CodeBlock> functions = new ArrayList<>();
-    List<CodeBlock> subs = new ArrayList<>();
-    boolean seenSub = false;
-    boolean seenFunction = false;
-    boolean functionsThenSubs = false;
+    List<int[]> ranges = actionRanges(dxl);
+    Map<Integer, List<Integer>> slotsByScope = new LinkedHashMap<>();
+    Map<Integer, List<CodeBlock>> functionsByScope = new LinkedHashMap<>();
+    Map<Integer, List<CodeBlock>> subsByScope = new LinkedHashMap<>();
+    Map<Integer, Boolean> seenSub = new LinkedHashMap<>();
+    Map<Integer, Boolean> seenFunction = new LinkedHashMap<>();
+    Map<Integer, Boolean> functionsThenSubs = new LinkedHashMap<>();
+    Map<Integer, Boolean> interleaved = new LinkedHashMap<>();
     for (int i = 0; i < blocks.size(); i++) {
       CodeBlock block = blocks.get(i);
       String kind = userRoutineKind(block);
       if (kind == null) {
         continue;
       }
-      userSlots.add(i);
+      int scope = scopeOf(block.start, ranges);
+      slotsByScope.computeIfAbsent(scope, key -> new ArrayList<>()).add(i);
       if ("function".equals(kind)) {
-        if (seenSub) {
-          return dxl;
+        if (Boolean.TRUE.equals(seenSub.get(scope))) {
+          interleaved.put(scope, true);
         }
-        seenFunction = true;
-        functions.add(block);
+        seenFunction.put(scope, true);
+        functionsByScope.computeIfAbsent(scope, key -> new ArrayList<>()).add(block);
       } else {
-        if (seenFunction) {
-          functionsThenSubs = true;
+        if (Boolean.TRUE.equals(seenFunction.get(scope))) {
+          functionsThenSubs.put(scope, true);
         }
-        seenSub = true;
-        subs.add(block);
+        seenSub.put(scope, true);
+        subsByScope.computeIfAbsent(scope, key -> new ArrayList<>()).add(block);
       }
     }
-    if (!functionsThenSubs || functions.isEmpty() || subs.isEmpty()) {
+    Map<Integer, CodeBlock> replacement = new LinkedHashMap<>();
+    for (Map.Entry<Integer, List<Integer>> entry : slotsByScope.entrySet()) {
+      int scope = entry.getKey();
+      List<CodeBlock> functions = functionsByScope.getOrDefault(scope, List.of());
+      List<CodeBlock> subs = subsByScope.getOrDefault(scope, List.of());
+      if (Boolean.TRUE.equals(interleaved.get(scope))
+          || !Boolean.TRUE.equals(functionsThenSubs.get(scope))
+          || functions.isEmpty()
+          || subs.isEmpty()) {
+        continue;
+      }
+      List<CodeBlock> reordered = new ArrayList<>(subs.size() + functions.size());
+      reordered.addAll(subs);
+      reordered.addAll(functions);
+      List<Integer> slots = entry.getValue();
+      for (int n = 0; n < slots.size(); n++) {
+        replacement.put(slots.get(n), reordered.get(n));
+      }
+    }
+    if (replacement.isEmpty()) {
       return dxl;
     }
-    List<CodeBlock> reordered = new ArrayList<>(subs.size() + functions.size());
-    reordered.addAll(subs);
-    reordered.addAll(functions);
     StringBuilder out = new StringBuilder(dxl.length());
     int cursor = 0;
-    int user = 0;
     for (int i = 0; i < blocks.size(); i++) {
       CodeBlock block = blocks.get(i);
       out.append(dxl, cursor, block.start);
-      if (user < userSlots.size() && userSlots.get(user) == i) {
-        CodeBlock next = reordered.get(user);
+      CodeBlock next = replacement.get(i);
+      if (next != null) {
         out.append(dxl, next.start, next.end);
-        user++;
       } else {
         out.append(dxl, block.start, block.end);
       }
@@ -458,20 +483,78 @@ final class ScriptLibraryDxlFix {
     return "<code" + block.attrs + ">" + newBody + "</code>";
   }
 
-  private static String insertDeclarations(String dxl, String classes) {
+  private static String placeClasses(String dxl, int scope, String classes) {
+    List<int[]> ranges = actionRanges(dxl);
+    List<CodeBlock> blocks = parseCodeBlocks(dxl);
+    for (CodeBlock block : blocks) {
+      if (!"declarations".equalsIgnoreCase(block.event) || block.lotusOpen == null) {
+        continue;
+      }
+      if (scopeOf(block.start, ranges) != scope) {
+        continue;
+      }
+      return dxl.substring(0, block.start)
+          + rewriteLotusScript(block, appendDeclarations(block.lotusScript, classes))
+          + dxl.substring(block.end);
+    }
+    return insertDeclarations(dxl, classes, scope, ranges);
+  }
+
+  private static String insertDeclarations(
+      String dxl, String classes, int scope, List<int[]> ranges) {
     String block =
         "<code event='declarations'><lotusscript>" + escapeXml(classes) + "</lotusscript></code>";
+    int from = 0;
+    int to = dxl.length();
+    if (scope >= 0 && scope < ranges.size()) {
+      from = ranges.get(scope)[0];
+      to = ranges.get(scope)[1];
+    }
     Matcher options =
         Pattern.compile("(?is)<code\\b[^>]*\\bevent\\s*=\\s*(['\"])options\\1[^>]*>.*?</code\\s*>")
             .matcher(dxl);
-    if (options.find()) {
-      return dxl.substring(0, options.end()) + block + dxl.substring(options.end());
+    while (options.find()) {
+      if (options.start() >= from
+          && options.end() <= to
+          && scopeOf(options.start(), ranges) == scope) {
+        return dxl.substring(0, options.end()) + block + dxl.substring(options.end());
+      }
+    }
+    if (scope >= 0 && scope < ranges.size()) {
+      Matcher action = ACTION_OPEN.matcher(dxl);
+      if (action.find(from) && action.start() == from) {
+        return dxl.substring(0, action.end()) + block + dxl.substring(action.end());
+      }
+    }
+    if (dxl.toLowerCase(Locale.ROOT).contains("<sharedfield")) {
+      Matcher field = FIELD_OPEN.matcher(dxl);
+      if (field.find()) {
+        return dxl.substring(0, field.end()) + block + dxl.substring(field.end());
+      }
     }
     Matcher root = ROOT_OPEN.matcher(dxl);
     if (root.find()) {
       return dxl.substring(0, root.end()) + block + dxl.substring(root.end());
     }
     return dxl;
+  }
+
+  private static List<int[]> actionRanges(String dxl) {
+    List<int[]> ranges = new ArrayList<>();
+    Matcher m = ACTION_BLOCK.matcher(dxl);
+    while (m.find()) {
+      ranges.add(new int[] {m.start(), m.end()});
+    }
+    return ranges;
+  }
+
+  private static int scopeOf(int pos, List<int[]> ranges) {
+    for (int i = 0; i < ranges.size(); i++) {
+      if (pos >= ranges.get(i)[0] && pos < ranges.get(i)[1]) {
+        return i;
+      }
+    }
+    return -1;
   }
 
   private static String unescapeXml(String text) {

@@ -246,6 +246,8 @@ Named types share the same CRUD shape: **list** `GET /{types}`, **create** `POST
 
 ### Pages
 
+A LotusScript class written as its own `<code event>` is stored in `declarations`. When the incoming DXL lists user Functions and then user Subs, those Subs are stored first. Action-bar LotusScript `click` stays on the action.
+
 | Method | Path |
 |--------|------|
 | GET | `/api/kyber-v1/pages?nsfPath=` |
@@ -276,7 +278,7 @@ Named types share the same CRUD shape: **list** `GET /{types}`, **create** `POST
 
 ### Forms
 
-A LotusScript class written as its own `<code event>` is stored in `declarations`. When the incoming DXL lists user Functions and then user Subs, those Subs are stored first. Built-in events such as `queryopen` stay in place.
+A LotusScript class written as its own `<code event>` is stored in `declarations`. When the incoming DXL lists user Functions and then user Subs, those Subs are stored first. Built-in events such as `queryopen` stay in place. Action-bar LotusScript `click` stays on the action.
 
 | Method | Path |
 |--------|------|
@@ -288,7 +290,7 @@ A LotusScript class written as its own `<code event>` is stored in `declarations
 
 ### Views
 
-A LotusScript class written as its own `<code event>` is stored in `declarations`. When the incoming DXL lists user Functions and then user Subs, those Subs are stored first. Built-in events such as `queryopendocument` stay in place.
+A LotusScript class written as its own `<code event>` is stored in `declarations`. When the incoming DXL lists user Functions and then user Subs, those Subs are stored first. Built-in events such as `queryopendocument` stay in place. Action-bar LotusScript `click` stays on the action.
 
 | Method | Path |
 |--------|------|
@@ -300,7 +302,7 @@ A LotusScript class written as its own `<code event>` is stored in `declarations
 
 ### Folders
 
-A LotusScript class written as its own `<code event>` is stored in `declarations`. When the incoming DXL lists user Functions and then user Subs, those Subs are stored first.
+A LotusScript class written as its own `<code event>` is stored in `declarations`. When the incoming DXL lists user Functions and then user Subs, those Subs are stored first. Action-bar LotusScript `click` stays on the action.
 
 | Method | Path |
 |--------|------|
@@ -312,6 +314,8 @@ A LotusScript class written as its own `<code event>` is stored in `declarations
 
 ### Subforms
 
+A LotusScript class written as its own `<code event>` is stored in `declarations`. When the incoming DXL lists user Functions and then user Subs, those Subs are stored first. Action-bar LotusScript `click` stays on the action.
+
 | Method | Path |
 |--------|------|
 | GET | `/api/kyber-v1/subforms?nsfPath=` |
@@ -321,6 +325,8 @@ A LotusScript class written as its own `<code event>` is stored in `declarations
 | DELETE | `/api/kyber-v1/subforms/{name}?nsfPath=` |
 
 ### Shared fields
+
+A LotusScript class written as its own `<code event>` is stored in `declarations`. When the incoming DXL lists user Functions and then user Subs, those Subs are stored first. Built-in events such as `onchange` stay in place.
 
 | Method | Path |
 |--------|------|
@@ -461,6 +467,8 @@ Kinds: `class` (default), `interface`, `enum`.
 | DELETE | `/api/kyber-v1/javasources/{name}?nsfPath=` |
 
 ### Shared Actions
+
+A LotusScript class written as its own `<code event>` is stored in `declarations`. When the incoming DXL lists user Functions and then user Subs, those Subs are stored first. Action `click` stays on the action.
 
 | Method | Path |
 |--------|------|

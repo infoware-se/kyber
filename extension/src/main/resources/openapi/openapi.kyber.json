@@ -1878,7 +1878,7 @@
     },
     "/pages/{name}": {
       "summary": "Get, update, or delete a page",
-      "description": "Retrieve, replace, or remove one named page in the NSF (?nsfPath=).",
+      "description": "Retrieve, replace, or remove one named page in the NSF (?nsfPath=). A LotusScript class written as its own code event is stored in declarations. When incoming DXL lists user Functions and then user Subs, those Subs are stored first. Action-bar LotusScript click stays on the action.",
       "parameters": [
         {
           "name": "nsfPath",
@@ -3255,7 +3255,7 @@
     },
     "/forms/{name}": {
       "summary": "Get, update, or delete a form",
-      "description": "Retrieve, replace, or remove one named form in the NSF (?nsfPath=). A LotusScript class written as its own code event is stored in declarations. When incoming DXL lists user Functions and then user Subs, those Subs are stored first. Built-in events such as queryopen stay in place.",
+      "description": "Retrieve, replace, or remove one named form in the NSF (?nsfPath=). A LotusScript class written as its own code event is stored in declarations. When incoming DXL lists user Functions and then user Subs, those Subs are stored first. Built-in events such as queryopen stay in place. Action-bar LotusScript click stays on the action.",
       "parameters": [
         {
           "name": "nsfPath",
@@ -3714,7 +3714,7 @@
     },
     "/views/{name}": {
       "summary": "Get, update, or delete a view",
-      "description": "Retrieve, replace, or remove one named view in the NSF (?nsfPath=). A LotusScript class written as its own code event is stored in declarations. When incoming DXL lists user Functions and then user Subs, those Subs are stored first. Built-in events such as queryopendocument stay in place.",
+      "description": "Retrieve, replace, or remove one named view in the NSF (?nsfPath=). A LotusScript class written as its own code event is stored in declarations. When incoming DXL lists user Functions and then user Subs, those Subs are stored first. Built-in events such as queryopendocument stay in place. Action-bar LotusScript click stays on the action.",
       "parameters": [
         {
           "name": "nsfPath",
@@ -4173,7 +4173,7 @@
     },
     "/folders/{name}": {
       "summary": "Get, update, or delete a folder",
-      "description": "Retrieve, replace, or remove one named folder in the NSF (?nsfPath=). A LotusScript class written as its own code event is stored in declarations. When incoming DXL lists user Functions and then user Subs, those Subs are stored first.",
+      "description": "Retrieve, replace, or remove one named folder in the NSF (?nsfPath=). A LotusScript class written as its own code event is stored in declarations. When incoming DXL lists user Functions and then user Subs, those Subs are stored first. Action-bar LotusScript click stays on the action.",
       "parameters": [
         {
           "name": "nsfPath",
@@ -4632,7 +4632,7 @@
     },
     "/subforms/{name}": {
       "summary": "Get, update, or delete a subform",
-      "description": "Retrieve, replace, or remove one named subform in the NSF (?nsfPath=).",
+      "description": "Retrieve, replace, or remove one named subform in the NSF (?nsfPath=). A LotusScript class written as its own code event is stored in declarations. When incoming DXL lists user Functions and then user Subs, those Subs are stored first. Action-bar LotusScript click stays on the action.",
       "parameters": [
         {
           "name": "nsfPath",
@@ -5091,7 +5091,7 @@
     },
     "/sharedfields/{name}": {
       "summary": "Get, update, or delete a shared field",
-      "description": "Retrieve, replace, or remove one named shared field in the NSF (?nsfPath=).",
+      "description": "Retrieve, replace, or remove one named shared field in the NSF (?nsfPath=). A LotusScript class written as its own code event is stored in declarations. When incoming DXL lists user Functions and then user Subs, those Subs are stored first. Built-in events such as onchange stay in place.",
       "parameters": [
         {
           "name": "nsfPath",
@@ -9979,7 +9979,7 @@
     },
     "/sharedactions/{name}": {
       "summary": "Get, update, or delete a Shared Actions note",
-      "description": "Retrieve, replace, or remove one named Shared Actions note in the NSF (?nsfPath=).",
+      "description": "Retrieve, replace, or remove one named Shared Actions note in the NSF (?nsfPath=). A LotusScript class written as its own code event is stored in declarations. When incoming DXL lists user Functions and then user Subs, those Subs are stored first. Action click stays on the action.",
       "parameters": [
         {
           "name": "nsfPath",

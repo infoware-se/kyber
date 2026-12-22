@@ -244,6 +244,72 @@ class ScriptLibraryDxlFixTest {
   }
 
   @Test
+  void keepsActionClickOnTheActionWhenGlobalsReorder() {
+    String in =
+        "<form name='ProbeFormActions'>"
+            + "<code event='options'><lotusscript>Option Public\n</lotusscript></code>"
+            + "<code event='Helper'><lotusscript>Function Helper As String\n"
+            + "  Helper = \"ok\"\nEnd Function\n</lotusscript></code>"
+            + "<code event='weekly_data'><lotusscript>Sub weekly_data\nEnd Sub\n</lotusscript></code>"
+            + "<actionbar><action title='ProbeClick'><code event='click'><lotusscript>Sub Click(Source As Button)\n"
+            + "End Sub\n</lotusscript></code></action></actionbar>"
+            + "</form>";
+    String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
+    assertEquals("options,weekly_data,Helper,click", events(out));
+    assertTrue(out.contains("<action title='ProbeClick'><code event='click'>"));
+    assertFalse(out.contains("<action title='ProbeClick'><code event='Helper'>"));
+    assertTrue(out.indexOf("event='Helper'") < out.indexOf("<actionbar>"));
+  }
+
+  @Test
+  void storesSharedFieldSubsBeforeFunctionsAndMovesClass() {
+    String in =
+        "<sharedfield name='ProbeFieldLs'>"
+            + "<field type='text' name='ProbeFieldLs'>"
+            + "<code event='options'><lotusscript>Option Public\n</lotusscript></code>"
+            + "<code event='Helper'><lotusscript>Function Helper As String\n"
+            + "  Helper = \"ok\"\nEnd Function\n</lotusscript></code>"
+            + "<code event='weekly_data'><lotusscript>Sub weekly_data\nEnd Sub\n</lotusscript></code>"
+            + "<code event='Collect'><lotusscript>Class ProbeFieldClass\n"
+            + "  Public Sub Collect\n  End Sub\nEnd Class\n</lotusscript></code>"
+            + "<code event='onchange'><lotusscript>Sub Onchange(Source As Field)\nEnd Sub\n</lotusscript></code>"
+            + "</field></sharedfield>";
+    String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
+    assertTrue(declarations(out).contains("Class ProbeFieldClass"));
+    assertFalse(out.contains("event='Collect'"));
+    assertEquals("options,declarations,weekly_data,Helper,onchange", events(out));
+  }
+
+  @Test
+  void storesSharedActionSubsBeforeFunctionsInsideTheAction() {
+    String in =
+        "<sharedactions name='$ACTIONS'>"
+            + "<action title='Reply To All'>"
+            + "<code event='options'><lotusscript>Option Declare\n</lotusscript></code>"
+            + "<code event='NameCreateCopyList'><lotusscript>Function NameCreateCopyList As String\n"
+            + "End Function\n</lotusscript></code>"
+            + "<code event='click'><lotusscript>Sub Click(Source As Button)\nEnd Sub\n</lotusscript></code>"
+            + "<code event='Collect'><lotusscript>Class ProbeSaClass\n"
+            + "  Public Sub Collect\n  End Sub\nEnd Class\n</lotusscript></code>"
+            + "</action>"
+            + "<action title='Other'>"
+            + "<code event='declarations'><lotusscript>Dim OtherFlag As Integer\n</lotusscript></code>"
+            + "<code event='click'><lotusscript>Sub Click(Source As Button)\nEnd Sub\n</lotusscript></code>"
+            + "</action></sharedactions>";
+    String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
+    assertTrue(out.contains("Class ProbeSaClass"));
+    assertFalse(out.contains("event='Collect'"));
+    int firstAction = out.indexOf("<action title='Reply To All'>");
+    int secondAction = out.indexOf("<action title='Other'>");
+    String first = out.substring(firstAction, secondAction);
+    assertTrue(first.contains("event='declarations'"));
+    assertTrue(first.contains("Class ProbeSaClass"));
+    assertTrue(first.indexOf("event='click'") < first.indexOf("event='NameCreateCopyList'"));
+    String second = out.substring(secondAction);
+    assertFalse(second.contains("Class ProbeSaClass"));
+  }
+
+  @Test
   void keepsInterleavedSubFunctionOrder() {
     String in =
         "<scriptlibrary name='IASControls'>"
