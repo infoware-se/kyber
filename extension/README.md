@@ -93,7 +93,7 @@ Cross-cutting routes in addition to per-type CRUD. A missing design note throws 
 | POST | `/rename?nsfPath=&type=&name=&newName=` | Rename a design element. 409 if the new name exists |
 | PATCH | `/patch?nsfPath=&type=&name=` | Safe patch of `comment` and/or `alias` (JSON body) |
 | GET\|PUT | `/content?nsfPath=&type=&name=` | Binary payload as `contentBase64` for `image`, `fileresource`, `jar`, `dbicon` |
-| POST | `/compile?nsfPath=` | Recompile All LotusScript, including LotusScript web service consumers and providers. Java web services with `%%source%%.jar` / `%%object%%.jar` stay uncompiled. A missing `Use` / `UseLSX` module is named on the error row |
+| POST | `/compile?nsfPath=` | Recompile All LotusScript, including LotusScript web service consumers and providers. Java web services with `%%source%%.jar` / `%%object%%.jar` stay uncompiled. A missing `Use` / `UseLSX` module is named on the error row. Provider `Use` lines are read from `$AssistAction` |
 | POST | `/database/inherit?nsfPath=&templateServer=` | Refresh design from the linked template (`Database.refreshDesign`). Domino/KEEP failures keep their own status — not coerced to 400 |
 | GET | `/templates?type=` | List starter template names for a type (`kind` / `nsfPath` optional) |
 | POST | `/defaults/preview?type=` | Preview the DXL an empty create would use |
@@ -288,6 +288,8 @@ A LotusScript class written as its own `<code event>` is stored in `declarations
 
 ### Views
 
+A LotusScript class written as its own `<code event>` is stored in `declarations`. When the incoming DXL lists user Functions and then user Subs, those Subs are stored first. Built-in events such as `queryopendocument` stay in place.
+
 | Method | Path |
 |--------|------|
 | GET | `/api/kyber-v1/views?nsfPath=` |
@@ -297,6 +299,8 @@ A LotusScript class written as its own `<code event>` is stored in `declarations
 | DELETE | `/api/kyber-v1/views/{name}?nsfPath=` |
 
 ### Folders
+
+A LotusScript class written as its own `<code event>` is stored in `declarations`. When the incoming DXL lists user Functions and then user Subs, those Subs are stored first.
 
 | Method | Path |
 |--------|------|

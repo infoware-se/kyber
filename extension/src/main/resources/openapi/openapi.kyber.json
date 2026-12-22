@@ -570,7 +570,7 @@
         "tags": ["design-element"],
         "operationId": "compileDesign",
         "summary": "Recompile All LotusScript",
-        "description": "Compiles LotusScript agents, script libraries, web service consumers, web service providers, and other LotusScript design notes. Java web services stay uncompiled. Consumers are reported as type webserviceconsumer, not scriptlibrary. A missing Use or UseLSX module is named on the error row.",
+        "description": "Compiles LotusScript agents, script libraries, web service consumers, web service providers, and other LotusScript design notes. Java web services stay uncompiled. Consumers are reported as type webserviceconsumer, not scriptlibrary. A missing Use or UseLSX module is named on the error row. Provider Use lines are read from $AssistAction.",
         "x-keep-version": 1,
         "security": [{ "jwt": [] }],
         "responses": {
@@ -3714,7 +3714,7 @@
     },
     "/views/{name}": {
       "summary": "Get, update, or delete a view",
-      "description": "Retrieve, replace, or remove one named view in the NSF (?nsfPath=).",
+      "description": "Retrieve, replace, or remove one named view in the NSF (?nsfPath=). A LotusScript class written as its own code event is stored in declarations. When incoming DXL lists user Functions and then user Subs, those Subs are stored first. Built-in events such as queryopendocument stay in place.",
       "parameters": [
         {
           "name": "nsfPath",
@@ -4173,7 +4173,7 @@
     },
     "/folders/{name}": {
       "summary": "Get, update, or delete a folder",
-      "description": "Retrieve, replace, or remove one named folder in the NSF (?nsfPath=).",
+      "description": "Retrieve, replace, or remove one named folder in the NSF (?nsfPath=). A LotusScript class written as its own code event is stored in declarations. When incoming DXL lists user Functions and then user Subs, those Subs are stored first.",
       "parameters": [
         {
           "name": "nsfPath",

@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -60,5 +62,32 @@ class LotusScriptCompileFilterTest {
             + "</lotusscript></code></scriptlibrary>";
     assertEquals(List.of("LogHandler", "EncryptionHandler"), DesignLotusScriptCompile.usedModules(dxl));
     assertEquals(List.of("*javacon"), DesignLotusScriptCompile.usedLsxModules(dxl));
+  }
+
+  @Test
+  void parsesUseInsideProviderAssistActionRawItem() {
+    String source = "Option Public\nUse \"NoSuchProviderLib\"\nUseLSX \"lsxfoo\"\n";
+    String b64 =
+        Base64.getEncoder().encodeToString(source.getBytes(StandardCharsets.ISO_8859_1));
+    String dxl =
+        "<note class='filter'><item name='$AssistAction' sign='true'><rawitemdata type='10'>\n"
+            + b64
+            + "\n</rawitemdata></item></note>";
+    assertEquals(List.of("NoSuchProviderLib"), DesignLotusScriptCompile.usedModules(dxl));
+    assertEquals(List.of("lsxfoo"), DesignLotusScriptCompile.usedLsxModules(dxl));
+  }
+
+  @Test
+  void keepsOneUseNameWhenPlaintextAndRawItemMatch() {
+    String source = "Option Public\nUse \"LogHandler\"\n";
+    String b64 =
+        Base64.getEncoder().encodeToString(source.getBytes(StandardCharsets.ISO_8859_1));
+    String dxl =
+        "<scriptlibrary><code event='options'><lotusscript>Option Public\n"
+            + "Use \"LogHandler\"\n"
+            + "</lotusscript></code><item name='$AssistAction'><rawitemdata type='10'>"
+            + b64
+            + "</rawitemdata></item></scriptlibrary>";
+    assertEquals(List.of("LogHandler"), DesignLotusScriptCompile.usedModules(dxl));
   }
 }

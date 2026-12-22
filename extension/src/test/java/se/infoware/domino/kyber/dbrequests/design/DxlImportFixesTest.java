@@ -96,6 +96,8 @@ class DxlImportFixesTest {
     assertTrue(DxlImportFixes.hasPrepareIncomingFix("databasescript"));
     assertTrue(DxlImportFixes.hasPrepareIncomingFix("page"));
     assertTrue(DxlImportFixes.hasPrepareIncomingFix("subform"));
+    assertTrue(DxlImportFixes.hasPrepareIncomingFix("view"));
+    assertTrue(DxlImportFixes.hasPrepareIncomingFix("folder"));
   }
 
   @Test
@@ -160,6 +162,20 @@ class DxlImportFixesTest {
     String preparedDb = DxlImportFixes.prepareIncoming(null, "databasescript", dbScript);
     assertTrue(preparedDb.contains("Class ProbeDbClass"));
     assertFalse(preparedDb.contains("event='Collect'"));
+
+    String viewLs =
+        "<view name='ProbeViewLs'>"
+            + "<code event='queryopendocument'><lotusscript>Sub Queryopendocument(Source As Notesuiview, Continue As Variant)\n"
+            + "End Sub\n</lotusscript></code>"
+            + "<code event='weekly_data'><lotusscript>Function weekly_data As String\nEnd Function\n</lotusscript></code>"
+            + "<code event='Helper'><lotusscript>Sub Helper\nEnd Sub\n</lotusscript></code>"
+            + "<code event='Collect'><lotusscript>Class ProbeViewClass\nEnd Class\n</lotusscript></code>"
+            + "</view>";
+    String preparedView = DxlImportFixes.prepareIncoming(null, "view", viewLs);
+    assertTrue(preparedView.contains("Class ProbeViewClass"));
+    assertFalse(preparedView.contains("event='Collect'"));
+    assertTrue(preparedView.contains("event='queryopendocument'"));
+    assertTrue(preparedView.indexOf("event='Helper'") < preparedView.indexOf("event='weekly_data'"));
 
     assertEquals("keep", DxlImportFixes.prepareIncoming(null, "agent", "keep"));
   }

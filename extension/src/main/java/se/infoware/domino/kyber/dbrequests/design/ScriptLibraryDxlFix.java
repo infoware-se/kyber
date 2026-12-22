@@ -18,8 +18,8 @@ import java.util.regex.Pattern;
  * the Subs first, then the Functions, keeping relative order inside each group. Interleaved
  * Designer-saved notes stay as written. Built-in form and agent events stay in place.
  *
- * <p>The same layout is used by script libraries, agents, forms, subforms, pages, and database
- * script.
+ * <p>The same layout is used by script libraries, agents, forms, subforms, pages, views, folders,
+ * and database script.
  */
 final class ScriptLibraryDxlFix {
 
@@ -39,7 +39,8 @@ final class ScriptLibraryDxlFix {
   private static final Pattern REM_START = Pattern.compile("(?i)^\\s*%REM\\b");
   private static final Pattern REM_END = Pattern.compile("(?i)^\\s*%END\\s+REM\\b");
   private static final Pattern ROOT_OPEN =
-      Pattern.compile("(?is)<(scriptlibrary|agent|form|subform|page|databasescript)\\b[^>]*>");
+      Pattern.compile(
+          "(?is)<(scriptlibrary|agent|form|subform|page|view|folder|databasescript)\\b[^>]*>");
   private static final Set<String> RESERVED_EVENTS =
       Set.of(
           "options",
@@ -61,8 +62,16 @@ final class ScriptLibraryDxlFix {
           "postdragdrop",
           "queryaddtofolder",
           "queryentryresize",
+          "postentryresize",
           "webqueryopen",
-          "webquerysave");
+          "webquerysave",
+          "queryopendocument",
+          "postopendocument",
+          "regiondoubleclick",
+          "inviewedit",
+          "onblur",
+          "onfocus",
+          "onselect");
 
   private ScriptLibraryDxlFix() {}
 

@@ -50,7 +50,8 @@
     library under the consumer name fails that element and leaves the consumer in place.
     PUT of a LotusScript class as its own code event stores that class in declarations.
     PUT of Functions followed by a Sub stores the Sub first. The same layout is stored on
-    LotusScript agents, forms, and database script. POST /compile names a missing Use.
+    LotusScript agents, forms, views, folders, and database script. POST /compile names a missing Use
+    on a script library and on a LotusScript web service provider.
     /database/category on a disposable NSF, /database/fromTemplate (+ inherit when possible)
   - after that, DELETE each smoked element and the Hello World document, then create the
     design again so kybertest.nsf still holds it. -SkipDelete leaves everything in place.
@@ -106,6 +107,39 @@ function Fail([string]$Msg) {
 }
 
 function Ok([string]$Msg) { Write-Host "OK  $Msg" -ForegroundColor Green }
+
+function Add-ProviderMissingUse([string]$Dxl, [string]$Module) {
+  $pattern = "(?s)(<item name='\`$AssistAction' sign='true'>\s*<rawitemdata type='10'>\s*)([^<]+)(</rawitemdata>)"
+  $m = [regex]::Match($Dxl, $pattern)
+  if (-not $m.Success) { Fail "provider DXL missing `$AssistAction" }
+  $enc = [Text.Encoding]::GetEncoding(28591)
+  $bytes = [Convert]::FromBase64String(($m.Groups[2].Value -replace '\s', ''))
+  $text = $enc.GetString($bytes)
+  $needle = "Option Public`n"
+  $idx = $text.IndexOf($needle)
+  if ($idx -lt 0) {
+    $needle = "Option Public`r`n"
+    $idx = $text.IndexOf($needle)
+  }
+  if ($idx -lt 0) { Fail "provider `$AssistAction missing Option Public" }
+  $insert = if ($needle.EndsWith("`r`n")) { "Use `"$Module`"`r`n" } else { "Use `"$Module`"`n" }
+  $patched = $enc.GetBytes($text.Insert($idx + $needle.Length, $insert))
+  $delta = $patched.Length - $bytes.Length
+  [BitConverter]::GetBytes([uint32]([BitConverter]::ToUInt32($patched, 4) + $delta)).CopyTo($patched, 4)
+  [BitConverter]::GetBytes([uint32]([BitConverter]::ToUInt32($patched, 10) + $delta)).CopyTo($patched, 10)
+  $patchedText = $enc.GetString($patched)
+  $hm = [regex]::Match($patchedText, '\(Options\):0:(\d+)')
+  if ($hm.Success) {
+    $newLen = [string]([int]$hm.Groups[1].Value + $delta)
+    if ($newLen.Length -ne $hm.Groups[1].Length) {
+      Fail "provider Options length width changed"
+    }
+    $patchedText = $patchedText.Remove($hm.Groups[1].Index, $hm.Groups[1].Length).Insert($hm.Groups[1].Index, $newLen)
+    $patched = $enc.GetBytes($patchedText)
+  }
+  $b64 = [Convert]::ToBase64String($patched)
+  return $Dxl.Substring(0, $m.Groups[2].Index) + $b64 + $Dxl.Substring($m.Groups[2].Index + $m.Groups[2].Length)
+}
 
 function Assert-NoteId([string]$Label, $Value) {
   if ([string]$Value -notmatch '^[0-9a-f]{1,8}$') { Fail "$Label noteId '$Value'" }
@@ -2106,6 +2140,63 @@ if ($formEvents -notmatch "queryopen" -or $formEvents -notmatch "Helper,weekly_d
 $code = Invoke-Design DELETE (Design-Url "forms/SmokeFormLayout") -OutFile $out
 Assert-Code "DELETE /forms/SmokeFormLayout" $code @("200")
 
+$viewLayoutDxl = @"
+<?xml version='1.0' encoding='utf-8'?>
+<view name='SmokeViewLayout' xmlns='http://www.lotus.com/dxl' version='14.5'>
+<code event='options'><lotusscript>Option Public
+Option Declare
+</lotusscript></code>
+<code event='declarations'><lotusscript>Dim SmokeViewFlag As Integer
+</lotusscript></code>
+<code event='initialize'><lotusscript>Sub Initialize
+End Sub
+</lotusscript></code>
+<code event='weekly_data'><lotusscript>Function weekly_data As String
+  weekly_data = "w"
+End Function
+</lotusscript></code>
+<code event='Helper'><lotusscript>Sub Helper
+End Sub
+</lotusscript></code>
+<code event='Collect'><lotusscript>Class SmokeViewClass
+  Public Sub Collect
+  End Sub
+End Class
+</lotusscript></code>
+<column sort='ascending'><columnheader title='#'/><code event='value'><formula>@DocNumber</formula></code></column>
+</view>
+"@
+$viewLayoutFile = Join-Path $env:TEMP "smoke-view-layout.dxl"
+[IO.File]::WriteAllText($viewLayoutFile, $viewLayoutDxl)
+$code = Invoke-Design POST (Design-Url "views") -BodyFile $viewLayoutFile -ContentType "text/xml" -OutFile $out
+Assert-Code "POST /views SmokeViewLayout" $code @("200", "201")
+$code = Invoke-Design GET (Design-Url "views/SmokeViewLayout") -OutFile $out
+Assert-Code "GET /views/SmokeViewLayout" $code @("200")
+$viewGot = [string]((Get-ResponseText | ConvertFrom-Json).dxl)
+Assert-ClassInDeclarations "SmokeViewLayout" $viewGot "SmokeViewClass"
+$viewEvents = (Get-DxlEvents $viewGot) -join ","
+if ($viewEvents -notmatch "Helper,weekly_data") {
+  Fail "SmokeViewLayout event order '$viewEvents'"
+}
+$code = Invoke-Design DELETE (Design-Url "views/SmokeViewLayout") -OutFile $out
+Assert-Code "DELETE /views/SmokeViewLayout" $code @("200")
+
+$folderLayoutDxl = $viewLayoutDxl -replace "<view name='SmokeViewLayout'", "<folder name='SmokeFolderLayout'" -replace "</view>", "</folder>"
+$folderLayoutFile = Join-Path $env:TEMP "smoke-folder-layout.dxl"
+[IO.File]::WriteAllText($folderLayoutFile, $folderLayoutDxl)
+$code = Invoke-Design POST (Design-Url "folders") -BodyFile $folderLayoutFile -ContentType "text/xml" -OutFile $out
+Assert-Code "POST /folders SmokeFolderLayout" $code @("200", "201")
+$code = Invoke-Design GET (Design-Url "folders/SmokeFolderLayout") -OutFile $out
+Assert-Code "GET /folders/SmokeFolderLayout" $code @("200")
+$folderGot = [string]((Get-ResponseText | ConvertFrom-Json).dxl)
+Assert-ClassInDeclarations "SmokeFolderLayout" $folderGot "SmokeViewClass"
+$folderEvents = (Get-DxlEvents $folderGot) -join ","
+if ($folderEvents -notmatch "Helper,weekly_data") {
+  Fail "SmokeFolderLayout event order '$folderEvents'"
+}
+$code = Invoke-Design DELETE (Design-Url "folders/SmokeFolderLayout") -OutFile $out
+Assert-Code "DELETE /folders/SmokeFolderLayout" $code @("200")
+
 $code = Invoke-Design GET (Design-Url "databasescript") -OutFile $out
 $dbScriptExisted = $code -eq "200"
 $dbRestore = $null
@@ -2202,6 +2293,39 @@ Assert-Code "POST /compile after missing Use cleanup" $code @("200")
 $cleaned = Get-ResponseText | ConvertFrom-Json
 if (-not [bool]$cleaned.success) {
   Fail "POST /compile after missing Use cleanup success=false: $(Get-ResponseText)"
+}
+
+$code = Invoke-Design GET (Design-Url "webservices/SmokeWebService") -OutFile $out
+Assert-Code "GET /webservices/SmokeWebService before provider missing Use" $code @("200")
+$providerOrig = [string]((Get-ResponseText | ConvertFrom-Json).dxl)
+$providerOrigFile = Join-Path $env:TEMP "smoke-webservice-orig.dxl"
+[IO.File]::WriteAllText($providerOrigFile, $providerOrig)
+$providerPatched = Add-ProviderMissingUse $providerOrig "NoSuchProviderLib"
+$providerPatchFile = Join-Path $env:TEMP "smoke-webservice-missing-use.dxl"
+[IO.File]::WriteAllText($providerPatchFile, $providerPatched)
+$code = Invoke-Design PUT (Design-Url "webservices/SmokeWebService") -BodyFile $providerPatchFile -ContentType "text/xml" -OutFile $out
+Assert-Code "PUT /webservices/SmokeWebService missing Use" $code @("200")
+$code = Invoke-Design POST (Design-Url "compile") -OutFile $out
+Assert-Code "POST /compile provider missing Use" $code @("200")
+$providerCompiled = Get-ResponseText | ConvertFrom-Json
+$providerRows = @($providerCompiled.errors | Where-Object { $_.type -eq "webservice" -and $_.name -eq "SmokeWebService" })
+$providerMsg = if ($providerRows.Count -ge 1) { [string]$providerRows[0].message } else { "" }
+$code = Invoke-Design PUT (Design-Url "webservices/SmokeWebService") -BodyFile $providerOrigFile -ContentType "text/xml" -OutFile $out
+Assert-Code "PUT /webservices/SmokeWebService restore after missing Use" $code @("200")
+$code = Invoke-Design POST (Design-Url "compile") -OutFile $out
+Assert-Code "POST /compile after provider missing Use restore" $code @("200")
+$providerCleaned = Get-ResponseText | ConvertFrom-Json
+if ([bool]$providerCompiled.success) {
+  Fail "POST /compile provider missing Use success=true"
+}
+if ($providerRows.Count -lt 1) {
+  Fail "POST /compile missing SmokeWebService error"
+}
+if ($providerMsg -notmatch "NoSuchProviderLib") {
+  Fail "POST /compile provider missing Use message '$providerMsg'"
+}
+if (-not [bool]$providerCleaned.success) {
+  Fail "POST /compile after provider missing Use restore success=false: $(Get-ResponseText)"
 }
 Ok "lookup webserviceconsumer+webservice; scriptlibrary name collision 409"
 

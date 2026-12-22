@@ -7,10 +7,13 @@ import com.hcl.domino.design.ScriptLibrary;
 import com.hcl.domino.dxl.DxlExporter;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -33,6 +36,9 @@ final class DesignLotusScriptCompile {
       Pattern.compile("(?im)^\\s*Use\\s+(?:\"([^\"]+)\"|&quot;(.+?)&quot;)");
   private static final Pattern USELSX_STMT =
       Pattern.compile("(?im)^\\s*UseLSX\\s+(?:\"([^\"]+)\"|&quot;(.+?)&quot;)");
+  /** Provider LotusScript lives in {@code $AssistAction} as base64 {@code rawitemdata}. */
+  private static final Pattern RAW_ITEM =
+      Pattern.compile("(?is)<rawitemdata\\b[^>]*>(.*?)</rawitemdata>");
 
   private DesignLotusScriptCompile() {}
 
@@ -196,18 +202,44 @@ final class DesignLotusScriptCompile {
   }
 
   private static List<String> matchModules(Pattern pattern, String dxl) {
-    List<String> out = new ArrayList<>();
+    LinkedHashSet<String> out = new LinkedHashSet<>();
     if (dxl == null || dxl.isBlank()) {
-      return out;
+      return new ArrayList<>();
     }
-    Matcher m = pattern.matcher(dxl);
+    collectModules(pattern, dxl, out);
+    Matcher raw = RAW_ITEM.matcher(dxl);
+    while (raw.find()) {
+      String decoded = decodeRawItem(raw.group(1));
+      if (decoded != null) {
+        collectModules(pattern, decoded, out);
+      }
+    }
+    return new ArrayList<>(out);
+  }
+
+  private static void collectModules(Pattern pattern, String source, Set<String> out) {
+    Matcher m = pattern.matcher(source);
     while (m.find()) {
       String dep = m.group(1) != null ? m.group(1) : m.group(2);
       if (dep != null && !dep.isBlank()) {
         out.add(dep.trim());
       }
     }
-    return out;
+  }
+
+  private static String decodeRawItem(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    String b64 = raw.replaceAll("\\s+", "");
+    if (b64.isEmpty()) {
+      return null;
+    }
+    try {
+      return new String(Base64.getDecoder().decode(b64), StandardCharsets.ISO_8859_1);
+    } catch (IllegalArgumentException ignored) {
+      return null;
+    }
   }
 
   /** Kahn-style topo sort; leftover nodes (cycles) appended in name order. */
@@ -488,7 +520,8 @@ final class DesignLotusScriptCompile {
 
   /**
    * Designer reports {@code Error loading USE or USELSX module: LogHandler}. Domino compile often
-   * returns only {@code LotusScript Error - Syntax Error. (error code: 0x2f13)}.
+   * returns only {@code LotusScript Error - Syntax Error. (error code: 0x2f13)}. Provider {@code Use}
+   * lines are read from decoded {@code $AssistAction} {@code rawitemdata}.
    */
   static String missingUseMessage(Database db, Document doc) {
     if (db == null || doc == null) {

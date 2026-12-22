@@ -53,10 +53,26 @@ final class DxlImportFixes {
     prepare.put("view_readers", Set.of("view", "folder"));
     prepare.put(
         "scriptlibrary_class_declarations",
-        Set.of("scriptlibrary", "agent", "form", "page", "subform", "databasescript"));
+        Set.of(
+            "scriptlibrary",
+            "agent",
+            "form",
+            "page",
+            "subform",
+            "view",
+            "folder",
+            "databasescript"));
     prepare.put(
         "scriptlibrary_sub_function_order",
-        Set.of("scriptlibrary", "agent", "form", "page", "subform", "databasescript"));
+        Set.of(
+            "scriptlibrary",
+            "agent",
+            "form",
+            "page",
+            "subform",
+            "view",
+            "folder",
+            "databasescript"));
     PREPARE_INCOMING_FIXES = Map.copyOf(prepare);
 
     Map<String, Set<String>> batch = new LinkedHashMap<>();
@@ -80,7 +96,8 @@ final class DxlImportFixes {
     String t = type == null ? "" : DesignBulkTypes.normalize(type);
     return switch (t) {
       case "frameset" -> FramesetDxlFix.prepareIncomingDxl(dxl);
-      case "view", "folder" -> ViewDxlFix.prepareIncomingDxl(db, dxl);
+      case "view", "folder" ->
+          ScriptLibraryDxlFix.prepareIncomingDxl(ViewDxlFix.prepareIncomingDxl(db, dxl));
       case "form", "page", "subform" ->
           ScriptLibraryDxlFix.prepareIncomingDxl(
               PictureDxlFix.prepareIncomingDxl(

@@ -172,6 +172,45 @@ class ScriptLibraryDxlFixTest {
   }
 
   @Test
+  void storesViewSubsBeforeFunctionsAndKeepsQueryopendocument() {
+    String in =
+        "<view name='ProbeViewLs'>"
+            + "<code event='options'><lotusscript>Option Public\n</lotusscript></code>"
+            + "<code event='declarations'><lotusscript>Dim Flag As Integer\n</lotusscript></code>"
+            + "<code event='queryopendocument'><lotusscript>Sub Queryopendocument(Source As Notesuiview, Continue As Variant)\n"
+            + "End Sub\n</lotusscript></code>"
+            + "<code event='weekly_data'><lotusscript>Function weekly_data As String\n"
+            + "  weekly_data = \"w\"\nEnd Function\n</lotusscript></code>"
+            + "<code event='Helper'><lotusscript>Sub Helper\nEnd Sub\n</lotusscript></code>"
+            + "<code event='Collect'><lotusscript>Class ProbeViewClass\n"
+            + "  Public Sub Collect\n  End Sub\nEnd Class\n</lotusscript></code>"
+            + "</view>";
+    String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
+    assertTrue(declarations(out).contains("Class ProbeViewClass"));
+    assertFalse(out.contains("event='Collect'"));
+    assertEquals("options,declarations,queryopendocument,Helper,weekly_data", events(out));
+  }
+
+  @Test
+  void storesFolderSubsBeforeFunctionsAndMovesClass() {
+    String in =
+        "<folder name='ProbeFolderLs'>"
+            + "<code event='options'><lotusscript>Option Public\n</lotusscript></code>"
+            + "<code event='declarations'><lotusscript>Dim Flag As Integer\n</lotusscript></code>"
+            + "<code event='initialize'><lotusscript>Sub Initialize\nEnd Sub\n</lotusscript></code>"
+            + "<code event='weekly_data'><lotusscript>Function weekly_data As String\n"
+            + "  weekly_data = \"w\"\nEnd Function\n</lotusscript></code>"
+            + "<code event='Helper'><lotusscript>Sub Helper\nEnd Sub\n</lotusscript></code>"
+            + "<code event='Collect'><lotusscript>Class ProbeFolderClass\n"
+            + "  Public Sub Collect\n  End Sub\nEnd Class\n</lotusscript></code>"
+            + "</folder>";
+    String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
+    assertTrue(declarations(out).contains("Class ProbeFolderClass"));
+    assertFalse(out.contains("event='Collect'"));
+    assertEquals("options,declarations,initialize,Helper,weekly_data", events(out));
+  }
+
+  @Test
   void movesDatabaseScriptClassAndReordersSubs() {
     String in =
         "<databasescript>"
