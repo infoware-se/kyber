@@ -270,6 +270,12 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
 
+**Shipped in 0.26.34**
+
+1. A LotusScript class written as its own `<code event>` is stored in `declarations` on script libraries, agents, forms, pages, subforms, and database script.
+2. When incoming DXL lists user Functions and then user Subs, those Subs are stored first. Interleaved Designer-saved notes stay as written. Built-in events such as form `queryopen` stay in place.
+3. `POST /compile` still fails a missing `Use` / `UseLSX` module, and the error row names the module.
+
 **Shipped in 0.26.33**
 
 1. LotusScript web service consumers and providers compile after create/update/import and in `POST /compile` as `webserviceconsumer` / `webservice`. Java web services stay uncompiled. `compileAll` retries script libraries after consumers and providers. ROUND_TRIP strips provider `$AssistVersion`.
