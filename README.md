@@ -10,7 +10,7 @@ Kyber runs as a JAR inside HCL Domino REST API (KEEP / DRAPI). It is an Infoware
 
 | | |
 |--|--|
-| **Version** | 0.26.34 |
+| **Version** | 0.26.35 |
 | **API** | `/api/kyber-v1` |
 | **JAR** | `infoware-kyber.jar` |
 | **Catalog** | OpenAPI version id `kyber` (the Admin UI card) |
@@ -269,6 +269,11 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 ## Improvements
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
+
+**Shipped in 0.26.35**
+
+1. A LotusScript class written as its own `<code event>` is stored in `declarations` on views and folders. When incoming DXL lists user Functions and then user Subs, those Subs are stored first. Built-in view events such as `queryopendocument` stay in place.
+2. `POST /compile` names a missing `Use` / `UseLSX` module on a LotusScript web service provider. Provider `Use` lines are read from decoded `$AssistAction` source.
 
 **Shipped in 0.26.34**
 
