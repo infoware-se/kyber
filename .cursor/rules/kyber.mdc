@@ -8,7 +8,7 @@ alwaysApply: true
 Follow `CODING_STANDARDS.md`, `AGENTS.md`, `CONTRIBUTING.md`, and `SECURITY.md`.
 
 - Write comments, commits, and docs in English.
-- Apply the seven headings in `CODING_STANDARDS.md`. Match existing Kyber Java: 4-space indent, focused change, `KyberLog`.
+- Apply the seven headings in `CODING_STANDARDS.md`. Match existing Kyber Java: 2-space indent, focused change, `KyberLog`.
 - Install the JAR only under `%DRAPI_HOME%\libs\infoware-kyber.jar`.
 - Do not PUT design onto live `ias.nsf` or `ias_servers.nsf`.
 - Do not print `.env` passwords, REST tokens, or other secrets.

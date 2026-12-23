@@ -8,14 +8,14 @@ Comments, commit messages, and documentation are English.
 
 **Now**
 
-- Match the surrounding file. Kyber Java uses 4-space indent and wraps near 100 columns where the file already wraps.
+- Match the surrounding file. Kyber Java uses 2-space indent and wraps near 100 columns where the file already wraps.
 - Use descriptive names, braces on the same line as the declaration, and explicit imports.
 - Keep a change focused. Leave untouched files alone.
-- Do not reformat the tree to 2-space Google layout unless that reformat is its own change.
+- Do not reformat the whole tree unless that reformat is its own change.
 
 **Goal**
 
-- Run Google Java Format in CI after an agreed tree-wide format, if Infoware adopts 2-space indent.
+- Run Google Java Format in CI after a tree-wide format check confirms the current 2-space layout.
 
 Reference: [Google Java Style Guide](https://google.github.io/styleguide/javaguide.html)
 
@@ -83,7 +83,8 @@ Reference: [OWASP](https://owasp.org/)
 
 **Now**
 
-- CI `verify` checks version sync. CI `unit-hosted` runs Domino-free DXL tests.
+- CI `verify` checks version sync. CI `unit-hosted` runs Domino-free DXL tests. CodeQL scans `java-kotlin` and `actions`.
+- `main` requires a pull request and green `verify`, `unit-hosted`, `Analyze (java-kotlin)`, and `Analyze (actions)`. Approving reviews are not required. `enforce_admins` is on.
 - Full unit tests need `DRAPI_HOME`.
 - Live behaviour is proved with `tools/smoke-kyber-api.ps1`. Release uses `tools/release-gate.ps1`.
 - A confirmed DXL gap gets a fixer, a catalog row in `docs/dxl-roundtrip-fixes.md`, and a unit test.
@@ -91,7 +92,7 @@ Reference: [OWASP](https://owasp.org/)
 
 **Goal**
 
-- SonarQube, CodeQL, JaCoCo, and a numeric coverage bar become merge requirements only after Infoware runs those tools on this repo.
+- SonarQube, JaCoCo, and a numeric coverage bar become merge requirements after Infoware runs those tools on this repo.
 
 ## 7. HCL Domino — how code fits the platform
 
