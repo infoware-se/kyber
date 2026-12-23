@@ -10,7 +10,7 @@ Kyber runs as a JAR inside HCL Domino REST API (KEEP / DRAPI). It is an Infoware
 
 | | |
 |--|--|
-| **Version** | 0.26.37 |
+| **Version** | 0.26.38 |
 | **API** | `/api/kyber-v1` |
 | **JAR** | `infoware-kyber.jar` |
 | **Catalog** | OpenAPI version id `kyber` (the Admin UI card) |
@@ -270,6 +270,13 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 ## Improvements
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
+
+**Shipped in 0.26.38**
+
+1. `PUT /upsert?type=acl` requires Manager. A Designer can still upsert other design notes.
+2. `GET` and `DELETE /webcontent` refuse a name under `WEB-INF`. Those project files stay on `/xpagesresources`.
+3. A typed write compiles LotusScript on the written note when the DXL carries it. That covers forms, pages, subforms, views, folders, outlines, shared fields, shared columns, shared actions, and the database script. Framesets stay as they are, because a per-note compile rebuilds `$FrameSet`.
+4. `DELETE /database` needs Manager on the NSF and the server privilege Create databases & templates.
 
 **Shipped in 0.26.37**
 
