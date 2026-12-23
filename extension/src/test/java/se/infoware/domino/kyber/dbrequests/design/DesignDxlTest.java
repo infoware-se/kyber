@@ -44,6 +44,17 @@ class DesignDxlTest {
     assertFalse(acl.containsKey("noteId"));
     assertFalse(acl.containsKey("unid"));
     assertFalse(acl.containsKey("name"));
+    var singleton =
+        DesignElementExport.exportedDbIcon(
+            "<imageresource name='$DBIcon'><noteinfo noteid='10' unid='AABBCCDDEEFF00112233445566778899'/><png>aa</png></imageresource>",
+            false);
+    assertFalse(singleton.containsKey("clone"));
+    var extra =
+        DesignElementExport.exportedDbIcon(
+            "<imageresource name='$DBIcon'><noteinfo noteid='11' unid='BBCCDDEEFF00112233445566778899AA'/><png>bb</png></imageresource>",
+            true);
+    assertEquals(Boolean.TRUE, extra.getBoolean("clone"));
+    assertEquals("dbicon", extra.getString("type"));
   }
 
   @Test

@@ -117,7 +117,7 @@ final class DesignElementExport {
         trackUnid(exportedUnids, icon.get().getDocument());
         String dxl = exporter.exportDocument(icon.get().getDocument());
         if (dxl != null && !dxl.isBlank()) {
-          elements.add(exportedElement("dbicon", DesignElementLookup.DBICON_NAME, dxl));
+          elements.add(exportedDbIcon(dxl, false));
         }
       }
     } catch (RuntimeException ignored) {
@@ -227,7 +227,7 @@ final class DesignElementExport {
           db.getDesign().getImageResource(DesignElementLookup.DBICON_NAME);
       if (icon.isPresent()) {
         trackUnid(seenUnids, icon.get().getDocument());
-        elements.add(keyElement("dbicon", DesignElementLookup.DBICON_NAME));
+        elements.add(dbIconKey(false));
       }
     } catch (RuntimeException ignored) {
       // continue
@@ -327,7 +327,7 @@ final class DesignElementExport {
       trackUnid(seenUnids, el.getDocument());
       if (skipDbIconImage(type, title)) {
         if (!alreadyExported) {
-          elements.add(keyElement("dbicon", DesignElementLookup.DBICON_NAME));
+          elements.add(dbIconKey(hasDbIcon(elements)));
         }
         continue;
       }
@@ -396,6 +396,39 @@ final class DesignElementExport {
       row.put("unid", unid);
     }
     return row.put("dxl", dxl);
+  }
+
+  /**
+   * Singleton {@code $DBIcon} or an extra clone. Extra clones set {@code clone=true} so a later
+   * chunked {@code PUT /import} can stage them without treating a lone singleton update as a clone.
+   */
+  static JsonObject exportedDbIcon(String dxl, boolean clone) {
+    JsonObject row = exportedElement("dbicon", DesignElementLookup.DBICON_NAME, dxl);
+    if (clone) {
+      row.put("clone", true);
+    }
+    return row;
+  }
+
+  static JsonObject dbIconKey(boolean clone) {
+    JsonObject row = keyElement("dbicon", DesignElementLookup.DBICON_NAME);
+    if (clone) {
+      row.put("clone", true);
+    }
+    return row;
+  }
+
+  static boolean hasDbIcon(JsonArray elements) {
+    if (elements == null) {
+      return false;
+    }
+    for (int i = 0; i < elements.size(); i++) {
+      JsonObject row = elements.getJsonObject(i);
+      if (row != null && "dbicon".equals(row.getString("type"))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static void exportLaunchSettings(
@@ -526,7 +559,7 @@ final class DesignElementExport {
       return;
     }
     trackUnid(exportedUnids, doc);
-    elements.add(exportedElement("dbicon", DesignElementLookup.DBICON_NAME, dxl));
+    elements.add(exportedDbIcon(dxl, hasDbIcon(elements)));
   }
 
   /**
@@ -730,6 +763,9 @@ final class DesignElementExport {
         String noteId = NoteIds.fromDxl(dxl);
         if (noteId != null) {
           roundTrip.put("noteId", noteId);
+        }
+        if ("dbicon".equals(roundTrip.getString("type")) && hasDbIcon(elements)) {
+          roundTrip.put("clone", true);
         }
         roundTrip.put("dxl", dxl);
         elements.add(roundTrip);

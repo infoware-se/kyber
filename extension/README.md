@@ -500,7 +500,7 @@ Always present with the NSF — update only.
 
 ### Database icon (`$DBIcon`)
 
-Always present with the NSF — update only. Not listed under `/images`. `GET /export` carries the singleton and any extra `$DBIcon` clones as type `dbicon`. `PUT /import` of several `type=dbicon` notes keeps those clones. Image-typed helpers still refuse `$DBIcon`. `PUT /import` that creates an NSF writes the embedded 64×64 Kyber icon unless the payload already has a `dbicon`. Design refresh is allowed to replace it.
+Always present with the NSF — update only. Not listed under `/images`. `GET /export` carries the singleton and any extra `$DBIcon` clones as type `dbicon`. Extra clones set `clone=true`. `PUT /import` of several `type=dbicon` notes keeps those clones, including when a later chunk carries only a `clone=true` row. A lone `type=dbicon` without that flag updates the singleton. Image-typed helpers still refuse `$DBIcon`. `PUT /import` that creates an NSF writes the embedded 64×64 Kyber icon unless the payload already has a `dbicon`. Design refresh is allowed to replace it.
 
 | Method | Path |
 |--------|------|

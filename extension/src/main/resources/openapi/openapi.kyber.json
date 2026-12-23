@@ -767,7 +767,7 @@
     },
     "/export": {
       "summary": "Design export",
-      "description": "Design export of a database that already exists. Returns nsfPath, replicaId, elements with type, name, noteId, and dxl, and skipped for notes that were not exported. Each skipped row always has type and message; name is set when known. That shape is stable for clients. Query keysOnly=true returns type and name without DXL. Workspace launch settings export as type launchsettings.",
+      "description": "Design export of a database that already exists. Returns nsfPath, replicaId, elements with type, name, noteId, dxl, and clone on extra $DBIcon rows, and skipped for notes that were not exported. Each skipped row always has type and message; name is set when known. That shape is stable for clients. Query keysOnly=true returns type and name without DXL. Workspace launch settings export as type launchsettings.",
       "parameters": [
         {
           "name": "nsfPath",
@@ -841,6 +841,10 @@
                           "dxl": {
                             "type": "string",
                             "description": "DXL stored on the note."
+                          },
+                          "clone": {
+                            "type": "boolean",
+                            "description": "True on extra $DBIcon clones. PUT /import stages those rows even when they are the only dbicon in the chunk. The singleton omits this field."
                           }
                         },
                         "required": [
@@ -985,6 +989,10 @@
                         "dxl": {
                           "type": "string",
                           "description": "Required unless delete=true"
+                        },
+                        "clone": {
+                          "type": "boolean",
+                          "description": "When true on type=dbicon, keep this extra $DBIcon clone instead of updating the singleton."
                         }
                       }
                     }
