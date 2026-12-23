@@ -30,6 +30,10 @@ final class DesignCopyRename {
     }
     String from = name.trim();
     String dest = toName.trim();
+    if ("image".equals(t)) {
+      DesignElementLookup.normalizeImageNameCheck(from);
+      DesignElementLookup.normalizeImageNameCheck(dest);
+    }
     String dxl =
         DesignElementLookup.exportDxl(sourceDb, t, from)
             .orElseThrow(
@@ -69,6 +73,10 @@ final class DesignCopyRename {
     String dest = newName.trim();
     if (from.equalsIgnoreCase(dest)) {
       throw new KeepExceptionWrongDataRequest("newName must differ from name");
+    }
+    if ("image".equals(t)) {
+      DesignElementLookup.normalizeImageNameCheck(from);
+      DesignElementLookup.normalizeImageNameCheck(dest);
     }
     DesignCrud.notFoundIfMissing(db, t, from);
     DesignCrud.conflictIfExists(db, t, dest);

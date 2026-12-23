@@ -7,6 +7,7 @@ import com.hcl.domino.keep.exceptions.KeepExceptionWrongDataRequest;
 import com.hcl.domino.keep.security.acl.MinimumAcl;
 import com.hcl.domino.security.AclLevel;
 import io.vertx.core.json.JsonObject;
+import java.util.Set;
 
 /** POST /copy?nsfPath=&type=&name=&toName=&toNsfPath= */
 @MinimumAcl(AclLevel.DESIGNER)
@@ -29,7 +30,8 @@ public class CopyDesign extends KyberRequest {
     String toNsf = in.getString("toNsfPath");
     Database target = source;
     if (toNsf != null && !toNsf.isBlank() && !toNsf.trim().equalsIgnoreCase(in.getString("nsfPath"))) {
-      target = session.getDatabaseDomino(toNsf.trim());
+      target =
+          session.getDatabaseDomino(toNsf.trim(), AclLevel.DESIGNER, Set.of(), Set.of());
       DesignCatalog.require(target);
     }
     request.emit(

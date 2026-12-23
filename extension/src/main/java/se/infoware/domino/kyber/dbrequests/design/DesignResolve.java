@@ -152,10 +152,16 @@ final class DesignResolve {
       type = classifyWithFallback(db, doc, name, flags, flagsExt);
     }
     String resolvedName = DesignDxl.designName(dxl);
+    if (resolvedName == null || resolvedName.isBlank()) {
+      resolvedName = name;
+    }
+    if ("image".equals(type) && DesignElementLookup.isDbIconName(resolvedName)) {
+      type = "dbicon";
+    }
     JsonObject out =
         new JsonObject()
             .put("type", type)
-            .put("name", resolvedName != null ? resolvedName : name);
+            .put("name", resolvedName);
     String noteId = NoteIds.of(doc);
     if (noteId != null) {
       out.put("noteId", noteId);

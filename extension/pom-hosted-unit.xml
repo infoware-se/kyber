@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Hosted CI unit path: compile/run Domino-free (or JNX-only) DXL fix tests without HCL KEEP JARs.
-  keep-* stays proprietary; jnx-api is on Maven Central.
+  Hosted CI unit path: compile and run the Domino-free suite without proprietary KEEP jars.
+  JNX API and Vert.x are on Maven Central. KEEP types used at compile time come from
+  src/hosted-stubs. The full suite with real KEEP jars remains tools/run-unit-tests.ps1.
 
   Usage:
     mvn -f extension/pom-hosted-unit.xml test
@@ -14,11 +15,13 @@
   <artifactId>infoware-kyber-hosted-unit</artifactId>
   <version>0.26.38</version>
   <packaging>jar</packaging>
-  <name>Kyber hosted-unit (DXL fixes without KEEP)</name>
+  <name>Kyber hosted-unit (Domino-free tests without KEEP jars)</name>
 
   <properties>
     <java.version>21</java.version>
+    <keep.version>1.50.2</keep.version>
     <domino.jnx.version>1.53.3</domino.jnx.version>
+    <vertx.version>4.5.32</vertx.version>
     <maven.compiler.plugin.version>3.13.0</maven.compiler.plugin.version>
     <maven.surefire.plugin.version>3.2.5</maven.surefire.plugin.version>
     <junit.version>5.11.4</junit.version>
@@ -32,64 +35,79 @@
       <version>${junit.version}</version>
       <scope>test</scope>
     </dependency>
-    <!-- ViewDxlFix.roleNames uses Database/Acl; API jar is Apache-2.0 on Central. -->
     <dependency>
       <groupId>com.hcl.domino</groupId>
       <artifactId>domino-jnx-api-r145</artifactId>
       <version>${domino.jnx.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.vertx</groupId>
+      <artifactId>vertx-core</artifactId>
+      <version>${vertx.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.vertx</groupId>
+      <artifactId>vertx-web</artifactId>
+      <version>${vertx.version}</version>
     </dependency>
   </dependencies>
 
   <build>
     <sourceDirectory>src/main/java</sourceDirectory>
     <testSourceDirectory>src/test/java</testSourceDirectory>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>true</filtering>
+        <includes>
+          <include>kyber.properties</include>
+        </includes>
+      </resource>
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>false</filtering>
+        <excludes>
+          <exclude>kyber.properties</exclude>
+        </excludes>
+      </resource>
+    </resources>
+    <testResources>
+      <testResource>
+        <directory>src/test/resources</directory>
+      </testResource>
+    </testResources>
     <plugins>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>build-helper-maven-plugin</artifactId>
+        <version>3.6.0</version>
+        <executions>
+          <execution>
+            <id>add-hosted-stubs</id>
+            <phase>generate-sources</phase>
+            <goals>
+              <goal>add-source</goal>
+            </goals>
+            <configuration>
+              <sources>
+                <source>src/hosted-stubs/java</source>
+              </sources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
         <version>${maven.compiler.plugin.version}</version>
         <configuration>
           <release>${java.version}</release>
-          <includes>
-            <include>**/ViewDxlFix.java</include>
-            <include>**/FormulaDxlFix.java</include>
-            <include>**/TableDxlFix.java</include>
-            <include>**/PictureDxlFix.java</include>
-            <include>**/ScriptLibraryDxlFix.java</include>
-            <include>**/HideClient.java</include>
-            <include>**/FramesetDxlFix.java</include>
-            <include>**/NoteIds.java</include>
-            <include>**/DxlExportOptions.java</include>
-            <!-- ViewDxlFix logs via KyberLog; stub-free when only that class is compiled. -->
-            <include>**/KyberLog.java</include>
-          </includes>
-          <testIncludes>
-            <include>**/ViewDxlFixTest.java</include>
-            <include>**/FormulaDxlFixTest.java</include>
-            <include>**/TableDxlFixTest.java</include>
-            <include>**/PictureDxlFixTest.java</include>
-            <include>**/ScriptLibraryDxlFixTest.java</include>
-            <include>**/HideClientTest.java</include>
-            <include>**/FramesetDxlFixTest.java</include>
-          </testIncludes>
         </configuration>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <version>${maven.surefire.plugin.version}</version>
-        <configuration>
-          <includes>
-            <include>**/ViewDxlFixTest.java</include>
-            <include>**/FormulaDxlFixTest.java</include>
-            <include>**/TableDxlFixTest.java</include>
-            <include>**/PictureDxlFixTest.java</include>
-            <include>**/ScriptLibraryDxlFixTest.java</include>
-            <include>**/HideClientTest.java</include>
-            <include>**/FramesetDxlFixTest.java</include>
-          </includes>
-          <!-- KyberLog needs Database only for nsf(); provided by jnx-api. -->
-        </configuration>
       </plugin>
     </plugins>
   </build>

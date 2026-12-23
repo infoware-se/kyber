@@ -1,5 +1,6 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -219,7 +220,11 @@ class NsfCreatePolicyTest {
     assertTrue(ImportDesign.shouldApplyDefaultDbIcon(true, "Server!!kyber.nsf", forms));
     assertFalse(ImportDesign.shouldApplyDefaultDbIcon(false, "app.nsf", forms));
     assertFalse(ImportDesign.shouldApplyDefaultDbIcon(true, "app.nsf", ownIcon));
-    assertFalse(ImportDesign.shouldApplyDefaultDbIcon(true, "app.nsf", ownImage));
+    assertTrue(ImportDesign.shouldApplyDefaultDbIcon(true, "app.nsf", ownImage));
+    assertThrows(
+        KeepExceptionWrongDataRequest.class,
+        () -> ImportDesign.refuseImageDbIcon(ownImage.getJsonObject(0)));
+    assertDoesNotThrow(() -> ImportDesign.refuseImageDbIcon(ownIcon.getJsonObject(0)));
     assertFalse(
         DesignDefaults.countsAsStarter(
             new JsonObject().put("type", "image").put("name", "$DBIcon")));

@@ -110,6 +110,20 @@ final class DesignElementExport {
 
     exportLaunchSettings(elements, db, exporter, exportedUnids);
 
+    try {
+      Optional<? extends DesignElement> icon =
+          db.getDesign().getImageResource(DesignElementLookup.DBICON_NAME);
+      if (icon.isPresent()) {
+        trackUnid(exportedUnids, icon.get().getDocument());
+        String dxl = exporter.exportDocument(icon.get().getDocument());
+        if (dxl != null && !dxl.isBlank()) {
+          elements.add(exportedElement("dbicon", DesignElementLookup.DBICON_NAME, dxl));
+        }
+      }
+    } catch (RuntimeException ignored) {
+      // residual export can still pick the note up
+    }
+
     exportNamed(elements, "image", db.getDesign().getImageResources(), exporter, exportedUnids, skipped);
     exportNamed(elements, "fileresource", db.getDesign().getFileResources(), exporter, exportedUnids, skipped);
     exportNamed(elements, "stylesheet", db.getDesign().getStyleSheets(), exporter, exportedUnids, skipped);
@@ -208,6 +222,17 @@ final class DesignElementExport {
     }
     addLaunchSettingsKey(elements, db, seenUnids);
 
+    try {
+      Optional<? extends DesignElement> icon =
+          db.getDesign().getImageResource(DesignElementLookup.DBICON_NAME);
+      if (icon.isPresent()) {
+        trackUnid(seenUnids, icon.get().getDocument());
+        elements.add(keyElement("dbicon", DesignElementLookup.DBICON_NAME));
+      }
+    } catch (RuntimeException ignored) {
+      // continue
+    }
+
     for (SharedActions el : SharedActionsNotes.list(db)) {
       trackUnid(seenUnids, el.getDocument());
       elements.add(keyElement("sharedactions", SharedActionsNotes.nameOf(el)));
@@ -299,6 +324,9 @@ final class DesignElementExport {
         continue;
       }
       trackUnid(seenUnids, el.getDocument());
+      if (skipDbIconImage(type, title)) {
+        continue;
+      }
       elements.add(keyElement(type, title));
     }
   }
@@ -457,6 +485,10 @@ final class DesignElementExport {
       if ("agent".equals(type)) {
         title = DesignDxl.unwrapAgentTitle(title);
       }
+      if (skipDbIconImage(type, title)) {
+        trackUnid(exportedUnids, el.getDocument());
+        continue;
+      }
       if (!hasRoundTripBody(dxl)) {
         // Source NSF unchanged — only omit from bulk payload; see skipped[].
         recordSkip(skipped, type, title, HOLLOW_DXL_SKIP);
@@ -465,6 +497,10 @@ final class DesignElementExport {
       trackUnid(exportedUnids, el.getDocument());
       elements.add(exportedElement(type, title, dxl));
     }
+  }
+
+  private static boolean skipDbIconImage(String type, String title) {
+    return "image".equals(type) && DesignElementLookup.isDbIconName(title);
   }
 
   /**

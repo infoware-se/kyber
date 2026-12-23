@@ -6,6 +6,8 @@
   Auth via DOMINO_REST_* / REST_ADMIN_* or a gitignored .env. Notes COM uses DOMINO_SERVER.
   Uses kybertest.nsf (PUT /import?dbTitle=... creates it when missing), then asserts:
 
+  - a design call without a bearer token is 401
+  - a design call against names.nsf (not KyberEnabled) is 403 Not Kyber enabled
   - missing form → not found
   - every named CRUD collection: list, empty-body create or keep, 409, get, put, list contains name.
     Get, put, and the list element include noteId and unid. Kinded types return that kind.
@@ -1459,12 +1461,35 @@ function Design-Url([string]$ApiPath, [string]$ExtraQuery = "") {
   return "$base/api/kyber-v1/${ApiPath}?$q"
 }
 
+function Design-UrlOn([string]$TargetNsf, [string]$ApiPath, [string]$ExtraQuery = "") {
+  $q = "nsfPath=$([uri]::EscapeDataString($TargetNsf))"
+  if ($ExtraQuery) { $q = "$q&$ExtraQuery" }
+  return "$base/api/kyber-v1/${ApiPath}?$q"
+}
+
 if ($JavaHelloOnly) {
   Assert-LibraryHello (Design-Url "scriptlibraries/SmokeLibJava") "scriptlibraries/SmokeLibJava" "java"
   Assert-RunnableAgent (Design-Url "agents/SmokeAgentJava") "agents/SmokeAgentJava" "java"
   Ok "java hello names match Designer"
   exit 0
 }
+
+# OWASP Now: unauthenticated calls fail closed; unmarked NSFs stay out of Kyber.
+$curlSsl = if ($SkipCertificateCheck) { "-sk" } else { "-s" }
+if (Test-Path $out) { [IO.File]::WriteAllBytes($out, [byte[]]@()) }
+$code = & curl.exe $curlSsl "-o" $out "-w" "%{http_code}" "-X" "GET" (Design-Url "forms")
+if ($code -ne "401") {
+  Fail "GET /forms without token -> HTTP $code $(Get-Content $out -Raw) (expected 401)"
+}
+Ok "GET /forms without token -> 401"
+
+# names.nsf is the Domino Directory. It is not KyberEnabled, and this call is read-only.
+$unmarkedNsf = "names.nsf"
+$code = Invoke-Design GET (Design-UrlOn $unmarkedNsf "forms") -OutFile $out
+if ($code -ne "403" -or (Get-ResponseText) -notmatch "Not Kyber enabled") {
+  Fail "GET /forms unmarked $unmarkedNsf -> HTTP $code $(Get-ResponseText) (expected 403 Not Kyber enabled)"
+}
+Ok "GET /forms unmarked $unmarkedNsf -> 403 Not Kyber enabled"
 
 # --- Ensure NSF ---
 $smokeTitle = "Kyber Smoke Test"
@@ -1571,12 +1596,6 @@ if ($bulkResp.created) {
 
 # --- kyber.nsf is the template database: properties, ACL, and the product icon ---
 $defaultNsf = "kyber.nsf"
-function Design-UrlOn([string]$TargetNsf, [string]$ApiPath, [string]$ExtraQuery = "") {
-  $q = "nsfPath=$([uri]::EscapeDataString($TargetNsf))"
-  if ($ExtraQuery) { $q = "$q&$ExtraQuery" }
-  return "$base/api/kyber-v1/${ApiPath}?$q"
-}
-
 foreach ($singleton in @("applicationproperties", "acl")) {
   $code = Invoke-Design GET (Design-UrlOn $defaultNsf $singleton) -OutFile $out
   if ($code -ne "200") { Fail "GET /$singleton on $defaultNsf -> HTTP $code $(Get-Content $out -Raw)" }
@@ -1845,13 +1864,90 @@ Ok "GET /images omits `$DBIcon"
 $code = Invoke-Design GET (Design-Url "images/%24DBIcon") -OutFile $out
 if ($code -eq "200") { Fail "GET /images/`$DBIcon should be refused, got HTTP 200" }
 Ok "GET /images/`$DBIcon refused ($code)"
+$code = Invoke-Design GET (Design-Url "summary" "type=image&name=%24DBIcon") -OutFile $out
+if ($code -eq "200") { Fail "GET /summary type=image `$DBIcon should be refused, got HTTP 200" }
+Ok "GET /summary type=image `$DBIcon refused ($code)"
+$code = Invoke-Design GET (Design-Url "content" "type=image&name=%24DBIcon") -OutFile $out
+if ($code -eq "200") { Fail "GET /content type=image `$DBIcon should be refused, got HTTP 200" }
+Ok "GET /content type=image `$DBIcon refused ($code)"
+$code = Invoke-Design GET (Design-Url "content" "type=dbicon") -OutFile $out
+Assert-Code "GET /content type=dbicon" $code @("200")
+Ok "GET /content type=dbicon"
+$code = Invoke-Design POST (Design-Url "copy" "type=image&name=%24DBIcon&toName=SmokeDbIconCopy.gif") -OutFile $out
+if ($code -eq "200") {
+  Invoke-Design DELETE (Design-Url "images/SmokeDbIconCopy.gif") -OutFile $out | Out-Null
+  Fail "POST /copy type=image `$DBIcon should be refused, got HTTP 200"
+}
+Ok "POST /copy type=image `$DBIcon refused ($code)"
+$iconGet = Invoke-Design GET (Design-Url "dbicon") -OutFile $out
+Assert-Code "GET /dbicon before image upsert refuse" $iconGet @("200")
+$iconPayload = Get-ResponseText | ConvertFrom-Json
+$iconDxlFile = Join-Path $env:TEMP "smoke-dbicon-as-image.xml"
+[IO.File]::WriteAllText($iconDxlFile, [string]$iconPayload.dxl)
+$code = Invoke-Design PUT (Design-Url "upsert" "type=image") `
+  -BodyFile $iconDxlFile -ContentType "text/xml" -OutFile $out
+if ($code -eq "200") { Fail "PUT /upsert type=image `$DBIcon should be refused, got HTTP 200" }
+Ok "PUT /upsert type=image `$DBIcon refused ($code)"
+$iconImportFile = Join-Path $env:TEMP "smoke-dbicon-as-image-import.json"
+$iconImport = @{ elements = @(@{ type = "image"; dxl = [string]$iconPayload.dxl }) } | ConvertTo-Json -Compress -Depth 6
+[IO.File]::WriteAllText($iconImportFile, $iconImport)
+$code = Invoke-Design PUT (Design-Url "import" "compile=false") `
+  -BodyFile $iconImportFile -ContentType "application/json" -OutFile $out
+$iconImportResp = $null
+try { $iconImportResp = Get-ResponseText | ConvertFrom-Json } catch { }
+if ($code -eq "200" -and $iconImportResp.success -eq $true -and [int]$iconImportResp.failed -eq 0) {
+  Fail "PUT /import type=image `$DBIcon should be refused"
+}
+Ok "PUT /import type=image `$DBIcon refused ($code)"
+$iconValidateFile = Join-Path $env:TEMP "smoke-dbicon-as-image-validate.json"
+[IO.File]::WriteAllText($iconValidateFile, $iconImport)
+$code = Invoke-Design POST (Design-Url "validate") `
+  -BodyFile $iconValidateFile -ContentType "application/json" -OutFile $out
+Assert-Code "POST /validate type=image `$DBIcon" $code @("200")
+$iconValidated = Get-ResponseText | ConvertFrom-Json
+if ($iconValidated.valid) { Fail "POST /validate accepted type=image `$DBIcon" }
+Ok "POST /validate type=image `$DBIcon refused"
+$code = Invoke-Design GET (Design-Url "diff" "type=image&name=%24DBIcon&toName=%24DBIcon") -OutFile $out
+if ($code -eq "200") { Fail "GET /diff type=image `$DBIcon should be refused, got HTTP 200" }
+Ok "GET /diff type=image `$DBIcon refused ($code)"
+$code = Invoke-Design POST (Design-Url "rename" "type=image&name=%24DBIcon&newName=SmokeDbIconRename.gif") -OutFile $out
+if ($code -eq "200") {
+  Invoke-Design DELETE (Design-Url "images/SmokeDbIconRename.gif") -OutFile $out | Out-Null
+  Fail "POST /rename type=image `$DBIcon should be refused, got HTTP 200"
+}
+Ok "POST /rename type=image `$DBIcon refused ($code)"
+$iconPatchFile = Join-Path $env:TEMP "smoke-dbicon-patch.json"
+[IO.File]::WriteAllText($iconPatchFile, '{"comment":"kyber-smoke-dbicon"}')
+$code = Invoke-Design PATCH (Design-Url "patch" "type=image&name=%24DBIcon") `
+  -BodyFile $iconPatchFile -ContentType "application/json" -OutFile $out
+if ($code -eq "200") { Fail "PATCH /patch type=image `$DBIcon should be refused, got HTTP 200" }
+Ok "PATCH /patch type=image `$DBIcon refused ($code)"
+$code = Invoke-Design GET (Design-Url "search" "q=%24DBIcon&match=name") -OutFile $out
+Assert-Code "GET /search `$DBIcon" $code @("200")
+$iconSearch = Get-ResponseText | ConvertFrom-Json
+$iconAsImage = @($iconSearch.elements | Where-Object { $_.type -eq "image" -and $_.name -eq '$DBIcon' })
+if ($iconAsImage.Count -gt 0) { Fail "GET /search listed `$DBIcon as image" }
+$iconAsDbicon = @($iconSearch.elements | Where-Object { $_.type -eq "dbicon" })
+if ($iconAsDbicon.Count -lt 1) { Fail "GET /search `$DBIcon did not present the icon as dbicon" }
+Ok "GET /search `$DBIcon is dbicon"
+if ($iconPayload.unid) {
+  $code = Invoke-Design GET (Design-Url "lookup" "unid=$($iconPayload.unid)") -OutFile $out
+  Assert-Code "GET /lookup dbicon unid" $code @("200")
+  $looked = Get-ResponseText | ConvertFrom-Json
+  if ([string]$looked.type -ne "dbicon") { Fail "GET /lookup icon type '$($looked.type)'" }
+  Ok "GET /lookup icon unid is dbicon"
+}
 $code = Invoke-Design GET (Design-Url "export" "keysOnly=true") -OutFile $out
 if ($code -ne "200") { Fail "GET /export?keysOnly=true on $NsfPath -> HTTP $code $(Get-ResponseText)" }
 $keys = (Get-ResponseText) | ConvertFrom-Json
 if (-not $keys.keysOnly) { Fail "GET /export?keysOnly=true did not set keysOnly" }
 $launch = @($keys.elements | Where-Object { $_.type -eq "launchsettings" })
 if ($launch.Count -lt 1) { Fail "GET /export?keysOnly=true omitted launchsettings" }
-Ok "GET /export keysOnly includes launchsettings"
+$iconKeys = @($keys.elements | Where-Object { $_.type -eq "dbicon" })
+if ($iconKeys.Count -lt 1) { Fail "GET /export?keysOnly=true omitted dbicon" }
+$imageIcon = @($keys.elements | Where-Object { $_.type -eq "image" -and $_.name -eq '$DBIcon' })
+if ($imageIcon.Count -gt 0) { Fail "GET /export?keysOnly=true listed `$DBIcon as image" }
+Ok "GET /export keysOnly includes launchsettings and dbicon"
 
 foreach ($path in @("about", "using", "databasescript", "xspproperties")) {
   Invoke-SingletonCrud $path

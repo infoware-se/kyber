@@ -109,8 +109,7 @@ final class BinaryDesignResource {
   private static String normalizeBinaryType(String type, String name)
       throws KeepExceptionWrongDataRequest {
     String t = DesignBulkTypes.normalize(type);
-    if ("dbicon".equals(t)
-        || (name != null && DesignElementLookup.DBICON_NAME.equalsIgnoreCase(name.trim()))) {
+    if ("dbicon".equals(t)) {
       return "dbicon";
     }
     if (!SetOf(t)) {
@@ -119,6 +118,9 @@ final class BinaryDesignResource {
     }
     if (name == null || name.isBlank()) {
       throw new KeepExceptionWrongDataRequest("name is required");
+    }
+    if ("image".equals(t)) {
+      DesignElementLookup.normalizeImageNameCheck(name);
     }
     return t;
   }

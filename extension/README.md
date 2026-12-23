@@ -89,7 +89,7 @@ Cross-cutting routes in addition to per-type CRUD. A missing design note throws 
 | PUT | `/upsert?nsfPath=&type=` | Create-or-replace one note from DXL (JSON or text/xml); preserves UNID on replace; no compileAll. `type=acl` needs Manager |
 | GET\|PUT\|DELETE | `/acl/entries` and `/acl/entries/{name}` | Structured ACL entry list / get / upsert / delete (JSON; Manager for writes; refuses `-Default-` / `LocalDomainServers` on delete) |
 | GET\|PUT\|DELETE | `/acl/roles` and `/acl/roles/{name}` | ACL role list / get / create / delete (JSON; Manager for writes; refuses delete while assigned) |
-| POST | `/copy?nsfPath=&type=&name=&toName=` | Copy a design element (optional `toNsfPath`). 409 if the target name exists |
+| POST | `/copy?nsfPath=&type=&name=&toName=` | Copy a design element (optional `toNsfPath`). The target NSF needs Designer. 409 if the target name exists |
 | POST | `/rename?nsfPath=&type=&name=&newName=` | Rename a design element. 409 if the new name exists |
 | PATCH | `/patch?nsfPath=&type=&name=` | Safe patch of `comment` and/or `alias` (JSON body) |
 | GET\|PUT | `/content?nsfPath=&type=&name=` | Binary payload as `contentBase64` for `image`, `fileresource`, `jar`, `dbicon` |
@@ -348,7 +348,7 @@ A LotusScript class written as its own `<code event>` is stored in `declarations
 
 ### Images
 
-`$DBIcon` is excluded from the list — use `/dbicon`. `GET`, `PUT`, and `DELETE /images/$DBIcon` are refused.
+`$DBIcon` is excluded from the list — use `/dbicon`. `GET`, `PUT`, and `DELETE /images/$DBIcon` are refused. Image-typed helpers refuse that name as well.
 
 | Method | Path |
 |--------|------|
@@ -500,7 +500,7 @@ Always present with the NSF — update only.
 
 ### Database icon (`$DBIcon`)
 
-Always present with the NSF — update only. Not listed under `/images`. `PUT /import` that creates an NSF writes the embedded 64×64 Kyber icon unless the payload already has a `dbicon` (or an image named `$DBIcon`). Design refresh is allowed to replace it.
+Always present with the NSF — update only. Not listed under `/images`. `GET /export` carries it as type `dbicon`. `PUT /import` that creates an NSF writes the embedded 64×64 Kyber icon unless the payload already has a `dbicon`. Design refresh is allowed to replace it.
 
 | Method | Path |
 |--------|------|
@@ -572,12 +572,14 @@ Unit tests (JUnit 5, no Domino) live under `extension/src/test/java`. Covered: D
 ```powershell
 cd extension
 .\build.ps1   # runs mvn package (includes tests)
-..\tools\run-unit-tests.ps1              # unit only
+..\tools\run-hosted-unit.ps1             # Domino-free suite (CI unit-hosted)
+..\tools\run-unit-tests.ps1              # full unit with DRAPI_HOME
+..\tools\run-lab-suite.ps1 -SkipCertificateCheck  # version sync + full unit + must-pass smoke
 ..\tools\smoke-kyber-api.ps1             # must-pass live smoke
 ..\tools\smoke-kyber-api.ps1 -Extended   # + Local/ heal (nightly / pre-release)
 ```
 
-Live smoke against DRAPI. `tools/smoke-kyber-api.ps1` creates `kybertest.nsf` and runs list/create/get/put/delete for every typed CRUD collection (including agent, script-library and Java-source kinds), plus singleton create/update and get/put for application properties, the database icon and the ACL. Each created element is written again with `Hello World` and read back. LotusScript, formula and simple-action agents are then run, and each run writes `Hello World` onto a document. The LotusScript agent calls `SmokeLibLs`. Deleted elements are created again so the NSF stays populated. Domino URL commands then open the database, form, page, about document, using document, view, folder, navigator, frameset, icon, image, file, stylesheet, agents, web service and XPage. `?CreateDocument` saves a document that the view, `?OpenDocument` and `?EditDocument` show as `Hello World`, and `?DeleteDocument` removes it. The run exports `kybertest.nsf` and imports that tree into `kybersmoke-import.nsf`. The imported design keeps the target database's replica id. Default smoke asserts XPages project health (no `Local/` in `.classpath`, no Activator class on `plugin.xml`); `-Extended` also pollutes `.classpath` and checks that the next Java create reports `xpagesProject.repaired` and heals it:
+Live smoke against DRAPI. `tools/smoke-kyber-api.ps1` first checks **401** without a bearer token and **403** **Not Kyber enabled** on `names.nsf`, then creates `kybertest.nsf` and runs list/create/get/put/delete for every typed CRUD collection (including agent, script-library and Java-source kinds), plus singleton create/update and get/put for application properties, the database icon and the ACL. Each created element is written again with `Hello World` and read back. LotusScript, formula and simple-action agents are then run, and each run writes `Hello World` onto a document. The LotusScript agent calls `SmokeLibLs`. Deleted elements are created again so the NSF stays populated. Domino URL commands then open the database, form, page, about document, using document, view, folder, navigator, frameset, icon, image, file, stylesheet, agents, web service and XPage. `?CreateDocument` saves a document that the view, `?OpenDocument` and `?EditDocument` show as `Hello World`, and `?DeleteDocument` removes it. The run exports `kybertest.nsf` and imports that tree into `kybersmoke-import.nsf`. The imported design keeps the target database's replica id. Default smoke asserts XPages project health (no `Local/` in `.classpath`, no Activator class on `plugin.xml`); `-Extended` also pollutes `.classpath` and checks that the next Java create reports `xpagesProject.repaired` and heals it:
 
 ```powershell
 .\tools\smoke-kyber-api.ps1

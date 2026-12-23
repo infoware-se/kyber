@@ -36,6 +36,9 @@ final class DesignImportCheck {
       if ("webcontent".equals(type)) {
         WebContent.requireOutsideWebInf(name);
       }
+      if ("image".equals(type)) {
+        DesignElementLookup.normalizeImageNameCheck(name);
+      }
       return;
     }
     String dxl = element.getString("dxl", "");
@@ -53,7 +56,9 @@ final class DesignImportCheck {
       case "dbicon" -> requireDbIcon(dxl);
       case "launchsettings" ->
           DesignDxl.requireRootOnlyReturningLocalName(dxl, "database", "launchsettings");
-      case "image" -> DesignDxl.requireRootName(dxl, "imageresource");
+      case "image" ->
+          DesignElementLookup.normalizeImageNameCheck(
+              DesignDxl.requireRootName(dxl, "imageresource"));
       case "fileresource" -> DesignDxl.requireRootName(dxl, "fileresource");
       case "stylesheet" -> DesignDxl.requireRootName(dxl, "stylesheetresource");
       case "theme" -> DesignDxl.requireDesignName(dxl, "theme", "note");

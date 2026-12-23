@@ -70,7 +70,8 @@ References: [Oracle Secure Coding Guidelines for Java SE](https://www.oracle.com
 - A design call runs as the authenticated Domino REST user and is limited by that user's NSF access.
 - Every design call requires catalog category **KyberEnabled**.
 - ACL replace needs Manager. Create or delete of a database needs **Create databases & templates**.
-- Refuse `$DBIcon` on `/images`. Refuse a WebContent name under `WEB-INF`.
+- Refuse `$DBIcon` on `/images` and on image-typed helpers. Refuse a WebContent name under `WEB-INF`.
+- Must-pass smoke refuses a missing bearer token with **401** and an unmarked NSF with **403** **Not Kyber enabled**.
 - Report security issues privately as described in [SECURITY.md](SECURITY.md).
 
 **Goal**
@@ -83,10 +84,10 @@ Reference: [OWASP](https://owasp.org/)
 
 **Now**
 
-- CI `verify` checks version sync. CI `unit-hosted` runs Domino-free DXL tests. CodeQL scans `java-kotlin` and `actions`.
+- CI `verify` checks version sync. CI `unit-hosted` runs the Domino-free suite with compile-time KEEP stubs. CodeQL scans `java-kotlin` and `actions`.
 - `main` requires a pull request and green `verify`, `unit-hosted`, `Analyze (java-kotlin)`, and `Analyze (actions)`. Approving reviews are not required. `enforce_admins` is on.
-- Full unit tests need `DRAPI_HOME`.
-- Live behaviour is proved with `tools/smoke-kyber-api.ps1`. Release uses `tools/release-gate.ps1`.
+- Full unit tests need `DRAPI_HOME` and the real KEEP jars.
+- On a lab host, `tools/run-lab-suite.ps1` runs version sync, full unit tests, and must-pass smoke. Live behaviour is proved with `tools/smoke-kyber-api.ps1`. Release uses `tools/release-gate.ps1`.
 - A confirmed DXL gap gets a fixer, a catalog row in `docs/dxl-roundtrip-fixes.md`, and a unit test.
 - Remaining product gaps go to GitHub issues.
 

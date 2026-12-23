@@ -224,6 +224,7 @@ public class ImportDesign extends KyberRequest {
       boolean isAcl = "acl".equalsIgnoreCase(DesignBulkTypes.normalize(type));
       boolean delete = el.getBoolean("delete", false);
       try {
+        refuseImageDbIcon(el);
         JsonObject one;
         if (delete) {
           if (isAcl) {
@@ -622,23 +623,30 @@ public class ImportDesign extends KyberRequest {
   }
 
   private static boolean payloadSuppliesDbIcon(JsonArray elements) {
-    if (containsType(elements, "dbicon")) {
-      return true;
+    return containsType(elements, "dbicon");
+  }
+
+  /**
+   * Image-typed import must not write {@code $DBIcon}. Staging may rename the DXL; the original
+   * final name still identifies the icon.
+   */
+  static void refuseImageDbIcon(JsonObject element) throws KeepExceptionWrongDataRequest {
+    if (element == null) {
+      return;
     }
-    for (int i = 0; i < elements.size(); i++) {
-      Object o = elements.getValue(i);
-      if (!(o instanceof JsonObject jo)) {
-        continue;
-      }
-      if (!"image".equalsIgnoreCase(jo.getString("type", "").trim())) {
-        continue;
-      }
-      String dxl = jo.getString("dxl", "");
-      if (dxl.contains("name='$DBIcon'") || dxl.contains("name=\"$DBIcon\"")) {
-        return true;
-      }
+    if (!"image".equals(DesignBulkTypes.normalize(element.getString("type", "")))) {
+      return;
     }
-    return false;
+    String name = element.getString("name");
+    String dxlName = DesignDxl.designName(element.getString("dxl", ""));
+    String sameTitle = element.getString(SameTitleDupFix.FINAL_NAME);
+    String softName = element.getString(ImageSoftNameFix.FINAL_NAME);
+    if (DesignElementLookup.isDbIconName(name)
+        || DesignElementLookup.isDbIconName(dxlName)
+        || DesignElementLookup.isDbIconName(sameTitle)
+        || DesignElementLookup.isDbIconName(softName)) {
+      DesignElementLookup.normalizeImageNameCheck(DesignElementLookup.DBICON_NAME);
+    }
   }
 
   /**

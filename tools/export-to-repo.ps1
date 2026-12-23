@@ -170,6 +170,7 @@ $script:RepoDirByType = [ordered]@{
   using                 = "Resources"
   sharedactions         = "Code/actions"
   databasescript        = "Code"
+  dbicon                = "Resources/Images"
   image                 = "Resources/Images"
   fileresource          = "Resources/Files"
   webcontent            = "WebContent"

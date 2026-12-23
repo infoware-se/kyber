@@ -1,10 +1,11 @@
 <#
 .SYNOPSIS
-  Run Domino-free DXL fix unit tests on hosted CI (no KEEP JARs / DRAPI_HOME).
+  Run the Domino-free unit suite on hosted CI (no KEEP JARs / DRAPI_HOME).
 
 .DESCRIPTION
-  Uses extension/pom-hosted-unit.xml: JUnit + domino-jnx-api from Maven Central.
-  Full suite remains tools/run-unit-tests.ps1 on a self-hosted Domino runner.
+  Uses extension/pom-hosted-unit.xml: JUnit, JNX API, and Vert.x from Maven Central,
+  plus compile-time KEEP stubs. Full suite with real KEEP jars remains
+  tools/run-unit-tests.ps1.
 #>
 param(
   [string]$Test = ""
