@@ -4,7 +4,9 @@ import com.hcl.domino.data.Database;
 import com.hcl.domino.dxl.DxlImporter;
 import com.hcl.domino.keep.dbrequests.KeepJnxSession;
 import com.hcl.domino.keep.exceptions.KeepExceptionWrongDataRequest;
+import com.hcl.domino.security.AclLevel;
 import io.vertx.core.json.JsonObject;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.logging.Logger;
@@ -32,6 +34,10 @@ final class DesignUpsert {
     String t = DesignBulkTypes.normalize(typeRaw);
     if (!DesignBulkTypes.isKnown(t) && !"dbicon".equals(t)) {
       throw new KeepExceptionWrongDataRequest("Unknown design element type: " + typeRaw);
+    }
+    if ("acl".equals(t)) {
+      String path = db.getRelativeFilePath();
+      session.getDatabaseDomino(path, AclLevel.MANAGER, Set.of(), Set.of());
     }
     String dxl = in.getString("dxl", "");
     if (dxl == null || dxl.isBlank()) {

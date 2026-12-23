@@ -34,6 +34,9 @@ final class DesignElementLookup {
       return false;
     }
     String n = name.trim();
+    if ("webcontent".equals(t)) {
+      WebContent.requireOutsideWebInf(n);
+    }
     return switch (t) {
       case "form" -> db.getDesign().getForm(n).isPresent();
       case "page" -> db.getDesign().getPage(n).isPresent();
@@ -138,6 +141,9 @@ final class DesignElementLookup {
       throws Exception {
     String t = DesignBulkTypes.normalize(type);
     DxlExporter exporter = DxlExportOptions.create(db);
+    if ("webcontent".equals(t)) {
+      WebContent.requireOutsideWebInf(name);
+    }
     if ("dbicon".equals(t) || (name != null && DBICON_NAME.equalsIgnoreCase(name.trim()))) {
       Optional<? extends DesignElement> opt = db.getDesign().getImageResource(DBICON_NAME);
       return exportDoc(exporter, opt.map(DesignElement::getDocument));
@@ -307,6 +313,9 @@ final class DesignElementLookup {
     }
     if ("image".equals(t)) {
       normalizeImageNameCheck(name);
+    }
+    if ("webcontent".equals(t)) {
+      WebContent.requireOutsideWebInf(name);
     }
     String n = name.trim();
     boolean removed =

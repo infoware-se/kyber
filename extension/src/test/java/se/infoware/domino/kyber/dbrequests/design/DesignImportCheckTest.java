@@ -88,5 +88,13 @@ class DesignImportCheckTest {
         () ->
             DesignImportCheck.check(
                 new JsonObject().put("type", "acl").put("name", "acl").put("delete", true)));
+    assertThrows(
+        KeepExceptionWrongDataRequest.class,
+        () ->
+            DesignImportCheck.check(
+                new JsonObject()
+                    .put("type", "webcontent")
+                    .put("name", "WEB-INF/faces-config.xml")
+                    .put("delete", true)));
   }
 }

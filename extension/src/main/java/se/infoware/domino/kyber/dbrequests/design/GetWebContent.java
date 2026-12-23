@@ -14,6 +14,7 @@ public class GetWebContent extends KyberRequest {
   @Override
   public void process(DbRequestParameters<JsonObject> request) throws Exception {
     String name = RequestParams.requireName(request.incoming);
+    WebContent.requireOutsideWebInf(name);
     Database db = request.db();
     BulkOnlyNotes.Entry entry = ResidualDesign.require(db, "webcontent", name);
     String dxl = ResidualDesign.exportDxl(db, entry.document());

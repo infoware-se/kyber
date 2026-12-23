@@ -329,6 +329,7 @@ final class DesignElementImport {
                         new KeepExceptionServer(
                             "SharedActions %s missing after DXL import; cannot sign",
                             sharedActionsName));
+        compileIfLotusScript(dxl, el, "SharedActions", sharedActionsName);
         trace.accept(safeSign(el, dxl, comments));
       }
       case "databasescript" -> {
@@ -342,6 +343,7 @@ final class DesignElementImport {
                     () ->
                         new KeepExceptionServer(
                             "DatabaseScript missing after DXL import; cannot sign"));
+        compileIfLotusScript(dxl, el, "DatabaseScript", "databasescript");
         trace.accept(safeSign(el, dxl, comments));
       }
       case "image" -> {
@@ -391,37 +393,49 @@ final class DesignElementImport {
         name = DesignDxl.requireRootName(dxl, "sharedfield");
         dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
-        trace.accept(signNamed(db.getDesign().getSharedField(name), "SharedField", name, dxl, comments));
+        Optional<? extends DesignElement> sharedField = db.getDesign().getSharedField(name);
+        compileIfLotusScript(dxl, sharedField.orElse(null), "SharedField", name);
+        trace.accept(signNamed(sharedField, "SharedField", name, dxl, comments));
       }
       case "sharedcolumn" -> {
         name = DesignDxl.requireRootName(dxl, "sharedcolumn");
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
-        trace.accept(signNamed(db.getDesign().getSharedColumn(name), "SharedColumn", name, dxl, comments));
+        Optional<? extends DesignElement> sharedColumn = db.getDesign().getSharedColumn(name);
+        compileIfLotusScript(dxl, sharedColumn.orElse(null), "SharedColumn", name);
+        trace.accept(signNamed(sharedColumn, "SharedColumn", name, dxl, comments));
       }
       case "subform" -> {
         name = DesignDxl.requireRootName(dxl, "subform");
         // Nested <table> inside <tablerow> is left alone by TableDxlFix (see wrapOrphanRuns).
         dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
-        trace.accept(signNamed(db.getDesign().getSubform(name), "Subform", name, dxl, comments));
+        Optional<? extends DesignElement> subform = db.getDesign().getSubform(name);
+        compileIfLotusScript(dxl, subform.orElse(null), "Subform", name);
+        trace.accept(signNamed(subform, "Subform", name, dxl, comments));
       }
       case "form" -> {
         name = DesignDxl.requireRootName(dxl, "form");
         // Same tablerow orphans as subforms (e.g. OpenNTF GlobalOptions + <compositedata>).
         dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
-        trace.accept(signNamed(db.getDesign().getForm(name), "Form", name, dxl, comments));
+        Optional<? extends DesignElement> form = db.getDesign().getForm(name);
+        compileIfLotusScript(dxl, form.orElse(null), "Form", name);
+        trace.accept(signNamed(form, "Form", name, dxl, comments));
       }
       case "page" -> {
         name = DesignDxl.requireRootName(dxl, "page");
         dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
-        trace.accept(signNamed(db.getDesign().getPage(name), "Page", name, dxl, comments));
+        Optional<? extends DesignElement> page = db.getDesign().getPage(name);
+        compileIfLotusScript(dxl, page.orElse(null), "Page", name);
+        trace.accept(signNamed(page, "Page", name, dxl, comments));
       }
       case "outline" -> {
         name = DesignDxl.requireRootName(dxl, "outline");
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
-        trace.accept(signNamed(db.getDesign().getOutline(name), "Outline", name, dxl, comments));
+        Optional<? extends DesignElement> outline = db.getDesign().getOutline(name);
+        compileIfLotusScript(dxl, outline.orElse(null), "Outline", name);
+        trace.accept(signNamed(outline, "Outline", name, dxl, comments));
       }
       case "frameset" -> {
         name = DesignDxl.requireRootName(dxl, "frameset");
@@ -444,13 +458,16 @@ final class DesignElementImport {
         if (view.isEmpty()) {
           view = findViewByTitle(db, name);
         }
+        compileIfLotusScript(dxl, view.orElse(null), "View", name);
         trace.accept(signNamed(view, "View", name, dxl, comments));
       }
       case "folder" -> {
         name = DesignDxl.requireRootName(dxl, "folder");
         dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
-        trace.accept(signNamed(db.getDesign().getFolder(name), "Folder", name, dxl, comments));
+        Optional<? extends DesignElement> folder = db.getDesign().getFolder(name);
+        compileIfLotusScript(dxl, folder.orElse(null), "Folder", name);
+        trace.accept(signNamed(folder, "Folder", name, dxl, comments));
       }
       case "agent" -> {
         name = DesignDxl.requireRootName(dxl, "agent");
@@ -704,6 +721,13 @@ final class DesignElementImport {
                 (JsonObject jo) -> DesignBulkTypes.importOrder(jo.getString("type")))
             .thenComparing(jo -> jo.getString("name", ""), String.CASE_INSENSITIVE_ORDER));
     return list;
+  }
+
+  private static void compileIfLotusScript(String dxl, DesignElement el, String label, String name)
+      throws KeepExceptionServer {
+    if (dxl != null && dxl.toLowerCase(Locale.ROOT).contains("<lotusscript")) {
+      compileLotusScript(el, label, name);
+    }
   }
 
   /**

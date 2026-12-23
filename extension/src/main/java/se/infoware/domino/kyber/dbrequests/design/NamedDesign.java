@@ -21,6 +21,9 @@ final class NamedDesign {
     if ("image".equals(type)) {
       DesignElementLookup.normalizeImageNameCheck(name);
     }
+    if ("webcontent".equals(type)) {
+      WebContent.requireOutsideWebInf(name);
+    }
     Database db = request.db();
     String dxl;
     if (HideSiblings.supports(type)) {
@@ -94,6 +97,9 @@ final class NamedDesign {
     String name = RequestParams.requireName(request.incoming);
     if ("image".equals(type)) {
       DesignElementLookup.normalizeImageNameCheck(name);
+    }
+    if ("webcontent".equals(type)) {
+      WebContent.requireOutsideWebInf(name);
     }
     Database db = request.db();
     DesignAccess.requireDeleteDocuments(request.session(), db);

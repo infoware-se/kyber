@@ -10,9 +10,9 @@ import io.vertx.core.json.JsonObject;
 /**
  * Delete one NSF. DELETE /database?nsfPath=
  *
- * <p>Needs Manager on that NSF. {@link KyberRequest} also requires the catalog category
- * KyberEnabled before this method runs. The file is removed from the server. {@code
- * KeepConfig.nsf} is refused.
+ * <p>Needs Manager on that NSF and the server privilege Create databases &amp; templates. {@link
+ * KyberRequest} also requires the catalog category KyberEnabled before this method runs. The file
+ * is removed from the server. {@code KeepConfig.nsf} is refused.
  */
 @MinimumAcl(AclLevel.MANAGER)
 public class DeleteDatabase extends KyberRequest {
@@ -27,6 +27,7 @@ public class DeleteDatabase extends KyberRequest {
     if (ImportDesign.isKeepConfig(target)) {
       throw new KeepExceptionWrongDataRequest("Cannot delete KeepConfig.nsf");
     }
+    DesignAccess.requireCreateDatabase(request.session());
 
     Database open = request.db();
     JsonObject out =

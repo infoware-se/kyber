@@ -1348,6 +1348,16 @@ function Invoke-ProductSurfaceSmoke {
   $code = Invoke-Design DELETE (Design-Url "forms/$upsertName") -OutFile $out
   Assert-Code "DELETE $upsertName" $code @("200")
   Ok "cleaned upsert form"
+  $code = Invoke-Design GET (Design-Url "acl") -OutFile $out
+  Assert-Code "GET /acl for upsert" $code @("200")
+  $aclForUpsert = Get-ResponseText | ConvertFrom-Json
+  if (-not $aclForUpsert.dxl) { Fail "GET /acl for upsert missing dxl" }
+  $aclUpsertFile = Join-Path $env:TEMP "smoke-upsert-acl.xml"
+  [IO.File]::WriteAllText($aclUpsertFile, [string]$aclForUpsert.dxl)
+  $code = Invoke-Design PUT (Design-Url "upsert" "type=acl") `
+    -BodyFile $aclUpsertFile -ContentType "text/xml" -OutFile $out
+  Assert-Code "PUT /upsert type=acl" $code @("200")
+  Ok "PUT /upsert type=acl"
 
   $catNsf = "kyber-category.nsf"
   $code = Invoke-Design POST (Design-UrlOn $catNsf "database" "dbTitle=Kyber%20Category") -OutFile $out
@@ -2686,6 +2696,14 @@ function Assert-XpagesProjectHeal {
 }
 
 Assert-XpagesProjectHealth
+$code = Invoke-Design GET (Design-Url "webcontent/WEB-INF%2Ffaces-config.xml") -OutFile $out
+if ($code -eq "200") { Fail "GET /webcontent/WEB-INF/faces-config.xml should be refused, got HTTP 200" }
+Ok "GET /webcontent/WEB-INF/faces-config.xml refused ($code)"
+$code = Invoke-Design DELETE (Design-Url "webcontent/WEB-INF%2Ffaces-config.xml") -OutFile $out
+if ($code -eq "200") { Fail "DELETE /webcontent/WEB-INF/faces-config.xml should be refused, got HTTP 200" }
+Ok "DELETE /webcontent/WEB-INF/faces-config.xml refused ($code)"
+$code = Invoke-Design GET (Design-Url ("xpagesresources/" + [uri]::EscapeDataString("WEB-INF/faces-config.xml"))) -OutFile $out
+Assert-Code "GET /xpagesresources/WEB-INF/faces-config.xml after webcontent refuse" $code @("200")
 if ($Extended) {
   Assert-XpagesProjectHeal
 } else {

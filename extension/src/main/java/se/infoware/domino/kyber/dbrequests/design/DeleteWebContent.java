@@ -14,6 +14,7 @@ public class DeleteWebContent extends KyberRequest {
   @Override
   public void process(DbRequestParameters<JsonObject> request) throws Exception {
     String name = RequestParams.requireName(request.incoming);
+    WebContent.requireOutsideWebInf(name);
     Database db = request.db();
     DesignAccess.requireDeleteDocuments(request.session(), db);
     ResidualDesign.delete(db, "webcontent", name);

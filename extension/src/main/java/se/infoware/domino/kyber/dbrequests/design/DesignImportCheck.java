@@ -33,6 +33,9 @@ final class DesignImportCheck {
       if (name == null || name.isBlank()) {
         throw new KeepExceptionWrongDataRequest("name is required to delete type " + type);
       }
+      if ("webcontent".equals(type)) {
+        WebContent.requireOutsideWebInf(name);
+      }
       return;
     }
     String dxl = element.getString("dxl", "");

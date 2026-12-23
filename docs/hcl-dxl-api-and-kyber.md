@@ -24,7 +24,7 @@ The 1.1.8 change to `GET setup-v1/dxl`, which skips a design element it cannot e
 | Validate | `POST /validate` runs the importer as a dry run and returns `valid`, `errors`, and `warnings` | `POST /validate` pre-checks the same document as `PUT /import`, then runs the Domino importer against a throwaway scratch NSF (JNX has no validate-only flag) and deletes it. The target is unchanged. The response is `valid`, `errors`, `warnings`, and a truncated `importerLog`. Scratch creation needs Create databases & templates |
 | Signing | A written element, help document, and icon note are signed with the caller's ID from the ID vault, or with the server ID | A write is signed, except a compiled XPage whose DXL contains `$ClassData0`, and a Java library that has source and no `%%object%%.jar` |
 | Icon | `/dbicon` is the icon note, NoteID `0xFFFF0010`. It also holds the launch settings | `/dbicon` is the `$DBIcon` image resource. A put also updates the workspace icon note and keeps that note's launch settings |
-| Database | No category gate, and no create or delete of an NSF | `KyberEnabled` is required. `POST /database` creates an NSF. `DELETE /database` removes one when the caller is Manager |
+| Database | No category gate, and no create or delete of an NSF | `KyberEnabled` is required. `POST /database` creates an NSF. `DELETE /database` removes one when the caller is Manager and has Create databases & templates |
 
 ## Types
 

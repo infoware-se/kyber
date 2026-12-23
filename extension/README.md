@@ -57,7 +57,7 @@ A database without that category responds **403** with the message **Not Kyber e
 
 `POST /database`, `POST /database/fromTemplate`, and a design import that creates a missing NSF, set the category on the new file. Those calls need the server privilege **Create databases & templates**. A blank field allows everyone. A name in the field may be a user, a server, or a group. Kyber gives the caller Manager on the new file and writes the category in the same step.
 
-`DELETE /database` removes an NSF whose category is **KyberEnabled**. That call needs **Manager** on the file. A database without the category responds **403** **Not Kyber enabled**. `KeepConfig.nsf` cannot be deleted.
+`DELETE /database` removes an NSF whose category is **KyberEnabled**. That call needs **Manager** on the file and the server privilege **Create databases & templates**. A database without the category responds **403** **Not Kyber enabled**. `KeepConfig.nsf` cannot be deleted.
 
 ## Design export, import, and database (`design-handler`)
 
@@ -70,7 +70,7 @@ A database without that category responds **403** with the message **Not Kyber e
 | POST | `/database/fromTemplate?nsfPath=&templateNsfPath=&dbTitle=` | Create NSF from an NTF/NSF template. Same Create databases & templates check; sets KyberEnabled. 409 if the file exists |
 | PUT | `/database?nsfPath=&dbTitle=` | Set database title on an existing Kyber-enabled NSF without rewriting application-properties DXL |
 | PUT | `/database/category?nsfPath=&enabled=` | Set or clear the catalog category KyberEnabled |
-| DELETE | `/database?nsfPath=` | Delete database. Needs Manager and the category KyberEnabled. KeepConfig.nsf cannot be deleted |
+| DELETE | `/database?nsfPath=` | Delete database. Needs Manager, Create databases & templates, and the category KyberEnabled. KeepConfig.nsf cannot be deleted |
 | GET | `/databases?fileType=` | List databases this user can open whose category is KyberEnabled. `fileType` is `database` (1247, default), `template` (1248), `replica_candidate` (1245), or `template_candidate` (1246). `more` is set when other databases of that type exist |
 
 ## Design helpers (`design-element`)
@@ -86,7 +86,7 @@ Cross-cutting routes in addition to per-type CRUD. A missing design note throws 
 | GET | `/summary?nsfPath=&type=&name=` or `unid=`/`noteId=` | Compact inventory (aliases, trigger, counts); `includeDxl` optional |
 | GET\|POST | `/diff?nsfPath=` | Compare two notes (`type`/`name`/`toName`) or note vs proposed DXL (POST body); field/column/comment + line hunks |
 | GET | `/schedules?nsfPath=` | NSF-wide agent trigger/schedule inventory (`trigger=`, `scheduledOnly=` optional) |
-| PUT | `/upsert?nsfPath=&type=` | Create-or-replace one note from DXL (JSON or text/xml); preserves UNID on replace; no compileAll |
+| PUT | `/upsert?nsfPath=&type=` | Create-or-replace one note from DXL (JSON or text/xml); preserves UNID on replace; no compileAll. `type=acl` needs Manager |
 | GET\|PUT\|DELETE | `/acl/entries` and `/acl/entries/{name}` | Structured ACL entry list / get / upsert / delete (JSON; Manager for writes; refuses `-Default-` / `LocalDomainServers` on delete) |
 | GET\|PUT\|DELETE | `/acl/roles` and `/acl/roles/{name}` | ACL role list / get / create / delete (JSON; Manager for writes; refuses delete while assigned) |
 | POST | `/copy?nsfPath=&type=&name=&toName=` | Copy a design element (optional `toNsfPath`). 409 if the target name exists |
@@ -236,7 +236,7 @@ On a database that already exists, the limit is that NSF's ACL.
 | Designer | list, get, create, update, delete of design (not the ACL) |
 | Manager | replace the ACL, and delete the NSF when its category is KyberEnabled. `-Default-` and `LocalDomainServers` must remain in the new ACL. A Manager includes the Designer rights above. |
 
-The design import (`PUT /import`) is not transactional. HTTP stays **200** when the request was processed; read `success`, `partial`, `failed`, and `results`. `partial` is true when some notes were written and later elements failed. The same import into a database that does not exist yet checks the server document privilege **Create databases & templates**. A blank field allows everyone, and a name in the field may be a user, a server, or a group. The import then creates the file, sets the category **KyberEnabled**, and imports the design. `POST /database` and `POST /database/fromTemplate` check that same privilege and create an NSF (empty, or from a template). `DELETE /database` needs Manager on an NSF whose category is KyberEnabled. The same import into a database that already exists uses the ACL table above. `GET /databases` uses the NotesDbDirectory file types. `fileType` defaults to `database` (1247). `more` is true when other databases of that type exist, and those paths are not returned.
+The design import (`PUT /import`) is not transactional. HTTP stays **200** when the request was processed; read `success`, `partial`, `failed`, and `results`. `partial` is true when some notes were written and later elements failed. The same import into a database that does not exist yet checks the server document privilege **Create databases & templates**. A blank field allows everyone, and a name in the field may be a user, a server, or a group. The import then creates the file, sets the category **KyberEnabled**, and imports the design. `POST /database` and `POST /database/fromTemplate` check that same privilege and create an NSF (empty, or from a template). `DELETE /database` needs Manager on an NSF whose category is KyberEnabled, and the same Create databases & templates privilege. The same import into a database that already exists uses the ACL table above. `GET /databases` uses the NotesDbDirectory file types. `fileType` defaults to `database` (1247). `more` is true when other databases of that type exist, and those paths are not returned.
 
 A Manager is treated as allowed to create shared and personal folders/views and LotusScript/Java agents, including private ones. Domino does not store those checkboxes on a Manager entry. Delete documents stays a stored flag at every level, including Manager. Designer and below still need the checkbox stored on the ACL entry. `KeepConfig.nsf` cannot be created or deleted.
 

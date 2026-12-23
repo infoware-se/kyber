@@ -101,6 +101,9 @@ final class BulkOnlyNotes {
     }
     String wanted = name.trim().toLowerCase(Locale.ROOT);
     String t = type == null ? "" : DesignBulkTypes.normalize(type);
+    if ("webcontent".equals(t) && WebContent.isWebInfPath(name)) {
+      return Optional.empty();
+    }
     // Do not call list() — that classifies every design note and historically ran
     // Document.allItems() for replication-formula detection (HideVariant 408 on teamrm145).
     Optional<Entry> anyName = Optional.empty();

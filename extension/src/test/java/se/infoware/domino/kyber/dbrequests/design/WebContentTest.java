@@ -37,4 +37,13 @@ class WebContentTest {
     assertThrows(
         KeepExceptionWrongDataRequest.class, () -> WebContent.withName(dxl, "WEB-INF/web.xml"));
   }
+
+  @Test
+  void requireOutsideWebInfRejectsProjectPaths() {
+    assertThrows(
+        KeepExceptionWrongDataRequest.class,
+        () -> WebContent.requireOutsideWebInf("WEB-INF/faces-config.xml"));
+    assertThrows(
+        KeepExceptionWrongDataRequest.class, () -> WebContent.requireOutsideWebInf("WEB-INF"));
+  }
 }

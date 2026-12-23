@@ -32,7 +32,10 @@ final class ResidualDesign {
   }
 
   static BulkOnlyNotes.Entry require(Database db, String type, String name)
-      throws KeepExceptionNotFound {
+      throws Exception {
+    if ("webcontent".equals(type)) {
+      WebContent.requireOutsideWebInf(name);
+    }
     return BulkOnlyNotes.find(db, type, name)
         .orElseThrow(
             () ->
@@ -85,6 +88,9 @@ final class ResidualDesign {
   }
 
   static void delete(Database db, String type, String name) throws Exception {
+    if ("webcontent".equals(type)) {
+      WebContent.requireOutsideWebInf(name);
+    }
     BulkOnlyNotes.Entry entry = require(db, type, name);
     Optional<DesignElement> elOpt = BulkOnlyNotes.asDesignElement(db, entry.document());
     if (elOpt.isPresent()) {
