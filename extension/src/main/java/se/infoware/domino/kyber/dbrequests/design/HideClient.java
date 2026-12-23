@@ -30,24 +30,24 @@ final class HideClient {
   }
 
   /**
-   * Client tokens from {@code $Flags}. Version-hide digits ({@code 3}–{@code 9}) stay out of the
+   * Client names from {@code $Flags}. Version-hide digits ({@code 3}–{@code 9}) stay out of the
    * fingerprint so they do not collide with DXL {@code hide=} client lists.
    */
   static String hideFromFlags(String flags) {
     if (flags == null || flags.isEmpty()) {
       return "";
     }
-    List<String> tokens = new ArrayList<>(3);
+    List<String> clients = new ArrayList<>(3);
     if (flags.indexOf('n') >= 0) {
-      tokens.add("notes");
+      clients.add("notes");
     }
     if (flags.indexOf('w') >= 0) {
-      tokens.add("web");
+      clients.add("web");
     }
     if (flags.indexOf('1') >= 0) {
-      tokens.add("mobile");
+      clients.add("mobile");
     }
-    return String.join(" ", tokens);
+    return String.join(" ", clients);
   }
 
   static String normalizeHide(String raw) {
@@ -55,13 +55,13 @@ final class HideClient {
       return "";
     }
     String[] parts = raw.trim().toLowerCase(Locale.ROOT).split("\\s+");
-    List<String> tokens = new ArrayList<>(parts.length);
+    List<String> clients = new ArrayList<>(parts.length);
     for (String p : parts) {
-      if (!p.isEmpty() && !tokens.contains(p)) {
-        tokens.add(p);
+      if (!p.isEmpty() && !clients.contains(p)) {
+        clients.add(p);
       }
     }
-    return String.join(" ", tokens);
+    return String.join(" ", clients);
   }
 
   /**
@@ -79,12 +79,12 @@ final class HideClient {
     }
     String hide = normalizeHide(hideKey);
     if (!hide.isEmpty()) {
-      for (String tok : hide.split(" ")) {
-        if ("notes".equals(tok)) {
+      for (String client : hide.split(" ")) {
+        if ("notes".equals(client)) {
           kept.append('n');
-        } else if ("web".equals(tok)) {
+        } else if ("web".equals(client)) {
           kept.append('w');
-        } else if ("mobile".equals(tok)) {
+        } else if ("mobile".equals(client)) {
           kept.append('1');
         }
       }

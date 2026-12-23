@@ -161,7 +161,7 @@ class HideVariantFixTest {
   }
 
   @Test
-  void hideFromFlagsMatchesDxlClientTokens() {
+  void hideFromFlagsMatchesDxlClientNames() {
     assertEquals("web mobile", HideClient.hideFromFlags("w1"));
     assertEquals(
         HideVariantFix.hideKey("<page name='A' hide='web mobile'></page>"),
