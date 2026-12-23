@@ -269,6 +269,9 @@ final class DesignElementLookup {
   /** Delete one named design note; {@link KeepExceptionNotFound} when missing. */
   static void deleteNamed(Database db, String type, String name) throws Exception {
     String t = DesignBulkTypes.normalize(type);
+    if ("image".equals(t)) {
+      normalizeImageNameCheck(name);
+    }
     if (HideSiblings.supports(t) && name != null && HideSiblings.countByTitle(db, t, name.trim()) > 1) {
       // Same-hide copies: Domino's name getter returns one note, so the caller drains the group.
       boolean removed =
@@ -301,6 +304,9 @@ final class DesignElementLookup {
     String t = DesignBulkTypes.normalize(type);
     if (name == null || name.isBlank()) {
       throw new KeepExceptionWrongDataRequest(typeLabel(t) + " name is required");
+    }
+    if ("image".equals(t)) {
+      normalizeImageNameCheck(name);
     }
     String n = name.trim();
     boolean removed =

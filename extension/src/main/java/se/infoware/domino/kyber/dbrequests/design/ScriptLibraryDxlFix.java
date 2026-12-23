@@ -21,9 +21,9 @@ import java.util.regex.Pattern;
  * Designer-saved notes stay as written. Built-in form and agent events stay in place.
  *
  * <p>The same layout is used by script libraries, agents, forms, subforms, pages, views, folders,
- * database script, shared fields, and shared actions. Action-bar {@code click} events stay on the
- * action. Sub/Function reorder runs inside one action or among note-level events, not across those
- * scopes.
+ * database script, shared fields, shared actions, About, Using, and navigators. Action-bar {@code
+ * click} events stay on the action. Sub/Function reorder runs inside one action or among note-level
+ * events, not across those scopes.
  */
 final class ScriptLibraryDxlFix {
 
@@ -44,7 +44,7 @@ final class ScriptLibraryDxlFix {
   private static final Pattern REM_END = Pattern.compile("(?i)^\\s*%END\\s+REM\\b");
   private static final Pattern ROOT_OPEN =
       Pattern.compile(
-          "(?is)<(scriptlibrary|agent|form|subform|page|view|folder|databasescript|sharedfield|sharedactions)\\b[^>]*>");
+          "(?is)<(scriptlibrary|agent|form|subform|page|view|folder|databasescript|sharedfield|sharedactions|helpaboutdocument|helpusingdocument|navigator|note)\\b[^>]*>");
   private static final Pattern ACTION_BLOCK =
       Pattern.compile("(?is)<action\\b[^>]*>.*?</action\\s*>");
   private static final Pattern ACTION_OPEN = Pattern.compile("(?is)<action\\b[^>]*>");
@@ -530,6 +530,13 @@ final class ScriptLibraryDxlFix {
       Matcher field = FIELD_OPEN.matcher(dxl);
       if (field.find()) {
         return dxl.substring(0, field.end()) + block + dxl.substring(field.end());
+      }
+    }
+    String lower = dxl.toLowerCase(Locale.ROOT);
+    if (lower.contains("<helpaboutdocument") || lower.contains("<helpusingdocument")) {
+      Matcher bodyClose = Pattern.compile("(?is)</body\\s*>").matcher(dxl);
+      if (bodyClose.find()) {
+        return dxl.substring(0, bodyClose.end()) + block + dxl.substring(bodyClose.end());
       }
     }
     Matcher root = ROOT_OPEN.matcher(dxl);

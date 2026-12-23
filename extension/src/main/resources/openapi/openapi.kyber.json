@@ -767,7 +767,7 @@
     },
     "/export": {
       "summary": "Design export",
-      "description": "Design export of a database that already exists. Returns nsfPath, replicaId, elements with type, name, noteId, and dxl, and skipped for notes that were not exported. Each skipped row always has type and message; name is set when known. That shape is stable for clients.",
+      "description": "Design export of a database that already exists. Returns nsfPath, replicaId, elements with type, name, noteId, and dxl, and skipped for notes that were not exported. Each skipped row always has type and message; name is set when known. That shape is stable for clients. Query keysOnly=true returns type and name without DXL. Workspace launch settings export as type launchsettings.",
       "parameters": [
         {
           "name": "nsfPath",
@@ -777,6 +777,15 @@
           },
           "in": "query",
           "required": true
+        },
+        {
+          "name": "keysOnly",
+          "description": "When true, return type and name rows without DXL.",
+          "schema": {
+            "type": "boolean"
+          },
+          "in": "query",
+          "required": false
         }
       ],
       "get": {
@@ -785,7 +794,7 @@
         ],
         "operationId": "exportDesign",
         "summary": "Design export",
-        "description": "Design export of a database that already exists. Returns nsfPath, replicaId, elements with type, name, noteId, and dxl, and skipped for notes that were not exported. Each skipped row always has type and message; name is set when known.",
+        "description": "Design export of a database that already exists. Returns nsfPath, replicaId, elements with type, name, noteId, and dxl, and skipped for notes that were not exported. Each skipped row always has type and message; name is set when known. Query keysOnly=true returns type and name without DXL. Workspace launch settings export as type launchsettings.",
         "x-keep-version": 1,
         "security": [
           {
@@ -5787,7 +5796,7 @@
     },
     "/images": {
       "summary": "List or create image resources",
-      "description": "List image resource names (GET) or create an image resource (POST) in the target NSF (?nsfPath=). Get/update/delete use /images/{name}.",
+      "description": "List image resource names (GET) or create an image resource (POST) in the target NSF (?nsfPath=). $DBIcon is omitted from the list; use /dbicon. Get/update/delete use /images/{name}.",
       "parameters": [
         {
           "name": "nsfPath",
@@ -5937,7 +5946,7 @@
         ],
         "operationId": "listImages",
         "summary": "List image resource names in the NSF",
-        "description": "Requires ?nsfPath=. Returns the name list of image resources in the target database. elements adds noteId and unid, plus aliases when the note has them.",
+        "description": "Requires ?nsfPath=. Returns the name list of image resources in the target database. $DBIcon is omitted; use /dbicon. elements adds noteId and unid, plus aliases when the note has them.",
         "x-keep-version": 1,
         "security": [
           {
@@ -6009,7 +6018,7 @@
     },
     "/images/{name}": {
       "summary": "Get, update, or delete an image resource",
-      "description": "Retrieve, replace, or remove one named image resource in the NSF (?nsfPath=).",
+      "description": "Retrieve, replace, or remove one named image resource in the NSF (?nsfPath=). $DBIcon is refused; use /dbicon.",
       "parameters": [
         {
           "name": "nsfPath",
@@ -17611,7 +17620,7 @@
             "examples": {
               "Forbidden": {
                 "value": {
-                  "message": "Nice try chap, ask before next time",
+                  "message": "Not Kyber enabled",
                   "status": 403
                 }
               }
@@ -17647,8 +17656,8 @@
             "examples": {
               "GenericError": {
                 "value": {
-                  "details": "Dreaded pirate NullPointer",
-                  "message": "Sorry pal, we screwed up",
+                  "details": "Internal error",
+                  "message": "Internal server error",
                   "status": 500
                 }
               }

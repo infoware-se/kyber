@@ -240,6 +240,14 @@ final class BulkOnlyNotes {
     if (WebServices.isProvider(doc) || WebServices.isConsumer(doc)) {
       return true;
     }
+    try {
+      Set<DocumentClass> classes = doc.getDocumentClass();
+      if (classes != null && classes.contains(DocumentClass.ICON)) {
+        return true;
+      }
+    } catch (Exception ignored) {
+      // fall through
+    }
     String title = titleOf(doc);
     if (title == null) {
       return false;

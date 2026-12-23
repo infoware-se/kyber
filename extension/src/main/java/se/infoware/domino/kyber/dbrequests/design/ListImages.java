@@ -14,6 +14,11 @@ public class ListImages extends KyberRequest {
   @Override
   public void process(DbRequestParameters<JsonObject> request) throws Exception {
     Database db = request.db();
-    request.emit(DesignListing.elements("Images", db.getDesign().getImageResources()));
+    request.emit(
+        DesignListing.elements(
+            "Images",
+            db.getDesign().getImageResources(),
+            el -> !DesignElementLookup.isDbIconName(el.getTitle()),
+            null));
   }
 }

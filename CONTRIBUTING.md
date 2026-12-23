@@ -38,14 +38,14 @@ $env:DRAPI_HOME = "C:\Domino\restapi"
 
 **Logging:** Kyber uses `java.util.logging` under `se.infoware.domino.kyber` (see `KyberLog`). INFO covers create/update/delete/import/ensure/compile; WARNING covers soft failures and repairs. Enable FINE on that logger for per-element import detail. Filter Domino/KEEP console on that name.
 
-## Pull requests
+## Changes on `main`
 
-`main` requires a green **verify** check. Open a branch and a PR.
+`main` requires a green **verify** check. `unit-hosted` also runs on every push and pull request; it is not a required merge check. Direct pushes to `main` happen in this repo. A pull request is welcome and is not required.
 
 1. Keep the change focused.
 2. Run `.\build.ps1` in `extension` when you can.
 3. Keep `extension/pom.xml` version in sync with the version tables in `README.md` and `extension/README.md`, and with `info.version` in `openapi/openapi.kyber.json` (`.\tools\check-version-sync.ps1` / CI `verify`).
-4. After merge, on a lab host with `DRAPI_HOME`: run `.\tools\release-gate.ps1`, then tag `vX.Y.Z`, write release notes, and `gh release create` with the gate’s `infoware-kyber-X.Y.Z.jar`.
+4. On a lab host with `DRAPI_HOME`: run `.\tools\release-gate.ps1`, then tag `vX.Y.Z`, write release notes, and `gh release create` with the gate’s `infoware-kyber-X.Y.Z.jar`.
 
 **CI:** `verify` runs version sync on GitHub-hosted Ubuntu. `unit-hosted` runs the Domino-free DXL fix tests. Optional **unit** runs only when repository variable `KYBER_SELF_HOSTED_UNIT` is `true` on a self-hosted runner labeled `self-hosted`, `Windows`, `kyber` with `DRAPI_HOME` set. Smoke is not in Actions.
 

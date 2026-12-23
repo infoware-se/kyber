@@ -118,6 +118,7 @@ class DesignDefaultsClasspathTest {
       assertFalse(dxl.contains("Dantooine"), file);
       assertFalse(dxl.contains("onInfoware"), file);
       assertFalse(dxl.contains("Mathias"), file);
+      assertStarterPayloadHasNoTrailingNul(file, dxl);
     }
     String prefs = filePayload(readResource("/defaults/xpages-project/resources-prefs.dxl"));
     assertTrue(prefs.contains("encoding/<project>=UTF-8"));
@@ -143,6 +144,8 @@ class DesignDefaultsClasspathTest {
     // Same-length CDFILE edits may pad the Eclipse project name with spaces.
     assertTrue(project.matches("(?s).*<name>kyber\\.nsf\\s*</name>.*"));
     assertTrue(plugin.contains("id=\"kyber_nsf\""));
+    assertFalse(plugin.indexOf('\0') >= 0, "plugin.xml starter must not end with a trailing NUL");
+    assertTrue(plugin.endsWith("</plugin>\n") || plugin.endsWith("</plugin>"));
     assertTrue(activator.contains("kyber_nsf"));
     assertFalse(project.contains("kyber_blank"));
     String manifest = filePayload(readResource("/defaults/xpages-project/manifest-mf.dxl"));
@@ -158,6 +161,26 @@ class DesignDefaultsClasspathTest {
     try (var in = XPagesProject.class.getResourceAsStream(path)) {
       assertTrue(in != null, "missing " + path);
       return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+    }
+  }
+
+  private static void assertStarterPayloadHasNoTrailingNul(String file, String dxl) {
+    Matcher matcher =
+        Pattern.compile("(?is)<rawitemdata[^>]*>\\s*([A-Za-z0-9+/=\\s]+)\\s*</rawitemdata>")
+            .matcher(dxl);
+    if (!matcher.find()) {
+      return;
+    }
+    byte[] raw = Base64.getMimeDecoder().decode(matcher.group(1).replaceAll("\\s+", ""));
+    assertTrue(raw.length > 42, file);
+    assertFalse(raw[raw.length - 1] == 0, file + " payload ends with NUL");
+    Matcher size = Pattern.compile("<number>(\\d+)</number>").matcher(dxl);
+    if (size.find() && dxl.contains("$FileSize")) {
+      int fileSize = Integer.parseInt(size.group(1));
+      int payload = raw.length - 42;
+      if (!"activator-class.dxl".equals(file)) {
+        assertEquals(fileSize, payload, file + " FileSize");
+      }
     }
   }
 

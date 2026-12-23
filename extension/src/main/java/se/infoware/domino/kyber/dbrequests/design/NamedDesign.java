@@ -18,6 +18,9 @@ final class NamedDesign {
   static void get(DbRequestParameters<JsonObject> request) throws Exception {
     String type = RequestParams.requireType(request.incoming);
     String name = RequestParams.requireName(request.incoming);
+    if ("image".equals(type)) {
+      DesignElementLookup.normalizeImageNameCheck(name);
+    }
     Database db = request.db();
     String dxl;
     if (HideSiblings.supports(type)) {
@@ -89,6 +92,9 @@ final class NamedDesign {
   static void delete(DbRequestParameters<JsonObject> request) throws Exception {
     String type = RequestParams.requireType(request.incoming);
     String name = RequestParams.requireName(request.incoming);
+    if ("image".equals(type)) {
+      DesignElementLookup.normalizeImageNameCheck(name);
+    }
     Database db = request.db();
     DesignAccess.requireDeleteDocuments(request.session(), db);
     String hide = RequestParams.optionalHide(request.incoming);

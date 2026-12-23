@@ -25,6 +25,10 @@ final class DesignImportCheck {
         throw new KeepExceptionWrongDataRequest(
             "Cannot delete the ACL with the design import delete flag");
       }
+      if ("launchsettings".equals(type)) {
+        throw new KeepExceptionWrongDataRequest(
+            "Cannot delete launch settings with the design import delete flag");
+      }
       String name = element.getString("name");
       if (name == null || name.isBlank()) {
         throw new KeepExceptionWrongDataRequest("name is required to delete type " + type);
@@ -44,6 +48,8 @@ final class DesignImportCheck {
       case "sharedactions" -> DesignDxl.requireSharedActionsName(dxl);
       case "databasescript" -> DesignDxl.requireRootOnly(dxl, "databasescript");
       case "dbicon" -> requireDbIcon(dxl);
+      case "launchsettings" ->
+          DesignDxl.requireRootOnlyReturningLocalName(dxl, "database", "launchsettings");
       case "image" -> DesignDxl.requireRootName(dxl, "imageresource");
       case "fileresource" -> DesignDxl.requireRootName(dxl, "fileresource");
       case "stylesheet" -> DesignDxl.requireRootName(dxl, "stylesheetresource");

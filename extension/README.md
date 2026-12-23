@@ -29,7 +29,7 @@ Standard collection CRUD:
 | **Delete** | `DELETE /agents/{name}` | `deleteAgent` |
 | **Special names** | `GET\|PUT\|DELETE /named/{type}?name=` (e.g. type `subform`, name `(SignatureOption)`) | `getNamed` / `updateNamed` / `deleteNamed` |
 
-Same pattern for other named types (`/forms`, `/scriptlibraries`, `/xpagesresources`, …). Write responses include exported `dxl`. Use `/named/{type}?name=` when the Domino title has parentheses or other characters that Vert.x rejects **raw** in a path segment (encode `%28`/`%29` also works on `/…/{name}`).
+Same pattern for other named types (`/forms`, `/scriptlibraries`, `/xpagesresources`, …). Write responses include exported `dxl`. Use `/named/{type}?name=` when the Domino title has parentheses or other characters that Vert.x rejects **raw** in a path segment (encode `%28`/`%29` also works on `/…/{name}`). When several Notes/Web/Mobile copies share a title, pass `hide=` (`notes`, `web`, `mobile`). Distinct hide siblings without `hide=` are HTTP 409.
 
 A list keeps the name array and adds `elements`: `name`, `noteId`, and `unid`, plus `fileName`, `aliases` and `kind` when the note has them. `unid` stays when the name changes. `kind` is filled for agents, script libraries and Java sources. `aliases` is the part of the name after `|`, the name used by a URL or `OpenForm`.
 
@@ -63,7 +63,7 @@ A database without that category responds **403** with the message **Not Kyber e
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| GET | `/export?nsfPath=` | Design export of a database that already exists. `skipped` rows always have `type` and `message`; `name` when known |
+| GET | `/export?nsfPath=` | Design export of a database that already exists. `skipped` rows always have `type` and `message`; `name` when known. `keysOnly=true` returns type and name without DXL. Workspace launch settings export as type `launchsettings` |
 | PUT | `/import?nsfPath=&dbTitle=&compile=` | Design import. When the file is missing, checks Create databases & templates and creates the NSF. `compile=false` skips LotusScript compile for that request (chunked import uses it until the last chunk). Response may include `compile` and a truncated `importerLog` |
 | POST | `/validate?nsfPath=` | Dry-run of `PUT /import`. Pre-checks plus Domino importer against a scratch NSF (target unchanged). Response: `valid`, `errors`, `warnings`, truncated `importerLog`. Scratch needs Create databases & templates. The NSF must already exist |
 | POST | `/database?nsfPath=&dbTitle=` | Create database. Checks Create databases & templates and sets the category KyberEnabled. 409 if the file exists |
@@ -348,7 +348,7 @@ A LotusScript class written as its own `<code event>` is stored in `declarations
 
 ### Images
 
-`$DBIcon` is excluded — use `/dbicon`.
+`$DBIcon` is excluded from the list — use `/dbicon`. `GET`, `PUT`, and `DELETE /images/$DBIcon` are refused.
 
 | Method | Path |
 |--------|------|

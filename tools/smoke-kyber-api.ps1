@@ -1825,6 +1825,23 @@ if ($iconDxl -notmatch [regex]::Escape("kyber-icon.png")) {
 }
 Ok "GET /dbicon ($NsfPath)"
 Invoke-UpdateOnly "dbicon"
+$code = Invoke-Design GET (Design-Url "images") -OutFile $out
+if ($code -ne "200") { Fail "GET /images on $NsfPath -> HTTP $code $(Get-ResponseText)" }
+$imageList = Get-ResponseText
+if ($imageList -match [regex]::Escape('$DBIcon')) {
+  Fail "GET /images listed `$DBIcon"
+}
+Ok "GET /images omits `$DBIcon"
+$code = Invoke-Design GET (Design-Url "images/%24DBIcon") -OutFile $out
+if ($code -eq "200") { Fail "GET /images/`$DBIcon should be refused, got HTTP 200" }
+Ok "GET /images/`$DBIcon refused ($code)"
+$code = Invoke-Design GET (Design-Url "export" "keysOnly=true") -OutFile $out
+if ($code -ne "200") { Fail "GET /export?keysOnly=true on $NsfPath -> HTTP $code $(Get-ResponseText)" }
+$keys = (Get-ResponseText) | ConvertFrom-Json
+if (-not $keys.keysOnly) { Fail "GET /export?keysOnly=true did not set keysOnly" }
+$launch = @($keys.elements | Where-Object { $_.type -eq "launchsettings" })
+if ($launch.Count -lt 1) { Fail "GET /export?keysOnly=true omitted launchsettings" }
+Ok "GET /export keysOnly includes launchsettings"
 
 foreach ($path in @("about", "using", "databasescript", "xspproperties")) {
   Invoke-SingletonCrud $path

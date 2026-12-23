@@ -112,6 +112,14 @@ final class DesignLotusScriptCompile {
         skipped,
         errors,
         done);
+    db.getDesign()
+        .getAboutDocument()
+        .ifPresent(el -> compileSingleton(db, exporter, el, "about", compiled, skipped, errors, done));
+    db.getDesign()
+        .getUsingDocument()
+        .ifPresent(el -> compileSingleton(db, exporter, el, "using", compiled, skipped, errors, done));
+    compileStream(
+        db, exporter, db.getDesign().getNavigators(), "navigator", compiled, skipped, errors, done);
 
     return new JsonObject()
         .put("compiledCount", compiled.size())
@@ -296,6 +304,25 @@ final class DesignLotusScriptCompile {
     return order;
   }
 
+  private static void compileSingleton(
+      Database db,
+      DxlExporter exporter,
+      DesignElement el,
+      String type,
+      JsonArray compiled,
+      JsonArray skipped,
+      JsonArray errors,
+      Set<String> done) {
+    if (el == null) {
+      return;
+    }
+    if (!shouldCompileLotusScript(exporter, el, type)) {
+      skipNotLotusScript(type, type, skipped, done);
+      return;
+    }
+    compileOne(db, el, type, type, compiled, skipped, errors, done);
+  }
+
   private static void compileStream(
       Database db,
       DxlExporter exporter,
@@ -352,7 +379,10 @@ final class DesignLotusScriptCompile {
     if (!"agent".equals(type)
         && !"sharedfield".equals(type)
         && !"sharedcolumn".equals(type)
-        && !"frameset".equals(type)) {
+        && !"frameset".equals(type)
+        && !"about".equals(type)
+        && !"using".equals(type)
+        && !"navigator".equals(type)) {
       return true;
     }
     try {

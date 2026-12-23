@@ -8,6 +8,7 @@ import com.hcl.domino.design.DbProperties;
 import com.hcl.domino.design.DesignAgent;
 import com.hcl.domino.design.DesignElement;
 import com.hcl.domino.design.Frameset;
+import com.hcl.domino.design.Navigator;
 import com.hcl.domino.design.ScriptLibrary;
 import com.hcl.domino.design.SharedActions;
 import com.hcl.domino.design.UsingDocument;
@@ -209,7 +210,7 @@ final class DesignElementImport {
         dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
       }
-      case "agent", "databasescript" -> {
+      case "agent", "databasescript", "scriptlibrary", "about", "using", "navigator" -> {
         dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
       }
@@ -285,6 +286,7 @@ final class DesignElementImport {
       }
       case "about" -> {
         DesignDxl.requireRootOnly(dxl, "helpaboutdocument");
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         AboutDocument el =
             db.getDesign()
@@ -293,10 +295,14 @@ final class DesignElementImport {
                     () ->
                         new KeepExceptionServer(
                             "AboutDocument missing after DXL import; cannot sign"));
+        if (dxl.toLowerCase(Locale.ROOT).contains("<lotusscript")) {
+          compileLotusScript(el, "AboutDocument", "about");
+        }
         trace.accept(safeSign(el, dxl, comments));
       }
       case "using" -> {
         DesignDxl.requireRootOnly(dxl, "helpusingdocument");
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         UsingDocument el =
             db.getDesign()
@@ -305,6 +311,9 @@ final class DesignElementImport {
                     () ->
                         new KeepExceptionServer(
                             "UsingDocument missing after DXL import; cannot sign"));
+        if (dxl.toLowerCase(Locale.ROOT).contains("<lotusscript")) {
+          compileLotusScript(el, "UsingDocument", "using");
+        }
         trace.accept(safeSign(el, dxl, comments));
       }
       case "sharedactions" -> {
@@ -587,8 +596,13 @@ final class DesignElementImport {
       }
       case "navigator" -> {
         name = DesignDxl.requireDesignName(dxl, "navigator", "note");
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
-        trace.accept(signNamed(db.getDesign().getNavigator(name), "Navigator", name, dxl, comments));
+        Optional<Navigator> navigator = db.getDesign().getNavigator(name);
+        if (dxl.toLowerCase(Locale.ROOT).contains("<lotusscript")) {
+          compileLotusScript(navigator.orElse(null), "Navigator", name);
+        }
+        trace.accept(signNamed(navigator, "Navigator", name, dxl, comments));
       }
       case "jar", "applet", "javasource", "webcontent", "xspproperties", "xpagesresource", "designnote" -> {
         String requested =

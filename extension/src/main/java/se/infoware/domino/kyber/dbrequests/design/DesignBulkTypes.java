@@ -30,6 +30,7 @@ final class DesignBulkTypes {
     dirs.put("sharedactions", "sharedactions");
     dirs.put("databasescript", "");
     dirs.put("dbicon", "");
+    dirs.put("launchsettings", "");
     dirs.put("image", "images");
     dirs.put("fileresource", "fileresources");
     dirs.put("webcontent", "webcontent");
@@ -104,6 +105,7 @@ final class DesignBulkTypes {
           "wiringproperties",
           "compositeapplication",
           "compositecomponent",
+          "launchsettings",
           // ACL last: apply after design so the payload ACL is the final state when present
           "acl"
         }) {
@@ -120,7 +122,8 @@ final class DesignBulkTypes {
           "using",
           "databasescript",
           "xspproperties",
-          "dbicon");
+          "dbicon",
+          "launchsettings");
 
   private DesignBulkTypes() {}
 

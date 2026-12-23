@@ -48,4 +48,39 @@ class WorkspaceIconTest {
   void imageElementIsAbsentWhenTheResourceHasNoPicture() {
     assertNull(WorkspaceIcon.imageElement("<imageresource name='$DBIcon'/>"));
   }
+
+  @Test
+  void launchSettingsExportWrapsTheIconNoteElement() {
+    String icon =
+        "<iconnote><launchsettings><noteslaunch whenopened='openframeset' frameset='Main'/></launchsettings></iconnote>";
+    String dxl = WorkspaceIcon.launchSettingsDxl(icon);
+    assertTrue(dxl.contains("<database "));
+    assertTrue(dxl.contains("<launchsettings><noteslaunch whenopened='openframeset' frameset='Main'/></launchsettings>"));
+    assertEquals("", WorkspaceIcon.launchSettingsDxl("<iconnote><png>AA==</png></iconnote>"));
+  }
+
+  @Test
+  void liveIconFlagsRebuildFramesetAndAboutLaunch() {
+    assertEquals(
+        "<noteslaunch whenopened='openframeset' frameset='$MainFrameset'/>",
+        WorkspaceIcon.notesLaunch("JFS7", itemMap("$DefaultFrameset", "$MainFrameset")));
+    assertEquals(
+        "<weblaunch whenopened='openframeset' frameset='$MainFrameset'/>",
+        WorkspaceIcon.webLaunch("JFS7", itemMap("$DefaultWebFrameset", "$MainFrameset")));
+    assertEquals(
+        "<noteslaunch whenopened='openaboutdocument'/>",
+        WorkspaceIcon.notesLaunch("Jp7", itemMap()));
+    assertEquals("", WorkspaceIcon.webLaunch("Jp7", itemMap()));
+    assertEquals(
+        "<weblaunch whenopened='openxpage' xpage='main.xsp'/>",
+        WorkspaceIcon.webLaunch("J7F!f", itemMap("$DefaultXPage", "main.xsp")));
+  }
+
+  private static java.util.function.Function<String, String> itemMap(String... pairs) {
+    java.util.Map<String, String> items = new java.util.LinkedHashMap<>();
+    for (int i = 0; i + 1 < pairs.length; i += 2) {
+      items.put(pairs[i], pairs[i + 1]);
+    }
+    return items::get;
+  }
 }

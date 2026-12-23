@@ -60,6 +60,20 @@ class DesignImportCheckTest {
   }
 
   @Test
+  void launchSettingsDatabaseDxlIsAccepted() {
+    assertDoesNotThrow(
+        () ->
+            DesignImportCheck.check(
+                new JsonObject()
+                    .put("type", "launchsettings")
+                    .put(
+                        "dxl",
+                        "<database xmlns='http://www.lotus.com/dxl'><launchsettings>"
+                            + "<noteslaunch whenopened='openframeset' frameset='Main'/>"
+                            + "</launchsettings></database>")));
+  }
+
+  @Test
   void deleteNeedsANameAndCannotRemoveTheAcl() {
     assertDoesNotThrow(
         () ->

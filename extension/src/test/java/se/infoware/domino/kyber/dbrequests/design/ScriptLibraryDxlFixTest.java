@@ -310,6 +310,42 @@ class ScriptLibraryDxlFixTest {
   }
 
   @Test
+  void storesAboutUsingAndNavigatorLayout() {
+    String about =
+        "<helpaboutdocument>"
+            + "<body><richtext><par def='1'>About</par></richtext></body>"
+            + "<code event='Helper'><lotusscript>Function Helper As String\nEnd Function\n</lotusscript></code>"
+            + "<code event='weekly_data'><lotusscript>Sub weekly_data\nEnd Sub\n</lotusscript></code>"
+            + "<code event='Collect'><lotusscript>Class ProbeAboutClass\nEnd Class\n</lotusscript></code>"
+            + "</helpaboutdocument>";
+    String preparedAbout = ScriptLibraryDxlFix.prepareIncomingDxl(about);
+    assertTrue(declarations(preparedAbout).contains("Class ProbeAboutClass"));
+    assertFalse(preparedAbout.contains("event='Collect'"));
+    assertEquals("declarations,weekly_data,Helper", events(preparedAbout));
+    assertTrue(preparedAbout.indexOf("</body>") < preparedAbout.indexOf("event='declarations'"));
+
+    String using =
+        "<helpusingdocument>"
+            + "<body><richtext><par def='1'>Using</par></richtext></body>"
+            + "<code event='Collect'><lotusscript>Class ProbeUsingClass\nEnd Class\n</lotusscript></code>"
+            + "</helpusingdocument>";
+    String preparedUsing = ScriptLibraryDxlFix.prepareIncomingDxl(using);
+    assertTrue(declarations(preparedUsing).contains("Class ProbeUsingClass"));
+    assertFalse(preparedUsing.contains("event='Collect'"));
+
+    String navigator =
+        "<note class='view' name='ProbeNavigator'>"
+            + "<code event='Helper'><lotusscript>Function Helper As String\nEnd Function\n</lotusscript></code>"
+            + "<code event='weekly_data'><lotusscript>Sub weekly_data\nEnd Sub\n</lotusscript></code>"
+            + "<code event='Collect'><lotusscript>Class ProbeNavClass\nEnd Class\n</lotusscript></code>"
+            + "</note>";
+    String preparedNav = ScriptLibraryDxlFix.prepareIncomingDxl(navigator);
+    assertTrue(declarations(preparedNav).contains("Class ProbeNavClass"));
+    assertFalse(preparedNav.contains("event='Collect'"));
+    assertEquals("declarations,weekly_data,Helper", events(preparedNav));
+  }
+
+  @Test
   void keepsInterleavedSubFunctionOrder() {
     String in =
         "<scriptlibrary name='IASControls'>"

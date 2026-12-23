@@ -133,6 +133,7 @@ final class DesignValidateDryRun {
         if (element.getBoolean("delete", false)) {
           continue;
         }
+        boolean imported = false;
         try {
           DesignElementImport.dryRunImport(
               importer,
@@ -140,11 +141,15 @@ final class DesignValidateDryRun {
               element.getString("type", ""),
               element.getString("dxl", ""),
               element.getString("name"));
+          imported = true;
         } catch (Exception e) {
           String message = e.getMessage() == null ? e.toString() : e.getMessage();
           JsonObject row = DesignValidate.errorRow(i, element, message);
           row.put("code", "importer_error");
           out.errors.add(row);
+        }
+        if (!imported) {
+          continue;
         }
         String piece = importer.getResultLog();
         if (piece != null && !piece.isBlank()) {

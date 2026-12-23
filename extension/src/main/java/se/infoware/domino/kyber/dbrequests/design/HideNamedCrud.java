@@ -12,6 +12,7 @@ final class HideNamedCrud {
 
   static void get(DbRequestParameters<JsonObject> request, String type) throws Exception {
     String name = RequestParams.requireName(request.incoming);
+    refuseDbIcon(type, name);
     Database db = request.db();
     DesignElement el =
         HideSiblings.require(db, type, name, RequestParams.optionalHide(request.incoming), null);
@@ -21,11 +22,18 @@ final class HideNamedCrud {
 
   static void delete(DbRequestParameters<JsonObject> request, String type) throws Exception {
     String name = RequestParams.requireName(request.incoming);
+    refuseDbIcon(type, name);
     Database db = request.db();
     DesignAccess.requireDeleteDocuments(request.session(), db);
     DesignElement el =
         HideSiblings.require(db, type, name, RequestParams.optionalHide(request.incoming), null);
     el.delete();
     request.emit(new JsonObject().put("success", true).put("name", name));
+  }
+
+  private static void refuseDbIcon(String type, String name) throws Exception {
+    if ("image".equals(type)) {
+      DesignElementLookup.normalizeImageNameCheck(name);
+    }
   }
 }

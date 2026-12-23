@@ -108,6 +108,8 @@ final class DesignElementExport {
           return Optional.of(exporter.exportDocument(opt.get().getDocument()));
         });
 
+    exportLaunchSettings(elements, db, exporter, exportedUnids);
+
     exportNamed(elements, "image", db.getDesign().getImageResources(), exporter, exportedUnids, skipped);
     exportNamed(elements, "fileresource", db.getDesign().getFileResources(), exporter, exportedUnids, skipped);
     exportNamed(elements, "stylesheet", db.getDesign().getStyleSheets(), exporter, exportedUnids, skipped);
@@ -204,6 +206,7 @@ final class DesignElementExport {
     } catch (RuntimeException ignored) {
       // continue
     }
+    addLaunchSettingsKey(elements, db, seenUnids);
 
     for (SharedActions el : SharedActionsNotes.list(db)) {
       trackUnid(seenUnids, el.getDocument());
@@ -361,6 +364,49 @@ final class DesignElementExport {
       row.put("unid", unid);
     }
     return row.put("dxl", dxl);
+  }
+
+  private static void exportLaunchSettings(
+      JsonArray elements, Database db, DxlExporter exporter, Set<String> exportedUnids) {
+    Optional<Document> icon = WorkspaceIcon.iconNote(db);
+    if (icon.isEmpty()) {
+      return;
+    }
+    trackUnid(exportedUnids, icon.get());
+    try {
+      String iconDxl = exporter.exportDocument(icon.get());
+      String dxl = WorkspaceIcon.launchSettingsDxl(iconDxl);
+      if (dxl == null || dxl.isBlank()) {
+        dxl = WorkspaceIcon.launchSettingsDxl(icon.get());
+      }
+      if (dxl == null || dxl.isBlank()) {
+        return;
+      }
+      elements.add(exportedElement("launchsettings", null, dxl));
+    } catch (Exception ignored) {
+      // residual export must not pick up the icon note
+    }
+  }
+
+  private static void addLaunchSettingsKey(JsonArray elements, Database db, Set<String> seenUnids) {
+    Optional<Document> icon = WorkspaceIcon.iconNote(db);
+    if (icon.isEmpty()) {
+      return;
+    }
+    trackUnid(seenUnids, icon.get());
+    try {
+      String dxl =
+          WorkspaceIcon.launchSettingsDxl(
+              DxlExportOptions.create(db).exportDocument(icon.get()));
+      if (dxl == null || dxl.isBlank()) {
+        dxl = WorkspaceIcon.launchSettingsDxl(icon.get());
+      }
+      if (dxl != null && !dxl.isBlank()) {
+        elements.add(keyElement("launchsettings", null));
+      }
+    } catch (Exception ignored) {
+      // keys stay without launch settings
+    }
   }
 
   private static void exportSharedActions(

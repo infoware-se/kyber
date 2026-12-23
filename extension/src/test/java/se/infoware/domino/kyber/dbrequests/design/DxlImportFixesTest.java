@@ -100,6 +100,9 @@ class DxlImportFixesTest {
     assertTrue(DxlImportFixes.hasPrepareIncomingFix("folder"));
     assertTrue(DxlImportFixes.hasPrepareIncomingFix("sharedfield"));
     assertTrue(DxlImportFixes.hasPrepareIncomingFix("sharedactions"));
+    assertTrue(DxlImportFixes.hasPrepareIncomingFix("about"));
+    assertTrue(DxlImportFixes.hasPrepareIncomingFix("using"));
+    assertTrue(DxlImportFixes.hasPrepareIncomingFix("navigator"));
   }
 
   @Test
@@ -179,6 +182,15 @@ class DxlImportFixesTest {
     assertTrue(preparedView.contains("event='queryopendocument'"));
     assertTrue(preparedView.indexOf("event='Helper'") < preparedView.indexOf("event='weekly_data'"));
 
+    String aboutLs =
+        "<helpaboutdocument>"
+            + "<body><richtext><par def='1'>About</par></richtext></body>"
+            + "<code event='Collect'><lotusscript>Class ProbeAboutClass\nEnd Class\n</lotusscript></code>"
+            + "</helpaboutdocument>";
+    String preparedAbout = DxlImportFixes.prepareIncoming(null, "about", aboutLs);
+    assertTrue(preparedAbout.contains("Class ProbeAboutClass"));
+    assertFalse(preparedAbout.contains("event='Collect'"));
+
     String fieldLs =
         "<sharedfield name='ProbeFieldLs'><field type='text' name='ProbeFieldLs'>"
             + "<code event='Helper'><lotusscript>Function Helper As String\nEnd Function\n</lotusscript></code>"
@@ -226,6 +238,7 @@ class DxlImportFixesTest {
                 "extension/src/main/java/se/infoware/domino/kyber/dbrequests/design/HideVariantFix.java"),
             StandardCharsets.UTF_8);
     assertTrue(importSrc.contains("DxlImportFixes.prepareIncoming"));
+    assertTrue(importSrc.contains("\"scriptlibrary\", \"about\", \"using\", \"navigator\""));
     assertFalse(importSrc.contains("TableDxlFix.prepareIncomingDxl"));
     assertFalse(importSrc.contains("FormulaDxlFix.prepareIncomingDxl"));
     assertFalse(importSrc.contains("PictureDxlFix.prepareIncomingDxl"));
@@ -239,6 +252,18 @@ class DxlImportFixesTest {
                 "extension/src/main/java/se/infoware/domino/kyber/dbrequests/design/SameTitleDupFix.java"),
             StandardCharsets.UTF_8);
     assertTrue(sameTitleSrc.contains("DxlImportFixes.prepareIncoming"));
+    String dryRunSrc =
+        Files.readString(
+            root.resolve(
+                "extension/src/main/java/se/infoware/domino/kyber/dbrequests/design/DesignValidateDryRun.java"),
+            StandardCharsets.UTF_8);
+    assertTrue(dryRunSrc.contains("if (!imported)"));
+    String listSrc =
+        Files.readString(
+            root.resolve(
+                "extension/src/main/java/se/infoware/domino/kyber/dbrequests/design/ListImages.java"),
+            StandardCharsets.UTF_8);
+    assertTrue(listSrc.contains("isDbIconName"));
   }
 
   private static Path findRepoRoot() {
