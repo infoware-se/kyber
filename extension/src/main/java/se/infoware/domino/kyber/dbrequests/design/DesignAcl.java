@@ -28,8 +28,8 @@ import org.w3c.dom.NodeList;
  *
  * <p>{@code kyber.nsf} gets the entries in {@link #createdAclEntries()}. Any other new database
  * matches the shape of the curated {@code kyber_blank.nsf} reference: {@code -Default-} and
- * Anonymous at No Access, LocalDomainAdmins / LocalDomainServers / creator as Manager, no ACL
- * roles and no administration server. An ACL imported later is left as imported.
+ * Anonymous at No Access, LocalDomainAdmins / LocalDomainServers / creator as Manager, no ACL roles
+ * and no administration server. An ACL imported later is left as imported.
  */
 final class DesignAcl {
 
@@ -51,23 +51,14 @@ final class DesignAcl {
     entries.add(entry("-Default-", AclLevel.NOACCESS, EnumSet.noneOf(AclFlag.class)));
     entries.add(entry("Anonymous", AclLevel.NOACCESS, EnumSet.noneOf(AclFlag.class)));
     entries.add(
-        entry(
-            "OtherDomainServers",
-            AclLevel.NOACCESS,
-            EnumSet.of(AclFlag.SERVER, AclFlag.GROUP)));
+        entry("OtherDomainServers", AclLevel.NOACCESS, EnumSet.of(AclFlag.SERVER, AclFlag.GROUP)));
     if (person != null) {
       entries.add(entry(person, AclLevel.MANAGER, EnumSet.of(AclFlag.PERSON)));
     }
     entries.add(
-        entry(
-            LOCAL_DOMAIN_ADMINS,
-            AclLevel.MANAGER,
-            EnumSet.of(AclFlag.PERSON, AclFlag.GROUP)));
+        entry(LOCAL_DOMAIN_ADMINS, AclLevel.MANAGER, EnumSet.of(AclFlag.PERSON, AclFlag.GROUP)));
     entries.add(
-        entry(
-            LOCAL_DOMAIN_SERVERS,
-            AclLevel.MANAGER,
-            EnumSet.of(AclFlag.SERVER, AclFlag.GROUP)));
+        entry(LOCAL_DOMAIN_SERVERS, AclLevel.MANAGER, EnumSet.of(AclFlag.SERVER, AclFlag.GROUP)));
     return List.copyOf(entries);
   }
 
@@ -76,15 +67,9 @@ final class DesignAcl {
     return List.of(
         entry("-Default-", AclLevel.NOACCESS, EnumSet.noneOf(AclFlag.class)),
         entry("Anonymous", AclLevel.NOACCESS, EnumSet.noneOf(AclFlag.class)),
-        entry(
-            "OtherDomainServers",
-            AclLevel.NOACCESS,
-            EnumSet.of(AclFlag.SERVER, AclFlag.GROUP)),
+        entry("OtherDomainServers", AclLevel.NOACCESS, EnumSet.of(AclFlag.SERVER, AclFlag.GROUP)),
         entry("LocalKeepAdmins", AclLevel.MANAGER, EnumSet.of(AclFlag.GROUP)),
-        entry(
-            LOCAL_DOMAIN_ADMINS,
-            AclLevel.MANAGER,
-            EnumSet.of(AclFlag.PERSON, AclFlag.GROUP)),
+        entry(LOCAL_DOMAIN_ADMINS, AclLevel.MANAGER, EnumSet.of(AclFlag.PERSON, AclFlag.GROUP)),
         entry(LOCAL_DOMAIN_SERVERS, AclLevel.MANAGER, EnumSet.of(AclFlag.SERVER)));
   }
 
@@ -163,7 +148,9 @@ final class DesignAcl {
     }
   }
 
-  /** DXL {@code maxinternetaccess} on the {@code <acl>} root, or null when the attribute is absent. */
+  /**
+   * DXL {@code maxinternetaccess} on the {@code <acl>} root, or null when the attribute is absent.
+   */
   static AclLevel parseMaxInternetAccess(Element root) throws KeepExceptionWrongDataRequest {
     if (root == null || !root.hasAttribute("maxinternetaccess")) {
       return null;
@@ -223,8 +210,8 @@ final class DesignAcl {
   }
 
   /**
-   * DXL {@code adminservermaymodify='authorreaderfields'} is ACL flag {@code
-   * ADMIN_READERAUTHOR}. JNX {@link Acl} has no getter/setter for ACL-wide flags.
+   * DXL {@code adminservermaymodify='authorreaderfields'} is ACL flag {@code ADMIN_READERAUTHOR}.
+   * JNX {@link Acl} has no getter/setter for ACL-wide flags.
    */
   static void setAdminServerMayModify(Database db, String raw) throws Exception {
     if (db == null) {
@@ -341,7 +328,11 @@ final class DesignAcl {
   private static short invokeSetMaxPasswordAccess(int dbHandle, short level) throws Exception {
     Class<?> nativeLibrary = Class.forName("com.sun.jna.NativeLibrary");
     Object library = nativeLibrary.getMethod("getInstance", String.class).invoke(null, "nnotes");
-    Object function = library.getClass().getMethod("getFunction", String.class).invoke(library, "NSFSetMaxPasswordAccess");
+    Object function =
+        library
+            .getClass()
+            .getMethod("getFunction", String.class)
+            .invoke(library, "NSFSetMaxPasswordAccess");
     Object status =
         function
             .getClass()
@@ -572,8 +563,7 @@ final class DesignAcl {
     return trimmed.isEmpty() ? null : trimmed;
   }
 
-  record StarterEntry(
-      String name, AclLevel level, Collection<AclFlag> flags, List<String> roles) {}
+  record StarterEntry(String name, AclLevel level, Collection<AclFlag> flags, List<String> roles) {}
 
   /** {@code GET /acl/entries} — same entry rows as {@link #readJson}. */
   static JsonObject listEntries(Database db) {
@@ -623,7 +613,9 @@ final class DesignAcl {
     return out;
   }
 
-  /** {@code DELETE /acl/entries/{name}} — refuses {@code -Default-} / {@code LocalDomainServers}. */
+  /**
+   * {@code DELETE /acl/entries/{name}} — refuses {@code -Default-} / {@code LocalDomainServers}.
+   */
   static JsonObject deleteEntry(Database db, String name) throws Exception {
     String n = requireEntryName(name);
     refuseProtectedDelete(n);
@@ -669,9 +661,7 @@ final class DesignAcl {
         .put("name", canonicalRole(acl, n));
   }
 
-  /**
-   * {@code DELETE /acl/roles/{name}} — refuses when any entry still assigns the role.
-   */
+  /** {@code DELETE /acl/roles/{name}} — refuses when any entry still assigns the role. */
   static JsonObject deleteRole(Database db, String name) throws Exception {
     String n = requireRoleName(name);
     Acl acl = db.getACL();
@@ -728,11 +718,7 @@ final class DesignAcl {
         continue;
       }
       String key =
-          String.valueOf(v)
-              .trim()
-              .toUpperCase(Locale.ROOT)
-              .replace("-", "_")
-              .replace(" ", "_");
+          String.valueOf(v).trim().toUpperCase(Locale.ROOT).replace("-", "_").replace(" ", "_");
       if (key.isEmpty()) {
         continue;
       }

@@ -40,8 +40,7 @@ final class DbIcon {
     Document doc = image.getDocument();
     boolean changed = false;
     if (doc.hasItem("$Flags")) {
-      String flags =
-          doc.getFirstItem("$Flags").map(item -> item.get(String.class, "")).orElse("");
+      String flags = doc.getFirstItem("$Flags").map(item -> item.get(String.class, "")).orElse("");
       String allowed = flagsAllowingRefresh(flags);
       if (!allowed.equals(flags)) {
         doc.replaceItemValue("$Flags", allowed);
@@ -49,8 +48,7 @@ final class DbIcon {
       }
     }
     if (doc.hasItem("$FlagsExt")) {
-      String ext =
-          doc.getFirstItem("$FlagsExt").map(item -> item.get(String.class, "")).orElse("");
+      String ext = doc.getFirstItem("$FlagsExt").map(item -> item.get(String.class, "")).orElse("");
       if (isImportOnlyFlagsExt(ext)) {
         doc.removeItem("$FlagsExt");
         changed = true;

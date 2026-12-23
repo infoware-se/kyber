@@ -18,10 +18,10 @@ import se.infoware.domino.kyber.KyberLog;
  * can leave the empty note depending on import order.
  *
  * <p>Within each {@code type|name} group, drop only <em>empty shells</em> ({@code contentScore ==
- * 0}) when a richer sibling exists. Never collapse two non-empty notes — multilingual /
- * same-title variants (e.g. iwaredir agents) must all import. Groups with distinct client {@code
- * hide=} fingerprints are left alone for {@link HideVariantFix}. Distinct {@code $LANGUAGE} values
- * also skip the group.
+ * 0}) when a richer sibling exists. Never collapse two non-empty notes — multilingual / same-title
+ * variants (e.g. iwaredir agents) must all import. Groups with distinct client {@code hide=}
+ * fingerprints are left alone for {@link HideVariantFix}. Distinct {@code $LANGUAGE} values also
+ * skip the group.
  */
 final class ExactTitleDedupFix {
 
@@ -31,10 +31,8 @@ final class ExactTitleDedupFix {
   private static final Pattern LANGUAGE_ITEM =
       Pattern.compile(
           "(?is)<item\\s+name=(['\"])\\$LANGUAGE\\1[^>]*>\\s*<text>(.*?)</text>\\s*</item>");
-  private static final Pattern ROOT_TAG =
-      Pattern.compile("(?is)<([A-Za-z][\\w:.-]*)\\b([^>]*)>");
-  private static final Pattern ROOT_LANGUAGE =
-      Pattern.compile("(?i)\\blanguage=(['\"])(.*?)\\1");
+  private static final Pattern ROOT_TAG = Pattern.compile("(?is)<([A-Za-z][\\w:.-]*)\\b([^>]*)>");
+  private static final Pattern ROOT_LANGUAGE = Pattern.compile("(?i)\\blanguage=(['\"])(.*?)\\1");
 
   private ExactTitleDedupFix() {}
 
@@ -228,8 +226,7 @@ final class ExactTitleDedupFix {
     return lang == null ? "" : lang.trim().toLowerCase(Locale.ROOT);
   }
 
-  private static boolean richer(
-      int cand, int best, List<Integer> scores, List<Integer> lengths) {
+  private static boolean richer(int cand, int best, List<Integer> scores, List<Integer> lengths) {
     int cs = scores.get(cand);
     int bs = scores.get(best);
     if (cs != bs) {

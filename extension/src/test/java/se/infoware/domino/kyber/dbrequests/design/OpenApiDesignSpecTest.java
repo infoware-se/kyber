@@ -51,13 +51,22 @@ class OpenApiDesignSpecTest {
     assertFalse(root.getJsonObject("paths").containsKey("/defaults/{type}"));
     assertEquals(
         "lookupDesign",
-        root.getJsonObject("paths").getJsonObject("/lookup").getJsonObject("get").getString("operationId"));
+        root.getJsonObject("paths")
+            .getJsonObject("/lookup")
+            .getJsonObject("get")
+            .getString("operationId"));
     assertEquals(
         "searchDesign",
-        root.getJsonObject("paths").getJsonObject("/search").getJsonObject("get").getString("operationId"));
+        root.getJsonObject("paths")
+            .getJsonObject("/search")
+            .getJsonObject("get")
+            .getString("operationId"));
     assertEquals(
         "listFields",
-        root.getJsonObject("paths").getJsonObject("/fields").getJsonObject("get").getString("operationId"));
+        root.getJsonObject("paths")
+            .getJsonObject("/fields")
+            .getJsonObject("get")
+            .getString("operationId"));
     assertNotNull(
         root.getJsonObject("paths")
             .getJsonObject("/fields")
@@ -66,7 +75,10 @@ class OpenApiDesignSpecTest {
             .getJsonObject("404"));
     assertEquals(
         "listColumns",
-        root.getJsonObject("paths").getJsonObject("/columns").getJsonObject("get").getString("operationId"));
+        root.getJsonObject("paths")
+            .getJsonObject("/columns")
+            .getJsonObject("get")
+            .getString("operationId"));
     assertNotNull(
         root.getJsonObject("paths")
             .getJsonObject("/columns")
@@ -75,7 +87,10 @@ class OpenApiDesignSpecTest {
             .getJsonObject("404"));
     assertEquals(
         "getDesignSummary",
-        root.getJsonObject("paths").getJsonObject("/summary").getJsonObject("get").getString("operationId"));
+        root.getJsonObject("paths")
+            .getJsonObject("/summary")
+            .getJsonObject("get")
+            .getString("operationId"));
     assertNotNull(
         root.getJsonObject("paths")
             .getJsonObject("/summary")
@@ -84,10 +99,16 @@ class OpenApiDesignSpecTest {
             .getJsonObject("404"));
     assertEquals(
         "getDesignDiff",
-        root.getJsonObject("paths").getJsonObject("/diff").getJsonObject("get").getString("operationId"));
+        root.getJsonObject("paths")
+            .getJsonObject("/diff")
+            .getJsonObject("get")
+            .getString("operationId"));
     assertEquals(
         "diffDesign",
-        root.getJsonObject("paths").getJsonObject("/diff").getJsonObject("post").getString("operationId"));
+        root.getJsonObject("paths")
+            .getJsonObject("/diff")
+            .getJsonObject("post")
+            .getString("operationId"));
     assertNotNull(
         root.getJsonObject("paths")
             .getJsonObject("/diff")
@@ -156,7 +177,10 @@ class OpenApiDesignSpecTest {
             .getString("operationId"));
     assertEquals(
         "copyDesign",
-        root.getJsonObject("paths").getJsonObject("/copy").getJsonObject("post").getString("operationId"));
+        root.getJsonObject("paths")
+            .getJsonObject("/copy")
+            .getJsonObject("post")
+            .getString("operationId"));
     assertNotNull(
         root.getJsonObject("paths")
             .getJsonObject("/copy")
@@ -165,7 +189,10 @@ class OpenApiDesignSpecTest {
             .getJsonObject("404"));
     assertEquals(
         "renameDesign",
-        root.getJsonObject("paths").getJsonObject("/rename").getJsonObject("post").getString("operationId"));
+        root.getJsonObject("paths")
+            .getJsonObject("/rename")
+            .getJsonObject("post")
+            .getString("operationId"));
     assertNotNull(
         root.getJsonObject("paths")
             .getJsonObject("/rename")
@@ -174,7 +201,10 @@ class OpenApiDesignSpecTest {
             .getJsonObject("404"));
     assertEquals(
         "patchDesign",
-        root.getJsonObject("paths").getJsonObject("/patch").getJsonObject("patch").getString("operationId"));
+        root.getJsonObject("paths")
+            .getJsonObject("/patch")
+            .getJsonObject("patch")
+            .getString("operationId"));
     assertNotNull(
         root.getJsonObject("paths")
             .getJsonObject("/patch")
@@ -183,7 +213,10 @@ class OpenApiDesignSpecTest {
             .getJsonObject("404"));
     assertEquals(
         "getDesignContent",
-        root.getJsonObject("paths").getJsonObject("/content").getJsonObject("get").getString("operationId"));
+        root.getJsonObject("paths")
+            .getJsonObject("/content")
+            .getJsonObject("get")
+            .getString("operationId"));
     assertNotNull(
         root.getJsonObject("paths")
             .getJsonObject("/content")
@@ -198,7 +231,10 @@ class OpenApiDesignSpecTest {
             .getJsonObject("404"));
     assertEquals(
         "compileDesign",
-        root.getJsonObject("paths").getJsonObject("/compile").getJsonObject("post").getString("operationId"));
+        root.getJsonObject("paths")
+            .getJsonObject("/compile")
+            .getJsonObject("post")
+            .getString("operationId"));
     assertEquals(
         "updateDatabaseCategory",
         root.getJsonObject("paths")
@@ -219,7 +255,10 @@ class OpenApiDesignSpecTest {
             .getString("operationId"));
     assertEquals(
         "listTemplates",
-        root.getJsonObject("paths").getJsonObject("/templates").getJsonObject("get").getString("operationId"));
+        root.getJsonObject("paths")
+            .getJsonObject("/templates")
+            .getJsonObject("get")
+            .getString("operationId"));
     assertEquals(
         "previewDefault",
         root.getJsonObject("paths")
@@ -236,7 +275,8 @@ class OpenApiDesignSpecTest {
     JsonObject export = root.getJsonObject("paths").getJsonObject("/export");
     assertNotNull(export.getJsonObject("get").getJsonObject("responses").getJsonObject("200"));
     JsonObject getProps =
-        export.getJsonObject("get")
+        export
+            .getJsonObject("get")
             .getJsonObject("responses")
             .getJsonObject("200")
             .getJsonObject("content")
@@ -249,10 +289,7 @@ class OpenApiDesignSpecTest {
     assertNotNull(skippedItem.getJsonObject("type"));
     assertNotNull(skippedItem.getJsonObject("message"));
     JsonObject exported =
-        getProps
-            .getJsonObject("elements")
-            .getJsonObject("items")
-            .getJsonObject("properties");
+        getProps.getJsonObject("elements").getJsonObject("items").getJsonObject("properties");
     assertEquals("368a", exported.getJsonObject("noteId").getString("example"));
     assertEquals(
         "AABBCCDDEEFF00112233445566778899", exported.getJsonObject("unid").getString("example"));
@@ -264,19 +301,14 @@ class OpenApiDesignSpecTest {
             .getJsonObject("/validate")
             .getJsonObject("post")
             .getString("operationId"));
-    JsonObject validateProps =
-        schemaProps(root.getJsonObject("paths"), "/validate", "post");
+    JsonObject validateProps = schemaProps(root.getJsonObject("paths"), "/validate", "post");
     JsonObject validateError =
-        validateProps
-            .getJsonObject("errors")
-            .getJsonObject("items")
-            .getJsonObject("properties");
+        validateProps.getJsonObject("errors").getJsonObject("items").getJsonObject("properties");
     assertNotNull(validateError.getJsonObject("index"));
     assertNotNull(validateError.getJsonObject("code"));
     assertNotNull(validateProps.getJsonObject("warnings"));
     assertNotNull(validateProps.getJsonObject("importerLog"));
-    JsonObject aclGet =
-        schemaProps(root.getJsonObject("paths"), "/acl", "get");
+    JsonObject aclGet = schemaProps(root.getJsonObject("paths"), "/acl", "get");
     assertNotNull(aclGet.getJsonObject("entries"));
     assertNotNull(aclGet.getJsonObject("roles"));
     assertEquals("8525812300456789", getProps.getJsonObject("replicaId").getString("example"));
@@ -324,10 +356,7 @@ class OpenApiDesignSpecTest {
     assertFalse(putProps.containsKey("lotusscript"));
     assertFalse(putProps.containsKey("log"));
     JsonObject resultRow =
-        putProps
-            .getJsonObject("results")
-            .getJsonObject("items")
-            .getJsonObject("properties");
+        putProps.getJsonObject("results").getJsonObject("items").getJsonObject("properties");
     assertFalse(resultRow.containsKey("log"));
     assertFalse(resultRow.containsKey("compiled"));
     boolean hasEncryption = false;
@@ -362,10 +391,7 @@ class OpenApiDesignSpecTest {
     JsonObject listed = schemaProps(paths, "/forms", "get");
     assertNotNull(listed.getJsonObject("Forms"));
     JsonObject element =
-        listed
-            .getJsonObject("elements")
-            .getJsonObject("items")
-            .getJsonObject("properties");
+        listed.getJsonObject("elements").getJsonObject("items").getJsonObject("properties");
     assertFalse(element.containsKey("fileName"));
     assertNotNull(element.getJsonObject("noteId"));
     assertNotNull(element.getJsonObject("unid"));
@@ -404,7 +430,9 @@ class OpenApiDesignSpecTest {
 
     JsonObject source = schemaProps(paths, "/forms", "post").getJsonObject("source");
     assertEquals("dxl,default", enumOf(source));
-    assertEquals("DXL stored on the note.", schemaProps(paths, "/forms", "post").getJsonObject("dxl").getString("description"));
+    assertEquals(
+        "DXL stored on the note.",
+        schemaProps(paths, "/forms", "post").getJsonObject("dxl").getString("description"));
     assertFalse(schemaProps(paths, "/forms", "post").containsKey("log"));
     assertFalse(schemaProps(paths, "/forms", "post").containsKey("compiled"));
     assertFalse(schemaProps(paths, "/agents", "post").containsKey("compiled"));
@@ -413,7 +441,10 @@ class OpenApiDesignSpecTest {
     assertNotNull(schemaProps(paths, "/xpages", "post").getJsonObject("xpagesProject"));
     assertNotNull(schemaProps(paths, "/javasources", "post").getJsonObject("xpagesProject"));
     JsonObject xpagesEnsure =
-        loadSpec().getJsonObject("components").getJsonObject("schemas").getJsonObject("XPagesProjectEnsure");
+        loadSpec()
+            .getJsonObject("components")
+            .getJsonObject("schemas")
+            .getJsonObject("XPagesProjectEnsure");
     assertNotNull(xpagesEnsure);
     assertNotNull(xpagesEnsure.getJsonObject("properties").getJsonObject("repaired"));
     assertNotNull(

@@ -36,8 +36,7 @@ final class DesignCopyRename {
     }
     String dxl =
         DesignElementLookup.exportDxl(sourceDb, t, from)
-            .orElseThrow(
-                () -> new KeepExceptionNotFound(t + " not found: " + from));
+            .orElseThrow(() -> new KeepExceptionNotFound(t + " not found: " + from));
     String rootsHint = rootHints(t);
     String renamed = DesignDxl.withName(DesignDxl.forNewNote(dxl), dest, rootsHint.split(","));
     DesignCrud.conflictIfExists(targetDb, t, dest);
@@ -46,8 +45,7 @@ final class DesignCopyRename {
         importer, targetDb, t, renamed, session, DxlDesignPatch.Mode.CREATE, dest);
     String after =
         DesignElementLookup.exportDxl(targetDb, t, dest)
-            .orElseThrow(
-                () -> new KeepExceptionServer("%s missing after copy: %s", t, dest));
+            .orElseThrow(() -> new KeepExceptionServer("%s missing after copy: %s", t, dest));
     JsonObject out =
         new JsonObject()
             .put("success", true)
@@ -82,8 +80,7 @@ final class DesignCopyRename {
     DesignCrud.conflictIfExists(db, t, dest);
     String dxl =
         DesignElementLookup.exportDxl(db, t, from)
-            .orElseThrow(
-                () -> new KeepExceptionNotFound(t + " not found: " + from));
+            .orElseThrow(() -> new KeepExceptionNotFound(t + " not found: " + from));
     String beforeUnid = NoteIds.unidFromDxl(dxl);
     String rootsHint = rootHints(t);
     String renamed = DesignDxl.withName(dxl, dest, rootsHint.split(","));
@@ -93,8 +90,7 @@ final class DesignCopyRename {
         importer, db, t, renamed, session, DxlDesignPatch.Mode.REPLACE, dest);
     String after =
         DesignElementLookup.exportDxl(db, t, dest)
-            .orElseThrow(
-                () -> new KeepExceptionServer("%s missing after rename: %s", t, dest));
+            .orElseThrow(() -> new KeepExceptionServer("%s missing after rename: %s", t, dest));
     String afterUnid = NoteIds.unidFromDxl(after);
     JsonObject out =
         new JsonObject()
@@ -102,9 +98,7 @@ final class DesignCopyRename {
             .put("type", t)
             .put("name", dest)
             .put("fromName", from)
-            .put(
-                "unidPreserved",
-                beforeUnid != null && beforeUnid.equalsIgnoreCase(afterUnid))
+            .put("unidPreserved", beforeUnid != null && beforeUnid.equalsIgnoreCase(afterUnid))
             .put("dxl", after);
     DesignPayload.enrich(out, after);
     return out;

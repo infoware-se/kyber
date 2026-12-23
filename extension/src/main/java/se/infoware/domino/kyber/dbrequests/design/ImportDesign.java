@@ -4,7 +4,6 @@ import com.hcl.domino.DominoClient;
 import com.hcl.domino.DominoException;
 import com.hcl.domino.data.Database;
 import com.hcl.domino.dxl.DxlImporter;
-import com.hcl.domino.keep.dbrequests.AsyncDominoJNXJson;
 import com.hcl.domino.keep.dbrequests.DbRequestParameters;
 import com.hcl.domino.keep.dbrequests.KeepJnxSession;
 import com.hcl.domino.keep.exceptions.KeepExceptionWrongDataRequest;
@@ -24,38 +23,37 @@ import se.infoware.domino.kyber.KyberLog;
 /**
  * Design import. PUT /import?nsfPath=&dbTitle=
  *
- * <p>HTTP handler remaps query {@code nsfPath} (target) to {@code targetNsfPath} and opens
- * {@code KeepConfig.nsf} as the KEEP connection DB so a missing NSF can be created first. The
- * {@link MinimumAcl} on this class is that bootstrap database only. Writes are authorized against
- * the target NSF: design changes need Designer, and replacing the ACL needs Manager.
+ * <p>HTTP handler remaps query {@code nsfPath} (target) to {@code targetNsfPath} and opens {@code
+ * KeepConfig.nsf} as the KEEP connection DB so a missing NSF can be created first. The {@link
+ * MinimumAcl} on this class is that bootstrap database only. Writes are authorized against the
+ * target NSF: design changes need Designer, and replacing the ACL needs Manager.
  *
- * <p>Per-type CRUD requires an existing database. {@code POST /database} also creates a missing NSF.
- * {@code KeepConfig.nsf} cannot be created. The first write to any NSF also creates {@code
+ * <p>Per-type CRUD requires an existing database. {@code POST /database} also creates a missing
+ * NSF. {@code KeepConfig.nsf} cannot be created. The first write to any NSF also creates {@code
  * kyber.nsf} when that file is missing. That database is left empty of design templates. It gets a
- * title, the Kyber ACL, and the same usage text in About and Using, so templates can be added
- * later in Domino Designer.
+ * title, the Kyber ACL, and the same usage text in About and Using, so templates can be added later
+ * in Domino Designer.
  *
- * <p>Optional query {@code dbTitle} sets the database title when the NSF is created (ignored if
- * the NSF already exists). Do not use {@code title} — KEEP may populate that from the bootstrap DB.
+ * <p>Optional query {@code dbTitle} sets the database title when the NSF is created (ignored if the
+ * NSF already exists). Do not use {@code title} — KEEP may populate that from the bootstrap DB.
  *
  * <p>Optional query {@code compile} defaults to true. Chunked clients pass {@code compile=false}
  * until the last chunk so {@code compileAll} runs once. Empty import and an import where every
- * element failed skip {@code compileAll}. Top-level {@code success} is false when {@code failed}
- * is greater than zero or {@code compile.errorCount} is greater than zero.
+ * element failed skip {@code compileAll}. Top-level {@code success} is false when {@code failed} is
+ * greater than zero or {@code compile.errorCount} is greater than zero.
  *
- * <p>On create of {@code kyber.nsf}, the ACL matches that database: {@code -Default-} and
- * {@code Anonymous} have no access, {@code OtherDomainServers} has no access, and
- * {@code LocalKeepAdmins}, {@code LocalDomainAdmins}, and {@code LocalDomainServers} are Manager.
- * Any other new NSF gets the {@code kyber_discussion145.nsf} ACL, with the creating user and the
- * server the file is created on in place of the names in that database. Those lists are written
- * only when the NSF is created. When the payload includes {@code type=acl}, that ACL DXL replaces
- * the database ACL. {@code -Default-} and {@code LocalDomainServers} must remain, or the ACL is
- * left unchanged. A created NSF receives the embedded Kyber
- * database icon unless the payload already contains one. On {@code kyber.nsf} that icon is the
- * database tile only; it is not a design template.
+ * <p>On create of {@code kyber.nsf}, the ACL matches that database: {@code -Default-} and {@code
+ * Anonymous} have no access, {@code OtherDomainServers} has no access, and {@code LocalKeepAdmins},
+ * {@code LocalDomainAdmins}, and {@code LocalDomainServers} are Manager. Any other new NSF gets the
+ * {@code kyber_discussion145.nsf} ACL, with the creating user and the server the file is created on
+ * in place of the names in that database. Those lists are written only when the NSF is created.
+ * When the payload includes {@code type=acl}, that ACL DXL replaces the database ACL. {@code
+ * -Default-} and {@code LocalDomainServers} must remain, or the ACL is left unchanged. A created
+ * NSF receives the embedded Kyber database icon unless the payload already contains one. On {@code
+ * kyber.nsf} that icon is the database tile only; it is not a design template.
  *
- * <p>Elements may set {@code "delete": true} with {@code name} to remove a design note instead
- * of importing DXL. A nameless note uses the exported name {@code unid:} followed by the note id.
+ * <p>Elements may set {@code "delete": true} with {@code name} to remove a design note instead of
+ * importing DXL. A nameless note uses the exported name {@code unid:} followed by the note id.
  */
 @MinimumAcl(AclLevel.READER)
 public class ImportDesign extends KyberRequest {
@@ -66,8 +64,7 @@ public class ImportDesign extends KyberRequest {
   public void process(DbRequestParameters<JsonObject> request) throws Exception {
     String target =
         firstNonBlank(
-            request.incoming.getString("targetNsfPath"),
-            request.incoming.getString("nsfPath"));
+            request.incoming.getString("targetNsfPath"), request.incoming.getString("nsfPath"));
     if (target == null || target.isBlank()) {
       throw new KeepExceptionWrongDataRequest("nsfPath (target) is required");
     }
@@ -75,7 +72,8 @@ public class ImportDesign extends KyberRequest {
 
     // Prefer dbTitle — KEEP request params often already contain "title" (bootstrap NSF title).
     String title =
-        firstNonBlank(request.incoming.getString("dbTitle"), request.incoming.getString("databaseTitle"));
+        firstNonBlank(
+            request.incoming.getString("dbTitle"), request.incoming.getString("databaseTitle"));
     if (title != null) {
       title = title.trim();
       if (title.isEmpty()) {
@@ -121,17 +119,17 @@ public class ImportDesign extends KyberRequest {
     if (!created && elements.isEmpty()) {
       request.emit(
           ReplicaIds.put(
-                  new JsonObject()
-                      .put("success", true)
-                      .put("partial", false)
-                      .put("created", false)
-                      .put("nsfPath", target)
-                      .put("imported", 0)
-                      .put("failed", 0)
-                      .put("aclApplied", false)
-                      .put("results", new JsonArray())
-                      .put("compile", DesignLotusScriptCompile.emptyResult()),
-                  db));
+              new JsonObject()
+                  .put("success", true)
+                  .put("partial", false)
+                  .put("created", false)
+                  .put("nsfPath", target)
+                  .put("imported", 0)
+                  .put("failed", 0)
+                  .put("aclApplied", false)
+                  .put("results", new JsonArray())
+                  .put("compile", DesignLotusScriptCompile.emptyResult()),
+              db));
       return;
     }
     if (created && title == null) {
@@ -210,373 +208,365 @@ public class ImportDesign extends KyberRequest {
     String aclError = null;
     DesignElementImport.setCompileAfterWrite(compile);
     try {
-    // Paren/hide-variant finalize must run after all staged imports in the chunk: soft-match /
-    // title lookup can collapse siblings if we rename mid-loop. Images finalize immediately.
-    List<JsonObject> parenFinalize = new ArrayList<>();
-    List<Integer> parenFinalizeResultIdx = new ArrayList<>();
-    List<JsonObject> hideFinalize = new ArrayList<>();
-    List<Integer> hideFinalizeResultIdx = new ArrayList<>();
-    List<JsonObject> sameTitleFinalize = new ArrayList<>();
-    List<Integer> sameTitleFinalizeResultIdx = new ArrayList<>();
-    for (JsonObject el : ordered) {
-      String type = el.getString("type", "");
-      String dxl = el.getString("dxl", "");
-      boolean isAcl = "acl".equalsIgnoreCase(DesignBulkTypes.normalize(type));
-      boolean delete = el.getBoolean("delete", false);
-      try {
-        refuseImageDbIcon(el);
-        JsonObject one;
-        if (delete) {
-          if (isAcl) {
-            throw new KeepExceptionWrongDataRequest("Cannot delete the ACL with the design import delete flag");
-          }
-          DesignAccess.requireDeleteDocuments(session, db);
-          one =
-              DesignElementImport.deleteOne(db, type, el.getString("name"), el.getString("dxl"));
-        } else {
-          // Staged soft-name / hide-variant notes must CREATE: UPSERT matches by title and
-          // replaces the sibling. Shared Actions CREATE under a staging name still hits
-          // $ACTIONS, so those extras stay on the element until clone finalize.
-          if (SameTitleDupFix.skipStagingImport(el)) {
+      // Paren/hide-variant finalize must run after all staged imports in the chunk: soft-match /
+      // title lookup can collapse siblings if we rename mid-loop. Images finalize immediately.
+      List<JsonObject> parenFinalize = new ArrayList<>();
+      List<Integer> parenFinalizeResultIdx = new ArrayList<>();
+      List<JsonObject> hideFinalize = new ArrayList<>();
+      List<Integer> hideFinalizeResultIdx = new ArrayList<>();
+      List<JsonObject> sameTitleFinalize = new ArrayList<>();
+      List<Integer> sameTitleFinalizeResultIdx = new ArrayList<>();
+      for (JsonObject el : ordered) {
+        String type = el.getString("type", "");
+        String dxl = el.getString("dxl", "");
+        boolean isAcl = "acl".equalsIgnoreCase(DesignBulkTypes.normalize(type));
+        boolean delete = el.getBoolean("delete", false);
+        try {
+          refuseImageDbIcon(el);
+          JsonObject one;
+          if (delete) {
+            if (isAcl) {
+              throw new KeepExceptionWrongDataRequest(
+                  "Cannot delete the ACL with the design import delete flag");
+            }
+            DesignAccess.requireDeleteDocuments(session, db);
             one =
-                new JsonObject()
-                    .put("success", true)
-                    .put("type", type)
-                    .put("name", el.getString("name"))
-                    .put("staged", true);
+                DesignElementImport.deleteOne(db, type, el.getString("name"), el.getString("dxl"));
           } else {
-            DxlDesignPatch.Mode mode =
-                ParenSoftNameFix.needsFinalize(el)
-                        || HideVariantFix.needsFinalize(el)
-                        || SameTitleDupFix.needsFinalize(el)
-                    ? DxlDesignPatch.Mode.CREATE
-                    : DxlDesignPatch.Mode.UPSERT;
-            one =
-                DesignElementImport.importOne(
-                    importer,
-                    db,
-                    type,
-                    dxl,
-                    session,
-                    mode,
-                    el.getString("name"));
-            importerUsed = true;
+            // Staged soft-name / hide-variant notes must CREATE: UPSERT matches by title and
+            // replaces the sibling. Shared Actions CREATE under a staging name still hits
+            // $ACTIONS, so those extras stay on the element until clone finalize.
+            if (SameTitleDupFix.skipStagingImport(el)) {
+              one =
+                  new JsonObject()
+                      .put("success", true)
+                      .put("type", type)
+                      .put("name", el.getString("name"))
+                      .put("staged", true);
+            } else {
+              DxlDesignPatch.Mode mode =
+                  ParenSoftNameFix.needsFinalize(el)
+                          || HideVariantFix.needsFinalize(el)
+                          || SameTitleDupFix.needsFinalize(el)
+                      ? DxlDesignPatch.Mode.CREATE
+                      : DxlDesignPatch.Mode.UPSERT;
+              one =
+                  DesignElementImport.importOne(
+                      importer, db, type, dxl, session, mode, el.getString("name"));
+              importerUsed = true;
+            }
+            // Hide/paren staging also set a final-name marker; do not let image soft-name
+            // finalize rename those notes before their own delayed finalize runs.
+            if (!HideVariantFix.needsFinalize(el)
+                && !ParenSoftNameFix.needsFinalize(el)
+                && !SameTitleDupFix.needsFinalize(el)) {
+              ImageSoftNameFix.finalizeIfStaged(db, el);
+            }
+            String finalName = el.getString(ImageSoftNameFix.FINAL_NAME);
+            if (finalName != null
+                && !finalName.isBlank()
+                && !HideVariantFix.needsFinalize(el)
+                && !ParenSoftNameFix.needsFinalize(el)
+                && !SameTitleDupFix.needsFinalize(el)) {
+              one.put("name", finalName);
+            }
+            if (ParenSoftNameFix.needsFinalize(el)) {
+              parenFinalize.add(el);
+              parenFinalizeResultIdx.add(results.size());
+            } else if (HideVariantFix.needsFinalize(el)) {
+              hideFinalize.add(el);
+              hideFinalizeResultIdx.add(results.size());
+            } else if (SameTitleDupFix.needsFinalize(el)) {
+              sameTitleFinalize.add(el);
+              sameTitleFinalizeResultIdx.add(results.size());
+            }
           }
-          // Hide/paren staging also set a final-name marker; do not let image soft-name
-          // finalize rename those notes before their own delayed finalize runs.
-          if (!HideVariantFix.needsFinalize(el)
-              && !ParenSoftNameFix.needsFinalize(el)
-              && !SameTitleDupFix.needsFinalize(el)) {
-            ImageSoftNameFix.finalizeIfStaged(db, el);
+          results.add(one);
+          ok++;
+        } catch (Exception e) {
+          failed++;
+          String message = e.getMessage() == null ? e.toString() : e.getMessage();
+          if (isAcl) {
+            aclError = message;
           }
-          String finalName = el.getString(ImageSoftNameFix.FINAL_NAME);
-          if (finalName != null
-              && !finalName.isBlank()
-              && !HideVariantFix.needsFinalize(el)
-              && !ParenSoftNameFix.needsFinalize(el)
-              && !SameTitleDupFix.needsFinalize(el)) {
-            one.put("name", finalName);
+          JsonObject row =
+              new JsonObject().put("success", false).put("type", type).put("message", message);
+          if (el.getString("name") != null) {
+            row.put("name", el.getString("name"));
           }
-          if (ParenSoftNameFix.needsFinalize(el)) {
-            parenFinalize.add(el);
-            parenFinalizeResultIdx.add(results.size());
-          } else if (HideVariantFix.needsFinalize(el)) {
-            hideFinalize.add(el);
-            hideFinalizeResultIdx.add(results.size());
-          } else if (SameTitleDupFix.needsFinalize(el)) {
-            sameTitleFinalize.add(el);
-            sameTitleFinalizeResultIdx.add(results.size());
+          results.add(row);
+          KyberLog.warn(
+              LOG,
+              "import element failed nsf="
+                  + target
+                  + " type="
+                  + type
+                  + (el.getString("name") == null ? "" : " name=" + el.getString("name"))
+                  + " "
+                  + message);
+          // ACL in payload must be applied; stop so we do not leave a half-imported ACL state
+          // unclear
+          if (isAcl) {
+            break;
           }
-        }
-        results.add(one);
-        ok++;
-      } catch (Exception e) {
-        failed++;
-        String message = e.getMessage() == null ? e.toString() : e.getMessage();
-        if (isAcl) {
-          aclError = message;
-        }
-        JsonObject row =
-            new JsonObject()
-                .put("success", false)
-                .put("type", type)
-                .put("message", message);
-        if (el.getString("name") != null) {
-          row.put("name", el.getString("name"));
-        }
-        results.add(row);
-        KyberLog.warn(
-            LOG,
-            "import element failed nsf="
-                + target
-                + " type="
-                + type
-                + (el.getString("name") == null ? "" : " name=" + el.getString("name"))
-                + " "
-                + message);
-        // ACL in payload must be applied; stop so we do not leave a half-imported ACL state unclear
-        if (isAcl) {
-          break;
         }
       }
-    }
-    // Parenthesized titles first while bare siblings still use staging names, then bare titles.
-    List<int[]> parenOrder = new ArrayList<>(parenFinalize.size());
-    for (int i = 0; i < parenFinalize.size(); i++) {
-      parenOrder.add(new int[] {i});
-    }
-    parenOrder.sort(
-        (ia, ib) -> {
-          String fa = parenFinalize.get(ia[0]).getString(ParenSoftNameFix.FINAL_NAME);
-          String fb = parenFinalize.get(ib[0]).getString(ParenSoftNameFix.FINAL_NAME);
-          boolean ap = ParenSoftNameFix.isParenthesized(fa);
-          boolean bp = ParenSoftNameFix.isParenthesized(fb);
-          if (ap == bp) {
-            return 0;
+      // Parenthesized titles first while bare siblings still use staging names, then bare titles.
+      List<int[]> parenOrder = new ArrayList<>(parenFinalize.size());
+      for (int i = 0; i < parenFinalize.size(); i++) {
+        parenOrder.add(new int[] {i});
+      }
+      parenOrder.sort((ia, ib) -> {
+        String fa = parenFinalize.get(ia[0]).getString(ParenSoftNameFix.FINAL_NAME);
+        String fb = parenFinalize.get(ib[0]).getString(ParenSoftNameFix.FINAL_NAME);
+        boolean ap = ParenSoftNameFix.isParenthesized(fa);
+        boolean bp = ParenSoftNameFix.isParenthesized(fb);
+        if (ap == bp) {
+          return 0;
+        }
+        return ap ? -1 : 1;
+      });
+      for (int[] slot : parenOrder) {
+        int i = slot[0];
+        JsonObject el = parenFinalize.get(i);
+        try {
+          ParenSoftNameFix.finalizeIfStaged(db, el);
+          String finalName = el.getString(ParenSoftNameFix.FINAL_NAME);
+          if (finalName != null && !finalName.isBlank()) {
+            int ri = parenFinalizeResultIdx.get(i);
+            if (ri >= 0 && ri < results.size()) {
+              results.getJsonObject(ri).put("name", finalName);
+            }
           }
-          return ap ? -1 : 1;
-        });
-    for (int[] slot : parenOrder) {
-      int i = slot[0];
-      JsonObject el = parenFinalize.get(i);
-      try {
-        ParenSoftNameFix.finalizeIfStaged(db, el);
-        String finalName = el.getString(ParenSoftNameFix.FINAL_NAME);
-        if (finalName != null && !finalName.isBlank()) {
+        } catch (Exception e) {
+          failed++;
+          ok = Math.max(0, ok - 1);
+          String message = e.getMessage() == null ? e.toString() : e.getMessage();
+          KyberLog.warn(
+              LOG,
+              "import paren finalize failed nsf="
+                  + target
+                  + " type="
+                  + el.getString("type", "")
+                  + " name="
+                  + el.getString("name", "")
+                  + " → "
+                  + el.getString(ParenSoftNameFix.FINAL_NAME, "")
+                  + " "
+                  + message);
           int ri = parenFinalizeResultIdx.get(i);
           if (ri >= 0 && ri < results.size()) {
-            results.getJsonObject(ri).put("name", finalName);
+            results.set(
+                ri,
+                new JsonObject()
+                    .put("success", false)
+                    .put("type", el.getString("type", ""))
+                    .put("name", el.getString("name"))
+                    .put("message", message));
           }
         }
-      } catch (Exception e) {
-        failed++;
-        ok = Math.max(0, ok - 1);
-        String message = e.getMessage() == null ? e.toString() : e.getMessage();
-        KyberLog.warn(
-            LOG,
-            "import paren finalize failed nsf="
-                + target
-                + " type="
-                + el.getString("type", "")
-                + " name="
-                + el.getString("name", "")
-                + " → "
-                + el.getString(ParenSoftNameFix.FINAL_NAME, "")
-                + " "
-                + message);
-        int ri = parenFinalizeResultIdx.get(i);
-        if (ri >= 0 && ri < results.size()) {
-          results.set(
-              ri,
-              new JsonObject()
-                  .put("success", false)
-                  .put("type", el.getString("type", ""))
-                  .put("name", el.getString("name"))
-                  .put("message", message));
-        }
       }
-    }
-    for (int i = 0; i < hideFinalize.size(); i++) {
-      JsonObject el = hideFinalize.get(i);
-      try {
-        importerUsed = true;
-        HideVariantFix.finalizeIfStaged(importer, db, el);
-        String finalName = el.getString(HideVariantFix.FINAL_NAME);
-        if (finalName != null && !finalName.isBlank()) {
+      for (int i = 0; i < hideFinalize.size(); i++) {
+        JsonObject el = hideFinalize.get(i);
+        try {
+          importerUsed = true;
+          HideVariantFix.finalizeIfStaged(importer, db, el);
+          String finalName = el.getString(HideVariantFix.FINAL_NAME);
+          if (finalName != null && !finalName.isBlank()) {
+            int ri = hideFinalizeResultIdx.get(i);
+            if (ri >= 0 && ri < results.size()) {
+              results.getJsonObject(ri).put("name", finalName);
+            }
+          }
+        } catch (Exception e) {
+          failed++;
+          ok = Math.max(0, ok - 1);
+          String message = e.getMessage() == null ? e.toString() : e.getMessage();
+          KyberLog.warn(
+              LOG,
+              "import hide-variant finalize failed nsf="
+                  + target
+                  + " type="
+                  + el.getString("type", "")
+                  + " name="
+                  + el.getString("name", "")
+                  + " → "
+                  + el.getString(HideVariantFix.FINAL_NAME, "")
+                  + " "
+                  + message);
           int ri = hideFinalizeResultIdx.get(i);
           if (ri >= 0 && ri < results.size()) {
-            results.getJsonObject(ri).put("name", finalName);
+            results.set(
+                ri,
+                new JsonObject()
+                    .put("success", false)
+                    .put("type", el.getString("type", ""))
+                    .put("name", el.getString("name"))
+                    .put("message", message));
           }
         }
-      } catch (Exception e) {
-        failed++;
-        ok = Math.max(0, ok - 1);
-        String message = e.getMessage() == null ? e.toString() : e.getMessage();
-        KyberLog.warn(
-            LOG,
-            "import hide-variant finalize failed nsf="
-                + target
-                + " type="
-                + el.getString("type", "")
-                + " name="
-                + el.getString("name", "")
-                + " → "
-                + el.getString(HideVariantFix.FINAL_NAME, "")
-                + " "
-                + message);
-        int ri = hideFinalizeResultIdx.get(i);
-        if (ri >= 0 && ri < results.size()) {
-          results.set(
-              ri,
-              new JsonObject()
-                  .put("success", false)
-                  .put("type", el.getString("type", ""))
-                  .put("name", el.getString("name"))
-                  .put("message", message));
-        }
       }
-    }
-    for (int i = 0; i < sameTitleFinalize.size(); i++) {
-      JsonObject el = sameTitleFinalize.get(i);
-      try {
-        importerUsed = true;
-        SameTitleDupFix.finalizeIfStaged(importer, db, el);
-        String finalName = el.getString(SameTitleDupFix.FINAL_NAME);
-        if (finalName != null && !finalName.isBlank()) {
+      for (int i = 0; i < sameTitleFinalize.size(); i++) {
+        JsonObject el = sameTitleFinalize.get(i);
+        try {
+          importerUsed = true;
+          SameTitleDupFix.finalizeIfStaged(importer, db, el);
+          String finalName = el.getString(SameTitleDupFix.FINAL_NAME);
+          if (finalName != null && !finalName.isBlank()) {
+            int ri = sameTitleFinalizeResultIdx.get(i);
+            if (ri >= 0 && ri < results.size()) {
+              results.getJsonObject(ri).put("name", finalName);
+            }
+          }
+        } catch (Exception e) {
+          failed++;
+          ok = Math.max(0, ok - 1);
+          String message = e.getMessage() == null ? e.toString() : e.getMessage();
+          KyberLog.warn(
+              LOG,
+              "import same-title finalize failed nsf="
+                  + target
+                  + " type="
+                  + el.getString("type", "")
+                  + " name="
+                  + el.getString("name", "")
+                  + " → "
+                  + el.getString(SameTitleDupFix.FINAL_NAME, "")
+                  + " "
+                  + message);
           int ri = sameTitleFinalizeResultIdx.get(i);
           if (ri >= 0 && ri < results.size()) {
-            results.getJsonObject(ri).put("name", finalName);
+            results.set(
+                ri,
+                new JsonObject()
+                    .put("success", false)
+                    .put("type", el.getString("type", ""))
+                    .put("name", el.getString("name"))
+                    .put("message", message));
           }
         }
-      } catch (Exception e) {
-        failed++;
-        ok = Math.max(0, ok - 1);
-        String message = e.getMessage() == null ? e.toString() : e.getMessage();
-        KyberLog.warn(
-            LOG,
-            "import same-title finalize failed nsf="
-                + target
-                + " type="
-                + el.getString("type", "")
-                + " name="
-                + el.getString("name", "")
-                + " → "
-                + el.getString(SameTitleDupFix.FINAL_NAME, "")
-                + " "
-                + message);
-        int ri = sameTitleFinalizeResultIdx.get(i);
-        if (ri >= 0 && ri < results.size()) {
-          results.set(
-              ri,
+      }
+
+      if (hasAcl && aclError != null) {
+        throw new KeepExceptionWrongDataRequest("ACL import failed: " + aclError);
+      }
+      if (hasAcl && !resultsContainSuccessfulAcl(results)) {
+        throw new KeepExceptionWrongDataRequest(
+            "ACL was present in the import payload but was not applied successfully");
+      }
+
+      if (created) {
+        BlankApplication.removeEmptyTitledViews(db, new JsonArray(), new JsonArray());
+      }
+
+      if (shouldApplyDefaultDbIcon(created, target, elements)) {
+        try {
+          String iconDxl =
+              DesignDefaults.productDbIconDxl()
+                  .orElseThrow(
+                      () -> new IllegalStateException("Embedded Kyber database icon is missing"));
+          importerUsed = true;
+          JsonObject one = DesignElementImport.importOne(importer, db, "image", iconDxl, session);
+          one.put("type", "dbicon");
+          results.add(one);
+          ok++;
+        } catch (Exception e) {
+          failed++;
+          String message = e.getMessage() == null ? e.toString() : e.getMessage();
+          results.add(
               new JsonObject()
                   .put("success", false)
-                  .put("type", el.getString("type", ""))
-                  .put("name", el.getString("name"))
+                  .put("type", "dbicon")
+                  .put("name", DesignElementLookup.DBICON_NAME)
                   .put("message", message));
         }
       }
-    }
 
-    if (hasAcl && aclError != null) {
-      throw new KeepExceptionWrongDataRequest("ACL import failed: " + aclError);
-    }
-    if (hasAcl && !resultsContainSuccessfulAcl(results)) {
-      throw new KeepExceptionWrongDataRequest(
-          "ACL was present in the import payload but was not applied successfully");
-    }
-
-    if (created) {
-      BlankApplication.removeEmptyTitledViews(db, new JsonArray(), new JsonArray());
-    }
-
-    if (shouldApplyDefaultDbIcon(created, target, elements)) {
-      try {
-        String iconDxl =
-            DesignDefaults.productDbIconDxl()
-                .orElseThrow(
-                    () -> new IllegalStateException("Embedded Kyber database icon is missing"));
-        importerUsed = true;
-        JsonObject one = DesignElementImport.importOne(importer, db, "image", iconDxl, session);
-        one.put("type", "dbicon");
-        results.add(one);
-        ok++;
-      } catch (Exception e) {
-        failed++;
-        String message = e.getMessage() == null ? e.toString() : e.getMessage();
-        results.add(
-            new JsonObject()
-                .put("success", false)
-                .put("type", "dbicon")
-                .put("name", DesignElementLookup.DBICON_NAME)
-                .put("message", message));
+      // Empty PUT /import on an existing NSF used to always compileAll — that has panicked
+      // nrestapi (LockMemHandle) on this host. Skip compile when nothing was written.
+      // Chunked clients pass compile=false until the last chunk: NSF-wide compileAll after
+      // every chunk has returned Invalid memory access on large mail templates.
+      JsonObject compileResult = DesignLotusScriptCompile.emptyResult();
+      // A delete-only batch writes no DXL. compileAll and getResultLog on an unused importer
+      // have panicked nrestapi (LockMemHandle handle 0x0) after the delete itself succeeded.
+      // The same panic happened on 2026-12-21 when every import element failed before DXL
+      // import, including PUT /import of a script library onto a live consumer name.
+      if (compile && importerUsed && (created || ok > 0)) {
+        try {
+          compileResult = DesignLotusScriptCompile.compileAll(db);
+        } catch (Exception e) {
+          String message = e.getMessage() == null ? e.toString() : e.getMessage();
+          KyberLog.warn(LOG, "compileAll failed nsf=" + KyberLog.nsf(db) + " " + message);
+          compileResult =
+              DesignLotusScriptCompile.emptyResult()
+                  .put("errorCount", 1)
+                  .put(
+                      "errors",
+                      new JsonArray()
+                          .add(new JsonObject().put("type", "compile").put("message", message)));
+        }
       }
-    }
+      if (created) {
+        DesignCatalog.mark(db);
+      }
 
-    // Empty PUT /import on an existing NSF used to always compileAll — that has panicked
-    // nrestapi (LockMemHandle) on this host. Skip compile when nothing was written.
-    // Chunked clients pass compile=false until the last chunk: NSF-wide compileAll after
-    // every chunk has returned Invalid memory access on large mail templates.
-    JsonObject compileResult = DesignLotusScriptCompile.emptyResult();
-    // A delete-only batch writes no DXL. compileAll and getResultLog on an unused importer
-    // have panicked nrestapi (LockMemHandle handle 0x0) after the delete itself succeeded.
-    // The same panic happened on 2026-12-21 when every import element failed before DXL
-    // import, including PUT /import of a script library onto a live consumer name.
-    if (compile && importerUsed && (created || ok > 0)) {
-      try {
-        compileResult = DesignLotusScriptCompile.compileAll(db);
-      } catch (Exception e) {
-        String message = e.getMessage() == null ? e.toString() : e.getMessage();
-        KyberLog.warn(LOG, "compileAll failed nsf=" + KyberLog.nsf(db) + " " + message);
-        compileResult =
-            DesignLotusScriptCompile.emptyResult()
-                .put("errorCount", 1)
-                .put(
-                    "errors",
-                    new JsonArray()
-                        .add(new JsonObject().put("type", "compile").put("message", message)));
+      JsonObject out =
+          ReplicaIds.put(
+                  new JsonObject()
+                      .put("success", importSucceeded(failed, compileResult))
+                      .put("partial", isPartial(ok, failed))
+                      .put("created", created)
+                      .put("nsfPath", target),
+                  db)
+              .put("imported", ok)
+              .put("failed", failed)
+              .put("hideVariantStaged", hideVariantStaged)
+              .put("sameTitleStaged", sameTitleStaged)
+              .put("aclApplied", hasAcl)
+              .put("results", results)
+              .put("compile", compileResult);
+      if (!exactDedup.deduped.isEmpty()) {
+        JsonArray dedupedRows = new JsonArray();
+        for (JsonObject row : exactDedup.deduped) {
+          dedupedRows.add(row);
+        }
+        out.put("deduped", dedupedRows).put("dedupedCount", exactDedup.deduped.size());
       }
-    }
-    if (created) {
-      DesignCatalog.mark(db);
-    }
-
-    JsonObject out =
-        ReplicaIds.put(
-                new JsonObject()
-                    .put("success", importSucceeded(failed, compileResult))
-                    .put("partial", isPartial(ok, failed))
-                    .put("created", created)
-                    .put("nsfPath", target),
-                db)
-            .put("imported", ok)
-            .put("failed", failed)
-            .put("hideVariantStaged", hideVariantStaged)
-            .put("sameTitleStaged", sameTitleStaged)
-            .put("aclApplied", hasAcl)
-            .put("results", results)
-            .put("compile", compileResult);
-    if (!exactDedup.deduped.isEmpty()) {
-      JsonArray dedupedRows = new JsonArray();
-      for (JsonObject row : exactDedup.deduped) {
-        dedupedRows.add(row);
+      if (importerUsed && (created || ok > 0)) {
+        String importerLog = truncateLog(importer.getResultLog(), 8000);
+        if (importerLog != null) {
+          out.put("importerLog", importerLog);
+        }
       }
-      out.put("deduped", dedupedRows).put("dedupedCount", exactDedup.deduped.size());
-    }
-    if (importerUsed && (created || ok > 0)) {
-      String importerLog = truncateLog(importer.getResultLog(), 8000);
-      if (importerLog != null) {
-        out.put("importerLog", importerLog);
+      if (created && title != null) {
+        out.put("dbTitle", title);
       }
-    }
-    if (created && title != null) {
-      out.put("dbTitle", title);
-    }
-    if (importSucceeded(failed, compileResult)) {
-      KyberLog.info(
-          LOG,
-          "import ok nsf="
-              + target
-              + " created="
-              + created
-              + " imported="
-              + ok
-              + " elements="
-              + elements.size());
-    } else {
-      KyberLog.warn(
-          LOG,
-          "import partial nsf="
-              + target
-              + " created="
-              + created
-              + " imported="
-              + ok
-              + " failed="
-              + failed
-              + " compileErrors="
-              + compileErrorCount(compileResult));
-    }
-    request.emit(out);
+      if (importSucceeded(failed, compileResult)) {
+        KyberLog.info(
+            LOG,
+            "import ok nsf="
+                + target
+                + " created="
+                + created
+                + " imported="
+                + ok
+                + " elements="
+                + elements.size());
+      } else {
+        KyberLog.warn(
+            LOG,
+            "import partial nsf="
+                + target
+                + " created="
+                + created
+                + " imported="
+                + ok
+                + " failed="
+                + failed
+                + " compileErrors="
+                + compileErrorCount(compileResult));
+      }
+      request.emit(out);
     } finally {
       DesignElementImport.clearCompileAfterWrite();
     }
@@ -650,8 +640,8 @@ public class ImportDesign extends KyberRequest {
   }
 
   /**
-   * Access the caller must already have on an existing target. ACL replacement needs Manager.
-   * Any other element needs Designer. An empty payload does not write.
+   * Access the caller must already have on an existing target. ACL replacement needs Manager. Any
+   * other element needs Designer. An empty payload does not write.
    */
   static AclLevel requiredWriteLevel(JsonArray elements) {
     boolean design = false;
@@ -756,22 +746,18 @@ public class ImportDesign extends KyberRequest {
     return slash >= 0 ? path.substring(slash + 1) : path;
   }
 
-  /**
-   * Notes {@code ERR_NOEXIST} (259). Low 14 bits cover a packaged status word.
-   */
+  /** Notes {@code ERR_NOEXIST} (259). Low 14 bits cover a packaged status word. */
   private static final int ERR_NOEXIST = 259;
 
   /**
    * Creates {@code kyber.nsf} when the file is missing. Writes the title, ACL, and the same usage
-   * text in About and Using, and Infoware's logo as the database icon. The Notes client opens
-   * About each time the database is opened. No design templates are written. The logo is not a
-   * template.
+   * text in About and Using, and Infoware's logo as the database icon. The Notes client opens About
+   * each time the database is opened. No design templates are written. The logo is not a template.
    */
   static void ensureEmptyDefaultsNsf(KeepJnxSession session, DominoClient.Encryption encryption)
       throws Exception {
     String path = DesignDefaults.defaultNsfPath();
-    DominoClient.Encryption chosen =
-        encryption == null ? DominoClient.Encryption.None : encryption;
+    DominoClient.Encryption chosen = encryption == null ? DominoClient.Encryption.None : encryption;
     if (!openOrCreate(session, path, chosen)) {
       return;
     }
@@ -792,7 +778,8 @@ public class ImportDesign extends KyberRequest {
       throws Exception {
     String iconDxl =
         DesignDefaults.productDbIconDxl()
-            .orElseThrow(() -> new IllegalStateException("Embedded Kyber database icon is missing"));
+            .orElseThrow(
+                () -> new IllegalStateException("Embedded Kyber database icon is missing"));
     DesignElementImport.importOne(importer, db, "image", iconDxl, session);
   }
 
@@ -828,7 +815,9 @@ public class ImportDesign extends KyberRequest {
     }
   }
 
-  /** @return true if the NSF was created */
+  /**
+   * @return true if the NSF was created
+   */
   static boolean openOrCreate(
       KeepJnxSession session, String nsfPath, DominoClient.Encryption encryption) throws Exception {
     DominoClient client = session.getClient();
@@ -867,9 +856,7 @@ public class ImportDesign extends KyberRequest {
     return true;
   }
 
-  /**
-   * True only for a missing file. Authorization and other open failures must not create an NSF.
-   */
+  /** True only for a missing file. Authorization and other open failures must not create an NSF. */
   static boolean isMissingDatabase(Throwable error) {
     for (Throwable cursor = error; cursor != null; cursor = cursor.getCause()) {
       if (cursor instanceof DominoException domino) {

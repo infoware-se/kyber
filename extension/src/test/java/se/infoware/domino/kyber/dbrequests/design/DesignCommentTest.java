@@ -16,8 +16,7 @@ class DesignCommentTest {
   @Test
   void existingCommentFollowsTheDash() {
     assertEquals(
-        "Kyber 0.24.4 Infoware - The Comment",
-        DesignComment.apply("The Comment", "0.24.4"));
+        "Kyber 0.24.4 Infoware - The Comment", DesignComment.apply("The Comment", "0.24.4"));
     assertEquals(
         "Kyber 0.24.4 Infoware - https://help.hcl-software.com/dom_designer/14.5.1/index.html",
         DesignComment.apply(
@@ -29,8 +28,7 @@ class DesignCommentTest {
     assertEquals(
         "Kyber 0.24.4 Infoware - The Comment",
         DesignComment.apply("Kyber 0.24.3 Infoware - The Comment", "0.24.4"));
-    assertEquals(
-        "Kyber 0.24.4 Infoware", DesignComment.apply("Kyber 0.22.1 Infoware", "0.24.4"));
+    assertEquals("Kyber 0.24.4 Infoware", DesignComment.apply("Kyber 0.22.1 Infoware", "0.24.4"));
   }
 
   @Test
@@ -38,8 +36,7 @@ class DesignCommentTest {
     String once = DesignComment.apply("The Comment", "0.24.4");
     assertEquals(once, DesignComment.apply(once, "0.24.4"));
     assertEquals(once, DesignComment.apply(DesignComment.apply(once, "0.24.4"), "0.24.4"));
-    assertEquals(
-        "Kyber 0.26.19 Infoware - The Comment", DesignComment.apply(once, "0.26.19"));
+    assertEquals("Kyber 0.26.19 Infoware - The Comment", DesignComment.apply(once, "0.26.19"));
   }
 
   @Test
@@ -62,8 +59,7 @@ class DesignCommentTest {
   void importedDxlCommentWinsOverAStalePrefix() {
     String dxl = "<databasescript comment='Hello World'></databasescript>";
     assertEquals("Hello World", DesignComment.commentAttribute(dxl));
-    assertEquals(
-        "Hello World", DesignComment.sourceComment(dxl, "Kyber 0.24.4 Infoware"));
+    assertEquals("Hello World", DesignComment.sourceComment(dxl, "Kyber 0.24.4 Infoware"));
     assertEquals(
         "Kyber 0.24.4 Infoware - Hello World",
         DesignComment.apply(DesignComment.sourceComment(dxl, "Kyber 0.24.4 Infoware"), "0.24.4"));

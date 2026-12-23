@@ -7,8 +7,8 @@ import com.hcl.domino.keep.exceptions.KeepException;
 
 /**
  * Design request that runs only against a database whose catalog category is {@code KyberEnabled}.
- * {@code KeepConfig.nsf} is the connection database when the target file may be missing, and is
- * not itself a Kyber database.
+ * {@code KeepConfig.nsf} is the connection database when the target file may be missing, and is not
+ * itself a Kyber database.
  */
 abstract class KyberRequest extends AsyncDominoJNXJson {
 

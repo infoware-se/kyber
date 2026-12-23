@@ -59,10 +59,9 @@ final class DesignSummary {
     }
     String dxl =
         DesignElementLookup.exportDxl(db, t, name)
-            .orElseThrow(
-                () ->
-                    new KeepExceptionNotFound(
-                        DesignElementLookup.typeLabel(t) + " not found: " + name));
+            .orElseThrow(() ->
+                new KeepExceptionNotFound(
+                    DesignElementLookup.typeLabel(t) + " not found: " + name));
     JsonObject out = fromDxl(t, name, dxl, null, null);
     if (includeDxl) {
       out.put("dxl", dxl);
@@ -166,8 +165,7 @@ final class DesignSummary {
     if (attrs == null) {
       return;
     }
-    Matcher m =
-        Pattern.compile("(?i)\\b" + Pattern.quote(xml) + "=(['\"])(.*?)\\1").matcher(attrs);
+    Matcher m = Pattern.compile("(?i)\\b" + Pattern.quote(xml) + "=(['\"])(.*?)\\1").matcher(attrs);
     if (m.find()) {
       out.put(json, m.group(2));
     }

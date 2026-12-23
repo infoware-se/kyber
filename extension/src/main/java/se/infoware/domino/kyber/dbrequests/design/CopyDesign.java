@@ -29,12 +29,12 @@ public class CopyDesign extends KyberRequest {
     Database source = request.db();
     String toNsf = in.getString("toNsfPath");
     Database target = source;
-    if (toNsf != null && !toNsf.isBlank() && !toNsf.trim().equalsIgnoreCase(in.getString("nsfPath"))) {
-      target =
-          session.getDatabaseDomino(toNsf.trim(), AclLevel.DESIGNER, Set.of(), Set.of());
+    if (toNsf != null
+        && !toNsf.isBlank()
+        && !toNsf.trim().equalsIgnoreCase(in.getString("nsfPath"))) {
+      target = session.getDatabaseDomino(toNsf.trim(), AclLevel.DESIGNER, Set.of(), Set.of());
       DesignCatalog.require(target);
     }
-    request.emit(
-        DesignCopyRename.copy(session, source, type, name, target, toName.trim()));
+    request.emit(DesignCopyRename.copy(session, source, type, name, target, toName.trim()));
   }
 }

@@ -14,7 +14,10 @@ class DesignPayloadTest {
 
   @Test
   void starterAgentExposesLotusScript() throws Exception {
-    String dxl = new String(getClass().getResourceAsStream("/defaults/agent.dxl").readAllBytes(), StandardCharsets.UTF_8);
+    String dxl =
+        new String(
+            getClass().getResourceAsStream("/defaults/agent.dxl").readAllBytes(),
+            StandardCharsets.UTF_8);
     JsonObject out = DesignPayload.note("Default-LotusScriptAgent", dxl);
     assertEquals("lotusscript", out.getString("kind"));
     assertFalse(out.containsKey("comment"));
@@ -25,7 +28,10 @@ class DesignPayloadTest {
 
   @Test
   void starterXPageExposesMarkup() throws Exception {
-    String dxl = new String(getClass().getResourceAsStream("/defaults/xpage.dxl").readAllBytes(), StandardCharsets.UTF_8);
+    String dxl =
+        new String(
+            getClass().getResourceAsStream("/defaults/xpage.dxl").readAllBytes(),
+            StandardCharsets.UTF_8);
     JsonObject out = DesignPayload.note("Default-XPage.xsp", dxl);
     assertEquals("newxpage.xsp", out.getString("fileName"));
     assertFalse(out.getString("dxl").isBlank());
@@ -50,7 +56,10 @@ class DesignPayloadTest {
 
   @Test
   void enrichLeavesKindAndSource() throws Exception {
-    String dxl = new String(getClass().getResourceAsStream("/defaults/agent.dxl").readAllBytes(), StandardCharsets.UTF_8);
+    String dxl =
+        new String(
+            getClass().getResourceAsStream("/defaults/agent.dxl").readAllBytes(),
+            StandardCharsets.UTF_8);
     JsonObject out = new JsonObject().put("kind", "kept").put("source", "dxl");
     DesignPayload.enrich(out, dxl);
     assertEquals("kept", out.getString("kind"));

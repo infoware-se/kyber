@@ -26,8 +26,7 @@ class CommentUpdateTest {
   @Test
   void aNewNoteWithoutACommentIsLeftBlank() {
     CommentUpdate.Decision decision =
-        CommentUpdate.preserve(null)
-            .decision("<scriptlibrary name='ProductsLib'></scriptlibrary>");
+        CommentUpdate.preserve(null).decision("<scriptlibrary name='ProductsLib'></scriptlibrary>");
     assertFalse(decision.change());
   }
 }

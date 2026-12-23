@@ -38,8 +38,7 @@ final class DesignValidate {
     if (lower.contains("dxl is required") || lower.contains("dxl must")) {
       return "missing_dxl";
     }
-    if (lower.contains("invalid design dxl")
-        || (lower.contains("xml") && lower.contains("dxl"))) {
+    if (lower.contains("invalid design dxl") || (lower.contains("xml") && lower.contains("dxl"))) {
       return "invalid_dxl";
     }
     if (lower.contains("-default-") || lower.contains("localdomainservers")) {

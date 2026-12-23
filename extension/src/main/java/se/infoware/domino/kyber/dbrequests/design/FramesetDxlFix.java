@@ -34,6 +34,7 @@ final class FramesetDxlFix {
 
   /** Allow {@code >} inside quoted attrs, e.g. {@code name='$fsLaunch>=190'}. */
   private static final String TAG_INSIDE = "(?:[^>\"']|\"[^\"]*\"|'[^']*')*";
+
   private static final Pattern FRAMESET_OPEN =
       Pattern.compile(
           "<frameset\\b(" + TAG_INSIDE + ")>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
@@ -116,8 +117,8 @@ final class FramesetDxlFix {
    * that sibling stamps the other variant's sizes onto it.
    */
   /**
-   * @return warning when the live note cannot be resolved or JNX layout repair throws; {@code
-   *     null} when repair ran or was skipped because the layout tree does not match the DXL nest
+   * @return warning when the live note cannot be resolved or JNX layout repair throws; {@code null}
+   *     when repair ran or was skipped because the layout tree does not match the DXL nest
    */
   static String applyAfterImport(Database db, String name, String dxl) {
     if (db == null || name == null || name.isBlank() || dxl == null || dxl.isBlank()) {
@@ -248,10 +249,10 @@ final class FramesetDxlFix {
   }
 
   /**
-   * Live frameset for this import. Prefer DXL UNID when that note exists in {@code db} (hide-variant
-   * REPLACE keeps the clone UNID). Otherwise match title and {@code hide=}. A unique title is
-   * enough when only one sibling exists. Empty when several siblings share the title and hide
-   * cannot pick one — do not fall back to {@code getFrameset(name)}.
+   * Live frameset for this import. Prefer DXL UNID when that note exists in {@code db}
+   * (hide-variant REPLACE keeps the clone UNID). Otherwise match title and {@code hide=}. A unique
+   * title is enough when only one sibling exists. Empty when several siblings share the title and
+   * hide cannot pick one — do not fall back to {@code getFrameset(name)}.
    */
   static Optional<Frameset> findImported(Database db, String name, String dxl) {
     if (db == null || name == null || name.isBlank()) {
@@ -404,8 +405,7 @@ final class FramesetDxlFix {
         return warn;
       }
       Document doc = found.get().getDocument();
-      String flags =
-          doc.getFirstItem("$Flags").map(item -> item.get(String.class, "")).orElse("");
+      String flags = doc.getFirstItem("$Flags").map(item -> item.get(String.class, "")).orElse("");
       String wantFlags = HideClient.flagsWithClientHide(flags, HideClient.hideKey(dxl));
       if (!wantFlags.equals(flags == null ? "" : flags)) {
         doc.replaceItemValue("$Flags", wantFlags);
@@ -544,7 +544,8 @@ final class FramesetDxlFix {
     String t = token.trim().toLowerCase(Locale.ROOT);
     try {
       if (t.endsWith("px")) {
-        return Optional.of(new Size(Integer.parseInt(t.substring(0, t.length() - 2)), FrameSizeUnit.PIXELS));
+        return Optional.of(
+            new Size(Integer.parseInt(t.substring(0, t.length() - 2)), FrameSizeUnit.PIXELS));
       }
       if (t.endsWith("%")) {
         return Optional.of(
@@ -573,7 +574,8 @@ final class FramesetDxlFix {
     if (layout == null || list == null || list.sizes().isEmpty()) {
       return;
     }
-    // DXL uses columns= vs rows=; JNX needs matching orientation or setSize lands on the wrong axis.
+    // DXL uses columns= vs rows=; JNX needs matching orientation or setSize lands on the wrong
+    // axis.
     layout.setOrientation(
         list.columns()
             ? FramesetLayout.FramesetOrientation.LEFT_TO_RIGHT

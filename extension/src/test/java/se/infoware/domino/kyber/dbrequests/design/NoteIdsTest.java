@@ -17,7 +17,8 @@ class NoteIdsTest {
 
   @Test
   void fromDxlReadsTheNoteinfoAttribute() {
-    // Blank classpath DXL is stripped of noteinfo for create-if-absent imports; parse a live-shaped snippet.
+    // Blank classpath DXL is stripped of noteinfo for create-if-absent imports; parse a live-shaped
+    // snippet.
     String withNoteinfo =
         "<imageresource name='$DBIcon'>"
             + "<noteinfo noteid='13a' unid='ABC' sequence='1'></noteinfo>"

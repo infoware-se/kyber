@@ -41,9 +41,7 @@ class SharedActionsDedupFixTest {
   @Test
   void prepareBatchLeavesSingleSharedActionsAlone() {
     JsonObject empty =
-        new JsonObject()
-            .put("type", "sharedactions")
-            .put("dxl", "<sharedactions></sharedactions>");
+        new JsonObject().put("type", "sharedactions").put("dxl", "<sharedactions></sharedactions>");
     @SuppressWarnings("deprecation")
     List<JsonObject> out = SharedActionsDedupFix.prepareBatch(List.of(empty));
     assertEquals(1, out.size());

@@ -30,7 +30,8 @@ class JavaSourceKindsWithNameTest {
         out.contains("name='com/example/HelloWorld.java'")
             || out.contains("name=\"com/example/HelloWorld.java\""));
     assertFalse(out.contains("name='se/infoware/kyber/NewJava.java'"));
-    assertFalse(out.toLowerCase().contains("$classdata0"), "compiled class items should be stripped");
+    assertFalse(
+        out.toLowerCase().contains("$classdata0"), "compiled class items should be stripped");
     assertFalse(out.toLowerCase().contains("$classsize0"));
 
     Matcher m = RAW.matcher(out);

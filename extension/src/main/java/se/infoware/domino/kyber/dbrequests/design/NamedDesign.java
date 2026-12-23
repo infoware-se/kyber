@@ -33,10 +33,9 @@ final class NamedDesign {
     } else {
       dxl =
           DesignElementLookup.exportDxl(db, type, name)
-              .orElseThrow(
-                  () ->
-                      new KeepExceptionNotFound(
-                          DesignElementLookup.typeLabel(type) + " not found: " + name));
+              .orElseThrow(() ->
+                  new KeepExceptionNotFound(
+                      DesignElementLookup.typeLabel(type) + " not found: " + name));
     }
     request.emit(DesignPayload.note(name, dxl));
   }
@@ -76,17 +75,14 @@ final class NamedDesign {
               request, type, "note", "fileresource", "scriptlibrary", "webservice");
       case "dataconnection" ->
           DesignCrud.updateNamed(request, type, "dataconnection", "note", "fileresource");
-      case "jar" ->
-          DesignCrud.updateNamed(request, type, "note", "fileresource", "appletresource");
+      case "jar" -> DesignCrud.updateNamed(request, type, "note", "fileresource", "appletresource");
       case "applet" ->
           DesignCrud.updateNamed(request, type, "note", "fileresource", "appletresource");
       case "xpagesresource" -> DesignCrud.updateNamed(request, type, "note");
       case "webcontent" -> DesignCrud.updateNamed(request, type, "note");
       case "wiringproperties" -> DesignCrud.updateNamed(request, type, "note", "fileresource");
-      case "compositeapplication" ->
-          DesignCrud.updateNamed(request, type, "note", "fileresource");
-      case "compositecomponent" ->
-          DesignCrud.updateNamed(request, type, "note", "fileresource");
+      case "compositeapplication" -> DesignCrud.updateNamed(request, type, "note", "fileresource");
+      case "compositecomponent" -> DesignCrud.updateNamed(request, type, "note", "fileresource");
       default ->
           throw new KeepExceptionWrongDataRequest("Unsupported named type for update: " + type);
     }

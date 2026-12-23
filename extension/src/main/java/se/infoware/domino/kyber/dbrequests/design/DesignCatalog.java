@@ -5,8 +5,8 @@ import com.hcl.domino.keep.exceptions.ErrorClassification;
 import com.hcl.domino.keep.exceptions.KeepException;
 
 /**
- * Database catalog category that marks an NSF as one Kyber may read or change. Domino stores it
- * in Database properties, on the Design tab, in Categories.
+ * Database catalog category that marks an NSF as one Kyber may read or change. Domino stores it in
+ * Database properties, on the Design tab, in Categories.
  */
 final class DesignCatalog {
 
@@ -18,7 +18,9 @@ final class DesignCatalog {
     return db != null && contains(db.getCategories());
   }
 
-  /** {@code true} when {@code categories} lists {@link #CATEGORY}, separated by comma or semicolon. */
+  /**
+   * {@code true} when {@code categories} lists {@link #CATEGORY}, separated by comma or semicolon.
+   */
   static boolean contains(String categories) {
     if (categories == null || categories.isBlank()) {
       return false;
@@ -33,8 +35,7 @@ final class DesignCatalog {
 
   static void require(Database db) throws KeepException {
     if (!has(db)) {
-      throw KeepException.status(
-          "Not Kyber enabled", ErrorClassification.FORBIDDEN);
+      throw KeepException.status("Not Kyber enabled", ErrorClassification.FORBIDDEN);
     }
   }
 

@@ -13,10 +13,11 @@ import java.util.Set;
  * from {@link #afterImport}, document it in {@code docs/dxl-roundtrip-fixes.md}, and cover the
  * fragile attribute in round-trip smoke.
  *
- * <p>Pre-import DXL rewrites ({@code prepareIncomingDxl}) and bulk batch staging (alias / soft-name)
- * live next to the import path but are listed in {@link #PREPARE_INCOMING_FIXES} / {@link
- * #BATCH_PREP_FIXES} so the catalog stays executable. In-sign cleanups (for example XPage orphan
- * {@code $ClassData*} removal) stay next to that sign path and remain in the same doc catalog.
+ * <p>Pre-import DXL rewrites ({@code prepareIncomingDxl}) and bulk batch staging (alias /
+ * soft-name) live next to the import path but are listed in {@link #PREPARE_INCOMING_FIXES} /
+ * {@link #BATCH_PREP_FIXES} so the catalog stays executable. In-sign cleanups (for example XPage
+ * orphan {@code $ClassData*} removal) stay next to that sign path and remain in the same doc
+ * catalog.
  */
 final class DxlImportFixes {
 
@@ -29,8 +30,8 @@ final class DxlImportFixes {
   static final Map<String, Set<String>> REGISTERED_FIXES;
 
   /**
-   * Pre-import DXL rewrites applied in {@link DesignElementImport} before {@code DxlImporter}.
-   * Ids match {@code docs/dxl-roundtrip-fixes.md}.
+   * Pre-import DXL rewrites applied in {@link DesignElementImport} before {@code DxlImporter}. Ids
+   * match {@code docs/dxl-roundtrip-fixes.md}.
    */
   static final Map<String, Set<String>> PREPARE_INCOMING_FIXES;
 
@@ -185,7 +186,8 @@ final class DxlImportFixes {
   static String describe(String type) {
     return switch (type == null ? "" : type.toLowerCase(Locale.ROOT)) {
       case "frameset" ->
-          "Re-apply columns/rows from DXL onto FramesetLayout after Domino mis-builds $FrameSet; restore $Flags client hide after the last REPLACE";
+          "Re-apply columns/rows from DXL onto FramesetLayout after Domino mis-builds $FrameSet;"
+              + " restore $Flags client hide after the last REPLACE";
       default -> "";
     };
   }

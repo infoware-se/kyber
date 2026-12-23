@@ -65,10 +65,8 @@ class ParenSoftNameFixTest {
 
   @Test
   void prepareBatchLeavesUniqueViewsAlone() {
-    JsonObject a =
-        new JsonObject().put("type", "view").put("dxl", "<view name='Alpha'></view>");
-    JsonObject b =
-        new JsonObject().put("type", "view").put("dxl", "<view name='Beta'></view>");
+    JsonObject a = new JsonObject().put("type", "view").put("dxl", "<view name='Alpha'></view>");
+    JsonObject b = new JsonObject().put("type", "view").put("dxl", "<view name='Beta'></view>");
     List<JsonObject> out = ParenSoftNameFix.prepareBatch(List.of(a, b), Map.of());
     assertEquals("Alpha", DesignDxl.designName(out.get(0).getString("dxl")));
     assertEquals("Beta", DesignDxl.designName(out.get(1).getString("dxl")));
@@ -89,13 +87,9 @@ class ParenSoftNameFixTest {
   @Test
   void prepareBatchLeavesExactDuplicateTitlesAlone() {
     JsonObject a =
-        new JsonObject()
-            .put("type", "form")
-            .put("dxl", "<form name='$fmMiniSwitcher'></form>");
+        new JsonObject().put("type", "form").put("dxl", "<form name='$fmMiniSwitcher'></form>");
     JsonObject b =
-        new JsonObject()
-            .put("type", "form")
-            .put("dxl", "<form name='$fmMiniSwitcher'></form>");
+        new JsonObject().put("type", "form").put("dxl", "<form name='$fmMiniSwitcher'></form>");
     List<JsonObject> out = ParenSoftNameFix.prepareBatch(List.of(a, b), Map.of());
     assertEquals("$fmMiniSwitcher", DesignDxl.designName(out.get(0).getString("dxl")));
     assertEquals("$fmMiniSwitcher", DesignDxl.designName(out.get(1).getString("dxl")));

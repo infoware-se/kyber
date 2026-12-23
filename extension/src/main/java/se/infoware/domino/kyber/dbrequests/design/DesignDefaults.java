@@ -20,11 +20,11 @@ import java.util.Set;
  * Resolves starter DXL:
  *
  * <ol>
- *   <li>If {@code kyber.nsf} (or configured default NSF) is openable and has at least one
- *       element of the type (and kind, when kinded) — optional {@code template} query picks by
+ *   <li>If {@code kyber.nsf} (or configured default NSF) is openable and has at least one element
+ *       of the type (and kind, when kinded) — optional {@code template} query picks by
  *       case-insensitive name; otherwise the first match in case-insensitive name order. The
- *       database icon is not a template. About and Using are not templates while they still
- *       contain the usage text written when this database is created.
+ *       database icon is not a template. About and Using are not templates while they still contain
+ *       the usage text written when this database is created.
  *   <li>Else classpath {@code /defaults/{type}.dxl} (embedded JAR fallback). A {@code template}
  *       name that is not found in the NSF is an error (no silent JAR fallback).
  * </ol>
@@ -265,9 +265,9 @@ final class DesignDefaults {
 
   /**
    * Resolve one starter. For kinded types, {@code kind} selects the language/action variant.
-   * Prefers an NSF element of matching type/kind; {@code templateName} selects by
-   * case-insensitive name when set; otherwise the first alphabetical NSF match. Else JAR —
-   * unless {@code templateName} was set and missing from the NSF.
+   * Prefers an NSF element of matching type/kind; {@code templateName} selects by case-insensitive
+   * name when set; otherwise the first alphabetical NSF match. Else JAR — unless {@code
+   * templateName} was set and missing from the NSF.
    */
   static JsonObject resolveOne(
       KeepJnxSession session, String type, String kind, String templateName)
@@ -464,8 +464,8 @@ final class DesignDefaults {
   }
 
   /**
-   * Case-insensitive name match. Returns null when no element has that name. When several share
-   * the same name ignoring case, prefers the same order as {@link #pickFirstByName}.
+   * Case-insensitive name match. Returns null when no element has that name. When several share the
+   * same name ignoring case, prefers the same order as {@link #pickFirstByName}.
    */
   static JsonObject pickByName(List<JsonObject> matches, String templateName) {
     if (templateName == null || templateName.isBlank() || matches == null || matches.isEmpty()) {

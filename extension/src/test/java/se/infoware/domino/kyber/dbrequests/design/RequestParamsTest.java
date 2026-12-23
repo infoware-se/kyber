@@ -16,15 +16,12 @@ class RequestParamsTest {
     assertNull(RequestParams.optionalName(new JsonObject().put("name", "  ")));
     assertEquals(
         "(SignatureOption)",
-        RequestParams.optionalName(
-            new JsonObject().put("name", "%28SignatureOption%29")));
+        RequestParams.optionalName(new JsonObject().put("name", "%28SignatureOption%29")));
   }
 
   @Test
   void requireTypeAcceptsNamedApiTypesOnly() throws Exception {
-    assertEquals(
-        "subform",
-        RequestParams.requireType(new JsonObject().put("type", "subform")));
+    assertEquals("subform", RequestParams.requireType(new JsonObject().put("type", "subform")));
     assertThrows(
         KeepExceptionWrongDataRequest.class,
         () -> RequestParams.requireType(new JsonObject().put("type", "about")));

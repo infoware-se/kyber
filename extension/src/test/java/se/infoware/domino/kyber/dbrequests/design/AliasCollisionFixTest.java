@@ -30,16 +30,12 @@ class AliasCollisionFixTest {
         new JsonObject()
             .put("type", "frameset")
             .put("name", "MainFrameset Notes")
-            .put(
-                "dxl",
-                "<frameset name='MainFrameset Notes' alias='MainFrameset'></frameset>");
+            .put("dxl", "<frameset name='MainFrameset Notes' alias='MainFrameset'></frameset>");
     JsonObject web =
         new JsonObject()
             .put("type", "frameset")
             .put("name", "MainFramesetWeb")
-            .put(
-                "dxl",
-                "<frameset name='MainFramesetWeb' alias='MainFrameset'></frameset>");
+            .put("dxl", "<frameset name='MainFramesetWeb' alias='MainFrameset'></frameset>");
     JsonObject border =
         new JsonObject()
             .put("type", "frameset")
@@ -79,7 +75,8 @@ class AliasCollisionFixTest {
             .put("type", "form")
             .put(
                 "dxl",
-                "<form name='(wNonDelivery Report)' alias='DeliveryReport|NonDelivery Report'></form>");
+                "<form name='(wNonDelivery Report)' alias='DeliveryReport|NonDelivery"
+                    + " Report'></form>");
     JsonObject single =
         new JsonObject()
             .put("type", "form")
@@ -104,9 +101,7 @@ class AliasCollisionFixTest {
         new JsonObject()
             .put("type", "frameset")
             .put("name", "WebInteriorCalendarFS")
-            .put(
-                "dxl",
-                "<frameset name='WebInteriorCalendarFS' alias='CalendarFS'></frameset>");
+            .put("dxl", "<frameset name='WebInteriorCalendarFS' alias='CalendarFS'></frameset>");
     Map<String, String> claimed = Map.of("frameset\0calendarfs", "CalendarFS");
 
     List<JsonObject> out = AliasCollisionFix.prepareBatch(List.of(web), claimed);
@@ -119,15 +114,14 @@ class AliasCollisionFixTest {
   @Test
   void prepareBatchStripsAliasWhenAnotherBatchNameOwnsToken() {
     JsonObject named =
-        new JsonObject()
-            .put("type", "form")
-            .put("dxl", "<form name='Reply'></form>");
+        new JsonObject().put("type", "form").put("dxl", "<form name='Reply'></form>");
     JsonObject aliased =
         new JsonObject()
             .put("type", "form")
             .put(
                 "dxl",
-                "<form name='(wReply With History)' alias='ReplyWithHistory|Reply with History|Reply'></form>");
+                "<form name='(wReply With History)' alias='ReplyWithHistory|Reply with"
+                    + " History|Reply'></form>");
 
     List<JsonObject> out = AliasCollisionFix.prepareBatch(List.of(named, aliased));
     List<String> tokens = DesignDxl.rootAliasTokens(out.get(1).getString("dxl"));
@@ -150,7 +144,9 @@ class AliasCollisionFixTest {
     JsonObject a =
         new JsonObject()
             .put("type", "form")
-            .put("dxl", "<form name='$fmMiniSwitcher' alias='$fmMiniSwitcher' hide='web mobile'></form>");
+            .put(
+                "dxl",
+                "<form name='$fmMiniSwitcher' alias='$fmMiniSwitcher' hide='web mobile'></form>");
     JsonObject b =
         new JsonObject()
             .put("type", "form")
@@ -162,8 +158,7 @@ class AliasCollisionFixTest {
     String aliasA = DesignDxl.rootAlias(out.get(0).getString("dxl"));
     String aliasB = DesignDxl.rootAlias(out.get(1).getString("dxl"));
     assertTrue(
-        (aliasA == null) ^ (aliasB == null),
-        "exactly one note should keep the shared alias token");
+        (aliasA == null) ^ (aliasB == null), "exactly one note should keep the shared alias token");
     assertTrue(
         aliasA == null || aliasA.equals("$fmMiniSwitcher"),
         "kept alias must be the original token");

@@ -87,5 +87,4 @@ final class DesignComment {
     String imported = commentAttribute(dxl);
     return imported != null ? imported : loadedComment;
   }
-
 }

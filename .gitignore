@@ -1,6 +1,7 @@
 # Build
 extension/target/
 .tools/
+tools/.cache/
 extension/lib/
 *.class
 extension/IBM_TECHNICAL_SUPPORT/

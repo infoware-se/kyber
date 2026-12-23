@@ -83,7 +83,13 @@ final class DesignImportCheck {
       case "navigator" -> DesignDxl.requireDesignName(dxl, "navigator", "note");
       case "dataconnection" ->
           DesignDxl.requireDesignName(dxl, "dataconnection", "note", "fileresource");
-      case "jar", "applet", "javasource", "webcontent", "xspproperties", "xpagesresource", "designnote" -> {
+      case "jar",
+          "applet",
+          "javasource",
+          "webcontent",
+          "xspproperties",
+          "xpagesresource",
+          "designnote" -> {
         String name =
             DesignDxl.requireDesignName(
                 dxl, "note", "fileresource", "navigator", "webservice", "agent", "appletresource");

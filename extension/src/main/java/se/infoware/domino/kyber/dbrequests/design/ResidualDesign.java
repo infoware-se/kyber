@@ -5,8 +5,8 @@ import com.hcl.domino.data.Document;
 import com.hcl.domino.design.DesignElement;
 import com.hcl.domino.dxl.DxlExporter;
 import com.hcl.domino.dxl.DxlImporter;
-import com.hcl.domino.keep.exceptions.KeepExceptionServer;
 import com.hcl.domino.keep.exceptions.KeepExceptionNotFound;
+import com.hcl.domino.keep.exceptions.KeepExceptionServer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -31,16 +31,13 @@ final class ResidualDesign {
     return names;
   }
 
-  static BulkOnlyNotes.Entry require(Database db, String type, String name)
-      throws Exception {
+  static BulkOnlyNotes.Entry require(Database db, String type, String name) throws Exception {
     if ("webcontent".equals(type)) {
       WebContent.requireOutsideWebInf(name);
     }
     return BulkOnlyNotes.find(db, type, name)
         .orElseThrow(
-            () ->
-                new KeepExceptionNotFound(
-                    type + " not found: " + (name == null ? "" : name)));
+            () -> new KeepExceptionNotFound(type + " not found: " + (name == null ? "" : name)));
   }
 
   static String exportDxl(Database db, Document doc) throws Exception {
@@ -60,10 +57,9 @@ final class ResidualDesign {
     String log = DxlDesignPatch.importDesign(importer, dxl, db);
     BulkOnlyNotes.Entry entry =
         BulkOnlyNotes.find(db, type, requested)
-            .orElseThrow(
-                () ->
-                    new KeepExceptionServer(
-                        "%s %s missing after DXL import; cannot sign", type, requested));
+            .orElseThrow(() ->
+                new KeepExceptionServer(
+                    "%s %s missing after DXL import; cannot sign", type, requested));
     signEntry(db, type, entry);
     return new String[] {entry.name(), log == null ? "" : log};
   }
@@ -104,9 +100,7 @@ final class ResidualDesign {
       throws KeepExceptionServer {
     String message = e.getMessage() == null ? e.toString() : e.getMessage();
     String lower = message.toLowerCase(Locale.ROOT);
-    if (lower.contains("signature")
-        || lower.contains("0x2dc")
-        || lower.contains("2dc")) {
+    if (lower.contains("signature") || lower.contains("0x2dc") || lower.contains("2dc")) {
       return;
     }
     throw new KeepExceptionServer("%s %s sign failed: %s", type, name, message);

@@ -11,9 +11,8 @@ import io.vertx.core.json.JsonObject;
  * Set the database title without rewriting application-properties DXL. PUT
  * /database?nsfPath=&amp;dbTitle=
  *
- * <p>The NSF must already exist and have catalog category KyberEnabled. Launch settings stay on
- * the icon note / application properties; this call only changes the title Domino shows for the
- * file.
+ * <p>The NSF must already exist and have catalog category KyberEnabled. Launch settings stay on the
+ * icon note / application properties; this call only changes the title Domino shows for the file.
  */
 @MinimumAcl(AclLevel.DESIGNER)
 public class UpdateDatabaseTitle extends KyberRequest {

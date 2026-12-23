@@ -11,17 +11,15 @@ public class ListTemplates extends DefaultJsonHandler {
 
   @Override
   protected Future<JsonObject> prepareRequestBody(RoutingContext context, MultiMap headers) {
-    return Future.future(
-        promise ->
-            super.prepareRequestBody(context, headers)
-                .onFailure(promise::fail)
-                .onSuccess(
-                    params -> {
-                      String nsf = params.getString("nsfPath", "");
-                      if (nsf == null || nsf.isBlank()) {
-                        params.put("nsfPath", ImportDesign.BOOTSTRAP_NSF);
-                      }
-                      promise.complete(params);
-                    }));
+    return Future.future(promise ->
+        super.prepareRequestBody(context, headers)
+            .onFailure(promise::fail)
+            .onSuccess(params -> {
+              String nsf = params.getString("nsfPath", "");
+              if (nsf == null || nsf.isBlank()) {
+                params.put("nsfPath", ImportDesign.BOOTSTRAP_NSF);
+              }
+              promise.complete(params);
+            }));
   }
 }

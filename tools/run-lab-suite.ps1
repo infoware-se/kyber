@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Lab quality suite: version sync, full unit tests, and must-pass live smoke.
+  Lab quality suite: version sync, Java format, full unit tests, and must-pass live smoke.
 
 .DESCRIPTION
   Needs DRAPI_HOME, a running Domino REST API, and the gitignored .env credentials.
@@ -11,7 +11,7 @@
   Pass curl -k to smoke. Leave this off for a certificate the machine trusts.
 
 .PARAMETER SkipSmoke
-  Run version sync and full unit tests only.
+  Run version sync, Java format, and full unit tests only.
 
 .PARAMETER NsfPath
   Smoke NSF. Default: kybertest.nsf.
@@ -30,6 +30,9 @@ Write-Host "=== Kyber lab suite ===" -ForegroundColor Cyan
 
 & (Join-Path $PSScriptRoot "check-version-sync.ps1")
 if ($LASTEXITCODE -ne 0) { throw "check-version-sync.ps1 failed" }
+
+& (Join-Path $PSScriptRoot "check-java-format.ps1")
+if ($LASTEXITCODE -ne 0) { throw "check-java-format.ps1 failed" }
 
 if (-not $env:DRAPI_HOME -or -not (Test-Path $env:DRAPI_HOME)) {
   throw "Set DRAPI_HOME to a Domino REST install (keep-* JARs). Example: `$env:DRAPI_HOME = 'C:\Domino\restapi'"

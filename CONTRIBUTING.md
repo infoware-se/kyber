@@ -21,16 +21,17 @@ $env:DRAPI_HOME = "C:\Domino\restapi"
 | Layer | Command | When |
 | --- | --- | --- |
 | Version sync | `.\tools\check-version-sync.ps1` | CI `verify`; before release |
+| Java format | `.\tools\check-java-format.ps1` | CI `verify`; `-Replace` writes Google Java Format |
 | Hosted unit | `.\tools\run-hosted-unit.ps1` | CI `unit-hosted` on every change (JNX + Vert.x Central, KEEP compile stubs) |
 | Unit | `.\tools\run-unit-tests.ps1` | Local full suite with real keep-* jars |
 | Must-pass smoke | `.\tools\smoke-kyber-api.ps1` | Before merge / after install |
-| Lab suite | `.\tools\run-lab-suite.ps1` | Lab host: version sync, full unit, must-pass smoke |
+| Lab suite | `.\tools\run-lab-suite.ps1` | Lab host: version sync, Java format, full unit, must-pass smoke |
 | Extended smoke | `.\tools\smoke-kyber-api.ps1 -Extended` | Nightly / pre-release (heal probes) |
 | Release gate | `.\tools\release-gate.ps1` | Before tag + GitHub Release JAR |
 
 Unit tests run without a live Domino server. Hosted unit compiles against KEEP stubs because the keep-* jars are not on Maven Central. Full unit uses those jars from `DRAPI_HOME`. Live smoke needs DRAPI and a Kyber-enabled NSF. On this lab, pass `-SkipCertificateCheck` to smoke and to the lab suite.
 
-**Release gate** (`tools/release-gate.ps1`) is Kyber API quality only: version sync, no untracked `defaults/` resources, `mvn package`, copy `infoware-kyber-<version>.jar`, then Extended smoke. It does **not** call [Aldhani](https://github.com/infoware-se/aldhani) or [Yavin](https://github.com/infoware-se/yavin). Host install and post-deploy “what’s loaded?” smoke belong in Yavin.
+**Release gate** (`tools/release-gate.ps1`) is Kyber API quality only: version sync, Java format, no untracked `defaults/` resources, `mvn package`, copy `infoware-kyber-<version>.jar`, then Extended smoke. It does **not** call [Aldhani](https://github.com/infoware-se/aldhani) or [Yavin](https://github.com/infoware-se/yavin). Host install and post-deploy “what’s loaded?” smoke belong in Yavin.
 
 ```powershell
 $env:DRAPI_HOME = "C:\Domino\restapi"
@@ -50,7 +51,7 @@ $env:DRAPI_HOME = "C:\Domino\restapi"
 3. Keep `extension/pom.xml` version in sync with the version tables in `README.md` and `extension/README.md`, and with `info.version` in `openapi/openapi.kyber.json` (`.\tools\check-version-sync.ps1` / CI `verify`).
 4. On a lab host with `DRAPI_HOME`: run `.\tools\release-gate.ps1`, then tag `vX.Y.Z`, write release notes, and `gh release create` with the gate’s `infoware-kyber-X.Y.Z.jar`.
 
-**CI:** `verify` runs version sync on GitHub-hosted Ubuntu. `unit-hosted` runs the Domino-free suite. CodeQL default setup scans `java-kotlin` and `actions`. Optional **unit** stays off while the repository is public; a self-hosted Domino runner would expose that host. Smoke is not in Actions. Before merge on a lab host, run `.\tools\run-lab-suite.ps1 -SkipCertificateCheck`.
+**CI:** `verify` runs version sync and Google Java Format on GitHub-hosted Ubuntu. `unit-hosted` runs the Domino-free suite. CodeQL default setup scans `java-kotlin` and `actions`. Optional **unit** stays off while the repository is public; a self-hosted Domino runner would expose that host. Smoke is not in Actions. Before merge on a lab host, run `.\tools\run-lab-suite.ps1 -SkipCertificateCheck`.
 
 ## Related
 

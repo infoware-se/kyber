@@ -20,7 +20,8 @@ class ListDatabasesTest {
     assertEquals(DirectoryFileType.DATABASE, ListDatabases.fileTypeOf("1247"));
     assertEquals(DirectoryFileType.TEMPLATE, ListDatabases.fileTypeOf("Template"));
     assertEquals(DirectoryFileType.TEMPLATE, ListDatabases.fileTypeOf("1248"));
-    assertEquals(DirectoryFileType.REPLICA_CANDIDATE, ListDatabases.fileTypeOf("replica-candidate"));
+    assertEquals(
+        DirectoryFileType.REPLICA_CANDIDATE, ListDatabases.fileTypeOf("replica-candidate"));
     assertEquals(DirectoryFileType.REPLICA_CANDIDATE, ListDatabases.fileTypeOf("1245"));
     assertEquals(DirectoryFileType.TEMPLATE_CANDIDATE, ListDatabases.fileTypeOf("1246"));
     assertEquals("template_candidate", ListDatabases.fileTypeOf("TEMPLATE_CANDIDATE").wire());

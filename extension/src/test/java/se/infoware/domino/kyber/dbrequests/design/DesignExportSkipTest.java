@@ -13,8 +13,10 @@ class DesignExportSkipTest {
   @Test
   void skippedRowsKeepTypeMessageAndOptionalName() {
     JsonArray skipped = new JsonArray();
-    DesignElementExport.recordSkip(skipped, "frameset", "Main", new RuntimeException("Optional.empty"));
-    DesignElementExport.recordSkip(skipped, "designnote", null, new IllegalStateException("prolog only"));
+    DesignElementExport.recordSkip(
+        skipped, "frameset", "Main", new RuntimeException("Optional.empty"));
+    DesignElementExport.recordSkip(
+        skipped, "designnote", null, new IllegalStateException("prolog only"));
     assertEquals(2, skipped.size());
     JsonObject named = skipped.getJsonObject(0);
     assertEquals("frameset", named.getString("type"));

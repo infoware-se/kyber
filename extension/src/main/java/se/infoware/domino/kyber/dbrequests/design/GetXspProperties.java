@@ -2,7 +2,6 @@ package se.infoware.domino.kyber.dbrequests.design;
 
 import com.hcl.domino.data.Database;
 import com.hcl.domino.dxl.DxlExporter;
-import com.hcl.domino.keep.dbrequests.AsyncDominoJNXJson;
 import com.hcl.domino.keep.dbrequests.DbRequestParameters;
 import com.hcl.domino.keep.exceptions.KeepExceptionNotFound;
 import com.hcl.domino.keep.security.acl.MinimumAcl;
@@ -25,7 +24,6 @@ public class GetXspProperties extends KyberRequest {
     }
     DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(entry.get().document());
-    request.emit(
-        DesignPayload.note(entry.get().name(), dxl).put("type", "xspproperties"));
+    request.emit(DesignPayload.note(entry.get().name(), dxl).put("type", "xspproperties"));
   }
 }

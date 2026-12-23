@@ -86,7 +86,8 @@ class FramesetDxlFixTest {
         """;
     String fixed = FramesetDxlFix.prepareIncomingDxl(dxl);
     assertFalse(fixed.contains("<frameset columns='1 8px' spacing='0px'/>"));
-    assertTrue(fixed.contains("<frameset columns='1 8px' spacing='0px'><frame/><frame/></frameset>"));
+    assertTrue(
+        fixed.contains("<frameset columns='1 8px' spacing='0px'><frame/><frame/></frameset>"));
     // Already-populated framesets unchanged in structure (still have named frames).
     assertTrue(fixed.contains("name='a'"));
     assertTrue(fixed.contains("name='preview'"));
@@ -107,15 +108,13 @@ class FramesetDxlFixTest {
     assertEquals("{f{fff}f}", FramesetDxlFix.nestShape(nested));
     assertEquals("{fEffff}", FramesetDxlFix.nestShape(flattened));
     String withClose =
-        "<frameset name='$fsLaunch' rows='0px 100 0px'>"
-            + "<frame border3d='false'></frame>"
-            + "<frameset columns='0px 1 0px'><frame></frame><frame></frame><frame></frame></frameset>"
+        "<frameset name='$fsLaunch' rows='0px 100 0px'><frame border3d='false'></frame><frameset"
+            + " columns='0px 1 0px'><frame></frame><frame></frame><frame></frame></frameset>"
             + "<frame></frame></frameset>";
     assertEquals("{[]{[][][]}[]}", FramesetDxlFix.nestShape(withClose));
     assertFalse(FramesetDxlFix.nestMatches(flattened, nested));
     assertTrue(FramesetDxlFix.nestMatches(nested, nested));
-    assertEquals(
-        "r:0px 100 0px|c:0px 1 0px", FramesetDxlFix.sizeFingerprint(nested));
+    assertEquals("r:0px 100 0px|c:0px 1 0px", FramesetDxlFix.sizeFingerprint(nested));
   }
 
   @Test
@@ -125,8 +124,7 @@ class FramesetDxlFixTest {
 
   @Test
   void skipLayoutWalkWhenNodeCountDiffersFromDxlNest() {
-    String dxl =
-        "<frameset name='MailFS' columns='18% 82%'><frameset rows='36px 91'/></frameset>";
+    String dxl = "<frameset name='MailFS' columns='18% 82%'><frameset rows='36px 91'/></frameset>";
     assertEquals(2, FramesetDxlFix.sizeListsFromDxl(dxl).size());
     assertTrue(FramesetDxlFix.layoutNodeCount(null) != FramesetDxlFix.sizeListsFromDxl(dxl).size());
   }
@@ -135,7 +133,8 @@ class FramesetDxlFixTest {
   void signatureWarningsAreDroppedFromRepairText() {
     assertTrue(
         FramesetDxlFix.isInvalidSignatureMessage(
-            "Signature on document is invalid (inconsistent field signatures) (error code: 0x2dc)"));
+            "Signature on document is invalid (inconsistent field signatures) (error code:"
+                + " 0x2dc)"));
     assertEquals(
         "frameset hide restore failed for SmokeFrameset: want hide=mobile live hide=",
         FramesetDxlFix.withoutSignatureWarnings(
@@ -144,16 +143,18 @@ class FramesetDxlFixTest {
                 + "Signature on document is invalid (inconsistent field signatures) (error code:"
                 + " 0x2dc); frameset hide restore failed for SmokeFrameset: want hide=mobile live"
                 + " hide="));
-    assertEquals(null, FramesetDxlFix.withoutSignatureWarnings(
-        "Signature on document is invalid (inconsistent field signatures) (error code: 0x2dc)"));
+    assertEquals(
+        null,
+        FramesetDxlFix.withoutSignatureWarnings(
+            "Signature on document is invalid (inconsistent field signatures) (error code:"
+                + " 0x2dc)"));
   }
 
   @Test
   void hintDxlKeepsQuotedNameAndOptionalHide() {
     assertEquals(
         "<frameset name='$fsLaunch>=190'/>", FramesetDxlFix.hintDxl("$fsLaunch>=190", null));
-    assertEquals(
-        "<frameset name='MailFS' hide='web'/>", FramesetDxlFix.hintDxl("MailFS", "Web"));
+    assertEquals("<frameset name='MailFS' hide='web'/>", FramesetDxlFix.hintDxl("MailFS", "Web"));
     assertEquals("web", HideClient.hideKey(FramesetDxlFix.hintDxl("MailFS", "web")));
     assertEquals("", HideClient.hideKey(FramesetDxlFix.hintDxl("MailFS", "")));
   }
@@ -163,7 +164,8 @@ class FramesetDxlFixTest {
     String notes =
         "<frameset name='MailFS' columns='18% 82%'><frameset rows='36px 91'/></frameset>";
     String web =
-        "<frameset name='MailFS' hide='web' rows='0px 1 0px'><frameset columns='0px 100 0px'/></frameset>";
+        "<frameset name='MailFS' hide='web' rows='0px 1 0px'><frameset columns='0px 100"
+            + " 0px'/></frameset>";
     assertEquals("", HideClient.hideKey(notes));
     assertEquals("web", HideClient.hideKey(web));
   }
@@ -183,23 +185,27 @@ class FramesetDxlFixTest {
     List<FramesetDxlFix.SizeList> lists = FramesetDxlFix.sizeListsFromDxl(dxl);
     assertEquals(4, lists.size());
     assertTrue(lists.get(0).columns());
-    assertEquals(List.of(
+    assertEquals(
+        List.of(
             new FramesetDxlFix.Size(200, FrameSizeUnit.PIXELS),
             new FramesetDxlFix.Size(1, FrameSizeUnit.RELATIVE)),
         lists.get(0).sizes());
     assertFalse(lists.get(1).columns());
-    assertEquals(List.of(
+    assertEquals(
+        List.of(
             new FramesetDxlFix.Size(53, FrameSizeUnit.PIXELS),
             new FramesetDxlFix.Size(45, FrameSizeUnit.RELATIVE),
             new FramesetDxlFix.Size(0, FrameSizeUnit.PIXELS)),
         lists.get(1).sizes());
     assertTrue(lists.get(2).columns());
-    assertEquals(List.of(
+    assertEquals(
+        List.of(
             new FramesetDxlFix.Size(1, FrameSizeUnit.RELATIVE),
             new FramesetDxlFix.Size(8, FrameSizeUnit.PIXELS)),
         lists.get(2).sizes());
     assertFalse(lists.get(3).columns());
-    assertEquals(List.of(
+    assertEquals(
+        List.of(
             new FramesetDxlFix.Size(1, FrameSizeUnit.RELATIVE),
             new FramesetDxlFix.Size(0, FrameSizeUnit.PERCENTAGE)),
         lists.get(3).sizes());

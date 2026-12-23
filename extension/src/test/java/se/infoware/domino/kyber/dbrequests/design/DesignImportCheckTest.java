@@ -12,12 +12,11 @@ class DesignImportCheckTest {
 
   @Test
   void wellFormedFormIsAccepted() {
-    assertDoesNotThrow(
-        () ->
-            DesignImportCheck.check(
-                new JsonObject()
-                    .put("type", "form")
-                    .put("dxl", "<form name='Contact' xmlns='http://www.lotus.com/dxl'/>")));
+    assertDoesNotThrow(() ->
+        DesignImportCheck.check(
+            new JsonObject()
+                .put("type", "form")
+                .put("dxl", "<form name='Contact' xmlns='http://www.lotus.com/dxl'/>")));
   }
 
   @Test
@@ -27,7 +26,10 @@ class DesignImportCheckTest {
             KeepExceptionWrongDataRequest.class,
             () ->
                 DesignImportCheck.check(
-                    new JsonObject().put("type", "form").put("name", "Contact").put("dxl", "<form>")));
+                    new JsonObject()
+                        .put("type", "form")
+                        .put("name", "Contact")
+                        .put("dxl", "<form>")));
     assertTrue(error.getMessage().contains("invalid design DXL"));
   }
 
@@ -62,12 +64,9 @@ class DesignImportCheckTest {
         () ->
             DesignImportCheck.check(
                 new JsonObject().put("type", "image").put("name", "$DBIcon").put("delete", true)));
-    assertDoesNotThrow(
-        () ->
-            DesignImportCheck.check(
-                new JsonObject()
-                    .put("type", "dbicon")
-                    .put("dxl", "<imageresource name='$DBIcon'/>")));
+    assertDoesNotThrow(() ->
+        DesignImportCheck.check(
+            new JsonObject().put("type", "dbicon").put("dxl", "<imageresource name='$DBIcon'/>")));
   }
 
   @Test
@@ -85,28 +84,25 @@ class DesignImportCheckTest {
 
   @Test
   void launchSettingsDatabaseDxlIsAccepted() {
-    assertDoesNotThrow(
-        () ->
-            DesignImportCheck.check(
-                new JsonObject()
-                    .put("type", "launchsettings")
-                    .put(
-                        "dxl",
-                        "<database xmlns='http://www.lotus.com/dxl'><launchsettings>"
-                            + "<noteslaunch whenopened='openframeset' frameset='Main'/>"
-                            + "</launchsettings></database>")));
+    assertDoesNotThrow(() ->
+        DesignImportCheck.check(
+            new JsonObject()
+                .put("type", "launchsettings")
+                .put(
+                    "dxl",
+                    "<database xmlns='http://www.lotus.com/dxl'><launchsettings>"
+                        + "<noteslaunch whenopened='openframeset' frameset='Main'/>"
+                        + "</launchsettings></database>")));
   }
 
   @Test
   void deleteNeedsANameAndCannotRemoveTheAcl() {
-    assertDoesNotThrow(
-        () ->
-            DesignImportCheck.check(
-                new JsonObject().put("type", "form").put("name", "Contact").put("delete", true)));
+    assertDoesNotThrow(() ->
+        DesignImportCheck.check(
+            new JsonObject().put("type", "form").put("name", "Contact").put("delete", true)));
     assertThrows(
         KeepExceptionWrongDataRequest.class,
-        () ->
-            DesignImportCheck.check(new JsonObject().put("type", "form").put("delete", true)));
+        () -> DesignImportCheck.check(new JsonObject().put("type", "form").put("delete", true)));
     assertThrows(
         KeepExceptionWrongDataRequest.class,
         () ->

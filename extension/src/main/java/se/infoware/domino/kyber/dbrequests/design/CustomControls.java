@@ -48,8 +48,7 @@ final class CustomControls {
     }
     String wanted = name.trim();
     String wantedLower = wanted.toLowerCase(Locale.ROOT);
-    String withXsp =
-        wantedLower.endsWith(".xsp") ? wantedLower : wantedLower + ".xsp";
+    String withXsp = wantedLower.endsWith(".xsp") ? wantedLower : wantedLower + ".xsp";
 
     Optional<Entry> exact = Optional.empty();
     Optional<Entry> xsp = Optional.empty();
@@ -68,8 +67,7 @@ final class CustomControls {
 
   static Entry require(Database db, String name) throws KeepExceptionNotFound {
     return find(db, name)
-        .orElseThrow(
-            () -> new KeepExceptionNotFound("CustomControl not found: " + name));
+        .orElseThrow(() -> new KeepExceptionNotFound("CustomControl not found: " + name));
   }
 
   static String exportDxl(Database db, Document doc) throws Exception {

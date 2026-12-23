@@ -43,8 +43,7 @@ public class ValidateDesign extends KyberRequest {
     for (int i = 0; i < elements.size(); i++) {
       Object value = elements.getValue(i);
       if (!(value instanceof JsonObject element)) {
-        errors.add(
-            DesignValidate.errorRow(i, null, "elements[" + i + "] must be an object"));
+        errors.add(DesignValidate.errorRow(i, null, "elements[" + i + "] must be an object"));
         precheckOk[i] = false;
         continue;
       }

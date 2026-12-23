@@ -21,8 +21,7 @@ public class ListAgents extends KyberRequest {
 
   private static final Pattern TRIGGER =
       Pattern.compile("(?i)\\b(?:trigger|type|run)=(['\"])(.*?)\\1");
-  private static final Pattern SCHEDULE =
-      Pattern.compile("(?is)<(?:schedule|trigger)\\b([^>]*)>");
+  private static final Pattern SCHEDULE = Pattern.compile("(?is)<(?:schedule|trigger)\\b([^>]*)>");
 
   @Override
   public void process(DbRequestParameters<JsonObject> request) throws Exception {

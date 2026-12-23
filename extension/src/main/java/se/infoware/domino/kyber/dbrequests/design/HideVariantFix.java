@@ -40,8 +40,8 @@ final class HideVariantFix {
   private static final Logger LOG = KyberLog.of(HideVariantFix.class);
 
   /**
-   * Own marker (not {@link ImageSoftNameFix#FINAL_NAME}): image soft-name finalize runs
-   * immediately after CREATE and would rename hide staging notes away if the keys were shared.
+   * Own marker (not {@link ImageSoftNameFix#FINAL_NAME}): image soft-name finalize runs immediately
+   * after CREATE and would rename hide staging notes away if the keys were shared.
    */
   static final String FINAL_NAME = "kyber.hideFinalName";
 
@@ -248,8 +248,8 @@ final class HideVariantFix {
   }
 
   /**
-   * Clone the primary same-title note, REPLACE the clone by UNID with the staged sibling body,
-   * then delete the staging note.
+   * Clone the primary same-title note, REPLACE the clone by UNID with the staged sibling body, then
+   * delete the staging note.
    */
   static void finalizeIfStaged(DxlImporter importer, Database db, JsonObject el)
       throws KeepExceptionServer {
@@ -280,8 +280,7 @@ final class HideVariantFix {
         findExactTitle(db, type, finalName.trim());
     if (primary.isEmpty()) {
       throw new KeepExceptionServer(
-          "%s %s missing before hide-variant clone from staging %s",
-          type, finalName, staging);
+          "%s %s missing before hide-variant clone from staging %s", type, finalName, staging);
     }
 
     int before = countExactTitle(db, type, finalName.trim());
@@ -289,8 +288,7 @@ final class HideVariantFix {
     try {
       twin = primary.get().getDocument().copyToDatabase(db);
       if (twin == null) {
-        throw new KeepExceptionServer(
-            "copyToDatabase returned null for %s %s", type, finalName);
+        throw new KeepExceptionServer("copyToDatabase returned null for %s %s", type, finalName);
       }
       twin.save();
     } catch (KeepExceptionServer e) {
@@ -303,7 +301,8 @@ final class HideVariantFix {
     int afterCopy = countExactTitle(db, type, finalName.trim());
     if (afterCopy <= before) {
       throw new KeepExceptionServer(
-          "Hide-variant %s copyToDatabase for %s did not create a same-title sibling (before=%d after=%d)",
+          "Hide-variant %s copyToDatabase for %s did not create a same-title sibling (before=%d"
+              + " after=%d)",
           type, finalName, before, afterCopy);
     }
 
@@ -316,10 +315,9 @@ final class HideVariantFix {
       if (stagingDxl == null || stagingDxl.isBlank()) {
         stagingDxl =
             DesignElementLookup.exportDxl(db, type, stagingName)
-                .orElseThrow(
-                    () ->
-                        new KeepExceptionServer(
-                            "%s %s missing before hide-variant body replace", type, stagingName));
+                .orElseThrow(() ->
+                    new KeepExceptionServer(
+                        "%s %s missing before hide-variant body replace", type, stagingName));
       }
       DxlExporter exporter = DxlExportOptions.create(db);
       String twinDxl = exporter.exportDocument(twin);
@@ -506,8 +504,7 @@ final class HideVariantFix {
     return t != null && t.equals(want);
   }
 
-  static Stream<? extends DesignElement.NamedDesignElement> namedStream(
-      Database db, String type) {
+  static Stream<? extends DesignElement.NamedDesignElement> namedStream(Database db, String type) {
     try {
       var design = db.getDesign();
       return switch (type) {

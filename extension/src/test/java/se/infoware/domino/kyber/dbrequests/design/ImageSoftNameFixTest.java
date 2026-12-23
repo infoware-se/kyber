@@ -26,15 +26,11 @@ class ImageSoftNameFixTest {
     JsonObject a =
         new JsonObject()
             .put("type", "image")
-            .put(
-                "dxl",
-                "<imageresource name='V14Folder_Grey.png'><png>aa</png></imageresource>");
+            .put("dxl", "<imageresource name='V14Folder_Grey.png'><png>aa</png></imageresource>");
     JsonObject b =
         new JsonObject()
             .put("type", "image")
-            .put(
-                "dxl",
-                "<imageresource name='V14foldergrey.png'><png>bb</png></imageresource>");
+            .put("dxl", "<imageresource name='V14foldergrey.png'><png>bb</png></imageresource>");
 
     List<JsonObject> out = ImageSoftNameFix.prepareBatch(List.of(a, b), Map.of());
     assertEquals("V14Folder_Grey.png", out.get(0).getString(ImageSoftNameFix.FINAL_NAME));
@@ -51,9 +47,7 @@ class ImageSoftNameFixTest {
     JsonObject incoming =
         new JsonObject()
             .put("type", "image")
-            .put(
-                "dxl",
-                "<imageresource name='V14Folder_Grey.png'><png>aa</png></imageresource>");
+            .put("dxl", "<imageresource name='V14Folder_Grey.png'><png>aa</png></imageresource>");
     Map<String, String> claimed =
         Map.of("image\0" + ImageSoftNameFix.softKey("V14foldergrey.png"), "V14foldergrey.png");
 

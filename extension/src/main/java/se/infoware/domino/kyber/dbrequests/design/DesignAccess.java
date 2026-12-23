@@ -25,23 +25,22 @@ import java.util.regex.Pattern;
 /**
  * Privileges that stay in force for Designer and Manager.
  *
- * <p>Creating an NSF is a server right ({@link ServerAclType#CREATE_DATABASE}), not an entry in
- * the new file. Deleting a design note needs the database ACL checkbox Delete documents.
- * LotusScript and Java agents, and shared or personal folders and views, need their own
- * checkboxes when Domino stores them. Delete documents can be off at every level.
+ * <p>Creating an NSF is a server right ({@link ServerAclType#CREATE_DATABASE}), not an entry in the
+ * new file. Deleting a design note needs the database ACL checkbox Delete documents. LotusScript
+ * and Java agents, and shared or personal folders and views, need their own checkboxes when Domino
+ * stores them. Delete documents can be off at every level.
  *
  * <p>Flags come from {@code Acl.lookupAccess} on the KEEP user's name list. The server id is not
- * consulted. A Designer level does not fill in a checkbox that is absent on that entry. Domino
- * does not store Create shared folders/views, Create personal folders/views, Create LotusScript/Java
+ * consulted. A Designer level does not fill in a checkbox that is absent on that entry. Domino does
+ * not store Create shared folders/views, Create personal folders/views, Create LotusScript/Java
  * agents, or Create private agents on a Manager entry, because a Manager cannot turn those boxes
- * off. A Manager is therefore treated as having them. Delete documents stays a stored flag at
- * every level, including Manager.
+ * off. A Manager is therefore treated as having them. Delete documents stays a stored flag at every
+ * level, including Manager.
  */
 final class DesignAccess {
 
   private static final Pattern PRIVATE_ROOT =
-      Pattern.compile(
-          "(?is)<(?:agent|view|folder)\\b[^>]*\\bprivate\\s*=\\s*['\"]true['\"]");
+      Pattern.compile("(?is)<(?:agent|view|folder)\\b[^>]*\\bprivate\\s*=\\s*['\"]true['\"]");
 
   private DesignAccess() {}
 
@@ -65,14 +64,13 @@ final class DesignAccess {
       return;
     }
     throw KeepException.status(
-        "Server privilege Create databases & templates is required",
-        ErrorClassification.FORBIDDEN);
+        "Server privilege Create databases & templates is required", ErrorClassification.FORBIDDEN);
   }
 
   /**
-   * {@code true} when Create databases &amp; templates lists nobody. Domino then allows every
-   * user. A blank entry is the same as an empty list. {@code null} means the same for this
-   * helper; a failed server read is handled by the caller.
+   * {@code true} when Create databases &amp; templates lists nobody. Domino then allows every user.
+   * A blank entry is the same as an empty list. {@code null} means the same for this helper; a
+   * failed server read is handled by the caller.
    */
   static boolean createAccessAllowsEveryone(List<String> names) {
     if (names == null || names.isEmpty()) {
@@ -270,8 +268,8 @@ final class DesignAccess {
   }
 
   /**
-   * {@code *($Users)} means every name in that view of the first Domino directory. A lookup
-   * failure does not grant the privilege.
+   * {@code *($Users)} means every name in that view of the first Domino directory. A lookup failure
+   * does not grant the privilege.
    */
   private static boolean listedInDirectoryView(String viewName, List<String> userNames) {
     if (viewName == null || viewName.isBlank() || userNames == null || userNames.isEmpty()) {
@@ -328,11 +326,9 @@ final class DesignAccess {
     }
   }
 
-  /**
-   * Checkboxes for this design write. Empty when Designer access is enough on its own.
-   */
-  static void requireWritePrivileges(
-      KeepJnxSession session, Database db, String type, String dxl) throws Exception {
+  /** Checkboxes for this design write. Empty when Designer access is enough on its own. */
+  static void requireWritePrivileges(KeepJnxSession session, Database db, String type, String dxl)
+      throws Exception {
     Set<AclFlag> required = requiredWriteFlags(type, dxl);
     if (required.isEmpty() || session == null) {
       return;
@@ -378,21 +374,21 @@ final class DesignAccess {
   private static Set<AclFlag> flagsOf(KeepJnxSession session, Database db) {
     AclAccess access =
         db.getACL()
-            .lookupAccess(
-                session.getClient().getEffectiveUserNamesList(session.getUserName()));
+            .lookupAccess(session.getClient().getEffectiveUserNamesList(session.getUserName()));
     return withManagerImpliedFlags(access.getAclLevel(), access.getAclFlags());
   }
 
   /**
-   * Manager entries omit the design-creation checkboxes. Domino treats those boxes as on and
-   * drops the attributes on import. Designer and below keep only the flags that are stored.
+   * Manager entries omit the design-creation checkboxes. Domino treats those boxes as on and drops
+   * the attributes on import. Designer and below keep only the flags that are stored.
    */
   static Set<AclFlag> withManagerImpliedFlags(AclLevel level, Set<AclFlag> flags) {
     Set<AclFlag> stored = flags == null ? Set.of() : flags;
     if (level != AclLevel.MANAGER) {
       return stored;
     }
-    EnumSet<AclFlag> implied = stored.isEmpty() ? EnumSet.noneOf(AclFlag.class) : EnumSet.copyOf(stored);
+    EnumSet<AclFlag> implied =
+        stored.isEmpty() ? EnumSet.noneOf(AclFlag.class) : EnumSet.copyOf(stored);
     implied.add(AclFlag.CREATE_FOLDER);
     implied.add(AclFlag.CREATE_PRFOLDER);
     implied.add(AclFlag.CREATE_LOTUSSCRIPT);
@@ -401,8 +397,7 @@ final class DesignAccess {
   }
 
   private static void deny(String checkbox) throws KeepExceptionInsufficientAccess {
-    throw new KeepExceptionInsufficientAccess(
-        1024, checkbox, "not granted in the database ACL");
+    throw new KeepExceptionInsufficientAccess(1024, checkbox, "not granted in the database ACL");
   }
 
   private static String checkbox(AclFlag flag) {

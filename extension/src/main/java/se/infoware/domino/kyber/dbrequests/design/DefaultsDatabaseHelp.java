@@ -3,9 +3,9 @@ package se.infoware.domino.kyber.dbrequests.design;
 import java.util.List;
 
 /**
- * Usage text written into About and Using when {@code kyber.nsf} is created. Both documents get
- * the same paragraphs, matching the layout chosen in the About document. While this text remains,
- * those documents are not design templates.
+ * Usage text written into About and Using when {@code kyber.nsf} is created. Both documents get the
+ * same paragraphs, matching the layout chosen in the About document. While this text remains, those
+ * documents are not design templates.
  */
 final class DefaultsDatabaseHelp {
 
@@ -16,12 +16,7 @@ final class DefaultsDatabaseHelp {
           block("1", "24pt", "bold", null, "", true),
           block("2", "24pt", "bold", null, "Kyber Design Elements", false),
           block(
-              "2",
-              "12pt",
-              null,
-              "#5F6B76",
-              "Kyber — Infoware REST API for design elements",
-              false),
+              "2", "12pt", null, "#5F6B76", "Kyber — Infoware REST API for design elements", false),
           block("3", null, null, null, "", false),
           block("4", "12pt", "bold", null, "What this database is", false),
           block(
@@ -29,7 +24,8 @@ final class DefaultsDatabaseHelp {
               "12pt",
               null,
               null,
-              "This database stores the design templates Kyber uses when a call does not send its own DXL.",
+              "This database stores the design templates Kyber uses when a call does not send its"
+                  + " own DXL.",
               false),
           block("3", null, null, null, "", false),
           block("4", "12pt", "bold", null, "Created once", false),
@@ -49,13 +45,20 @@ final class DefaultsDatabaseHelp {
               false),
           block("3", null, null, null, "", false),
           block("4", "12pt", "bold", null, "Templates you add", false),
-          block("3", "12pt", null, null, "Add the elements you want to reuse in Domino Designer.", false),
           block(
               "3",
               "12pt",
               null,
               null,
-              "For each type, Kyber uses the first element in this database, ordered by name without regard to case.",
+              "Add the elements you want to reuse in Domino Designer.",
+              false),
+          block(
+              "3",
+              "12pt",
+              null,
+              null,
+              "For each type, Kyber uses the first element in this database, ordered by name"
+                  + " without regard to case.",
               false),
           block(
               "3",
@@ -69,7 +72,8 @@ final class DefaultsDatabaseHelp {
               "12pt",
               null,
               null,
-              "When this database has no element of that type, Kyber uses the minimal template shipped with the API.",
+              "When this database has no element of that type, Kyber uses the minimal template"
+                  + " shipped with the API.",
               false),
           block("3", null, null, null, "", false),
           block("4", "12pt", "bold", null, "Not used as templates", false),

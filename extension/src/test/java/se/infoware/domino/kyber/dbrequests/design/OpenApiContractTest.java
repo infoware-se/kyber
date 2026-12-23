@@ -22,8 +22,7 @@ import se.infoware.domino.kyber.handlers.design.AbstractImportDxlHandler;
  */
 class OpenApiContractTest {
 
-  private static final String DBREQUESTS_DESIGN =
-      "se.infoware.domino.kyber.dbrequests.design";
+  private static final String DBREQUESTS_DESIGN = "se.infoware.domino.kyber.dbrequests.design";
   private static final String HANDLERS_DESIGN = "se.infoware.domino.kyber.handlers.design";
 
   private static final List<String> HTTP_METHODS =
@@ -71,7 +70,8 @@ class OpenApiContractTest {
             failures.add(operationId + " is allowlisted but now extends KyberRequest");
           }
         } else if (!kyber) {
-          failures.add(operationId + ": " + requestClass.getName() + " does not extend KyberRequest");
+          failures.add(
+              operationId + ": " + requestClass.getName() + " does not extend KyberRequest");
         }
       }
     }
@@ -117,7 +117,8 @@ class OpenApiContractTest {
           handler = Class.forName(HANDLERS_DESIGN + "." + simpleName);
         } catch (ClassNotFoundException e) {
           if (xml) {
-            failures.add(operationId + ": missing DXL handler " + HANDLERS_DESIGN + "." + simpleName);
+            failures.add(
+                operationId + ": missing DXL handler " + HANDLERS_DESIGN + "." + simpleName);
           }
           continue;
         }

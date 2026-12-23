@@ -11,21 +11,19 @@ import io.vertx.ext.web.RoutingContext;
  *
  * <p>Reads the raw request body. {@code text/xml} is DXL. JSON with {@code dxl} is the same object
  * a get returns. Subclasses are KEEP operationId entry points ({@code CreatePage}, {@code
- * CreateOutline}, ...). The database request, not this handler, enforces the target NSF ACL for
- * the logged-in user.
+ * CreateOutline}, ...). The database request, not this handler, enforces the target NSF ACL for the
+ * logged-in user.
  */
 public abstract class AbstractImportDxlHandler extends DefaultJsonHandler {
 
   @Override
   protected Future<JsonObject> prepareRequestBody(RoutingContext context, MultiMap headers) {
-    return Future.future(
-        promise ->
-            super.prepareRequestBody(context, headers)
-                .onFailure(promise::fail)
-                .onSuccess(
-                    params -> {
-                      DesignWriteBody.apply(params, context.body().asString());
-                      promise.complete(params);
-                    }));
+    return Future.future(promise ->
+        super.prepareRequestBody(context, headers)
+            .onFailure(promise::fail)
+            .onSuccess(params -> {
+              DesignWriteBody.apply(params, context.body().asString());
+              promise.complete(params);
+            }));
   }
 }

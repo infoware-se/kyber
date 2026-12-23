@@ -574,7 +574,7 @@ cd extension
 .\build.ps1   # runs mvn package (includes tests)
 ..\tools\run-hosted-unit.ps1             # Domino-free suite (CI unit-hosted)
 ..\tools\run-unit-tests.ps1              # full unit with DRAPI_HOME
-..\tools\run-lab-suite.ps1 -SkipCertificateCheck  # version sync + full unit + must-pass smoke
+..\tools\run-lab-suite.ps1 -SkipCertificateCheck  # version sync + Java format + full unit + must-pass smoke
 ..\tools\smoke-kyber-api.ps1             # must-pass live smoke
 ..\tools\smoke-kyber-api.ps1 -Extended   # + Local/ heal (nightly / pre-release)
 ```

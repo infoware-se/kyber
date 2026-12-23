@@ -28,8 +28,7 @@ class XPagesProjectPolicyTest {
   @Test
   void detectsDesignerLocalPollution() {
     assertTrue(
-        XPagesProject.classpathPayloadNeedsRepair(
-            "<classpathentry kind=\"src\" path=\"Local\"/>"));
+        XPagesProject.classpathPayloadNeedsRepair("<classpathentry kind=\"src\" path=\"Local\"/>"));
     assertTrue(
         XPagesProject.classpathPayloadNeedsRepair(
             "<classpathentry kind=\"src\" path=\"Local/\"/>"));
@@ -67,6 +66,7 @@ class XPagesProjectPolicyTest {
                         .put("type", "agent")
                         .put(
                             "dxl",
-                            "<agent name='L'><lotusscript>Sub Initialize\nEnd Sub</lotusscript></agent>"))));
+                            "<agent name='L'><lotusscript>Sub Initialize\n"
+                                + "End Sub</lotusscript></agent>"))));
   }
 }

@@ -12,8 +12,8 @@ import io.vertx.ext.web.RoutingContext;
  *
  * <p>Caller {@code ?nsfPath=} is the NSF to restore into. Connection uses {@code KeepConfig.nsf}.
  * The remap does not authorize the write. {@code
- * se.infoware.domino.kyber.dbrequests.design.ImportDesign} checks Designer or Manager on the
- * target NSF for the logged-in user.
+ * se.infoware.domino.kyber.dbrequests.design.ImportDesign} checks Designer or Manager on the target
+ * NSF for the logged-in user.
  */
 public class ImportDesign extends DefaultJsonHandler {
 
@@ -21,22 +21,20 @@ public class ImportDesign extends DefaultJsonHandler {
 
   @Override
   protected Future<JsonObject> prepareRequestBody(RoutingContext context, MultiMap headers) {
-    return Future.future(
-        promise ->
-            super.prepareRequestBody(context, headers)
-                .onFailure(promise::fail)
-                .onSuccess(
-                    params -> {
-                      String target = params.getString("nsfPath", "");
-                      if (target == null || target.isBlank()) {
-                        promise.fail(
-                            new IllegalArgumentException(
-                                "nsfPath query parameter is required (target NSF)"));
-                        return;
-                      }
-                      params.put("targetNsfPath", target.trim());
-                      params.put("nsfPath", BOOTSTRAP_NSF);
-                      promise.complete(params);
-                    }));
+    return Future.future(promise ->
+        super.prepareRequestBody(context, headers)
+            .onFailure(promise::fail)
+            .onSuccess(params -> {
+              String target = params.getString("nsfPath", "");
+              if (target == null || target.isBlank()) {
+                promise.fail(
+                    new IllegalArgumentException(
+                        "nsfPath query parameter is required (target NSF)"));
+                return;
+              }
+              params.put("targetNsfPath", target.trim());
+              params.put("nsfPath", BOOTSTRAP_NSF);
+              promise.complete(params);
+            }));
   }
 }

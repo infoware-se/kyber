@@ -29,8 +29,7 @@ class DesignAccessTest {
         DesignAccess.requiredWriteFlags("agent", "<agent><javaproject/></agent>"));
     assertEquals(
         Set.of(AclFlag.CREATE_PRAGENT, AclFlag.CREATE_LOTUSSCRIPT),
-        DesignAccess.requiredWriteFlags(
-            "agent", "<agent private='true'><lotusscript/></agent>"));
+        DesignAccess.requiredWriteFlags("agent", "<agent private='true'><lotusscript/></agent>"));
     assertEquals(
         Set.of(AclFlag.CREATE_PRAGENT),
         DesignAccess.requiredWriteFlags("agent", "<agent private='true'><formula/></agent>"));

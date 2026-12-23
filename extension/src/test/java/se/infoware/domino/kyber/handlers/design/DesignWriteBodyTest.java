@@ -19,7 +19,8 @@ class DesignWriteBodyTest {
   void getEnvelopeSuppliesDxlAndIgnoresACommentField() {
     JsonObject params = new JsonObject().put("name", "Inventory Value");
     String raw =
-        "{\"dxl\":\"<agent name='Inventory Value'></agent>\",\"comment\":\"Reports\",\"name\":\"Other\",\"kind\":\"lotusscript\"}";
+        "{\"dxl\":\"<agent name='Inventory"
+            + " Value'></agent>\",\"comment\":\"Reports\",\"name\":\"Other\",\"kind\":\"lotusscript\"}";
     DesignWriteBody.apply(params, raw);
     assertEquals("<agent name='Inventory Value'></agent>", params.getString("dxl"));
     assertFalse(params.containsKey("comment"));

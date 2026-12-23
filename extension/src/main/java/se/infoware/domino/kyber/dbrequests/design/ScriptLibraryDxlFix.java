@@ -10,14 +10,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Designer stores LotusScript classes in the {@code declarations} event. A class written as its
- * own {@code <code event>} named after the first method stays outside {@code declarations}.
- * Opening the note in Designer then moves the class, and a class left outside {@code
- * declarations} can fail Designer compile. Move those class blocks into {@code declarations}
- * before DXL import.
+ * Designer stores LotusScript classes in the {@code declarations} event. A class written as its own
+ * {@code <code event>} named after the first method stays outside {@code declarations}. Opening the
+ * note in Designer then moves the class, and a class left outside {@code declarations} can fail
+ * Designer compile. Move those class blocks into {@code declarations} before DXL import.
  *
- * <p>Designer also rewrites a note whose user events are Functions followed by Subs: it stores
- * the Subs first, then the Functions, keeping relative order inside each group. Interleaved
+ * <p>Designer also rewrites a note whose user events are Functions followed by Subs: it stores the
+ * Subs first, then the Functions, keeping relative order inside each group. Interleaved
  * Designer-saved notes stay as written. Built-in form and agent events stay in place.
  *
  * <p>The same layout is used by script libraries, agents, forms, subforms, pages, views, folders,

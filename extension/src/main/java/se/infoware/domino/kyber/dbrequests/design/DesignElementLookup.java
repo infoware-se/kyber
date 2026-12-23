@@ -4,9 +4,9 @@ import com.hcl.domino.data.Database;
 import com.hcl.domino.design.AboutDocument;
 import com.hcl.domino.design.DatabaseScriptLibrary;
 import com.hcl.domino.design.DesignElement;
+import com.hcl.domino.design.Frameset;
 import com.hcl.domino.design.UsingDocument;
 import com.hcl.domino.dxl.DxlExporter;
-import com.hcl.domino.design.Frameset;
 import com.hcl.domino.keep.exceptions.ErrorClassification;
 import com.hcl.domino.keep.exceptions.KeepException;
 import com.hcl.domino.keep.exceptions.KeepExceptionNotFound;
@@ -64,8 +64,13 @@ final class DesignElementLookup {
       case "fileresource" -> db.getDesign().getFileResource(n).isPresent();
       case "stylesheet" -> db.getDesign().getStyleSheet(n).isPresent();
       case "theme" -> db.getDesign().getTheme(n).isPresent();
-      case "jar", "applet", "javasource", "dataconnection", "webcontent", "xpagesresource",
-              "designnote" ->
+      case "jar",
+          "applet",
+          "javasource",
+          "dataconnection",
+          "webcontent",
+          "xpagesresource",
+          "designnote" ->
           BulkOnlyNotes.find(db, t, n).isPresent();
       case "navigator" -> db.getDesign().getNavigator(n).isPresent();
       case "xpage" -> db.getDesign().getXPage(n).isPresent();
@@ -85,7 +90,8 @@ final class DesignElementLookup {
       case "about" -> db.getDesign().getAboutDocument().isPresent();
       case "using" -> db.getDesign().getUsingDocument().isPresent();
       case "databasescript" -> db.getDesign().getDatabaseScriptLibrary().isPresent();
-      case "xspproperties" -> BulkOnlyNotes.find(db, "xspproperties", "WEB-INF/xsp.properties").isPresent();
+      case "xspproperties" ->
+          BulkOnlyNotes.find(db, "xspproperties", "WEB-INF/xsp.properties").isPresent();
       case "dbicon" -> db.getDesign().getImageResource(DBICON_NAME).isPresent();
       case "applicationproperties" -> {
         var props = db.getDesign().getDatabaseProperties();
@@ -104,8 +110,7 @@ final class DesignElementLookup {
     try {
       String t = DesignBulkTypes.normalize(type);
       String lookup = name;
-      if ("dbicon".equals(t)
-          || (name != null && DBICON_NAME.equalsIgnoreCase(name.trim()))) {
+      if ("dbicon".equals(t) || (name != null && DBICON_NAME.equalsIgnoreCase(name.trim()))) {
         t = "dbicon";
         lookup = DBICON_NAME;
       }
@@ -122,8 +127,7 @@ final class DesignElementLookup {
     try {
       String t = DesignBulkTypes.normalize(type);
       String lookup = name;
-      if ("dbicon".equals(t)
-          || (name != null && DBICON_NAME.equalsIgnoreCase(name.trim()))) {
+      if ("dbicon".equals(t) || (name != null && DBICON_NAME.equalsIgnoreCase(name.trim()))) {
         t = "dbicon";
         lookup = DBICON_NAME;
       }
@@ -177,8 +181,7 @@ final class DesignElementLookup {
           "navigator" ->
           exportHideSibling(db, exporter, t, n, hintDxl);
       case "sharedactions" ->
-          exportDoc(
-              exporter, SharedActionsNotes.find(db, n).map(DesignElement::getDocument));
+          exportDoc(exporter, SharedActionsNotes.find(db, n).map(DesignElement::getDocument));
       case "fileresource" ->
           exportDoc(exporter, db.getDesign().getFileResource(n).map(DesignElement::getDocument));
       case "stylesheet" ->
@@ -193,12 +196,10 @@ final class DesignElementLookup {
               db.getDesign().getWiringPropertiesElement(n).map(DesignElement::getDocument));
       case "compositeapplication" ->
           exportDoc(
-              exporter,
-              db.getDesign().getCompositeApplication(n).map(DesignElement::getDocument));
+              exporter, db.getDesign().getCompositeApplication(n).map(DesignElement::getDocument));
       case "compositecomponent" ->
           exportDoc(
-              exporter,
-              db.getDesign().getCompositeComponent(n).map(DesignElement::getDocument));
+              exporter, db.getDesign().getCompositeComponent(n).map(DesignElement::getDocument));
       case "customcontrol" ->
           exportDoc(exporter, CustomControls.find(db, n).map(CustomControls.Entry::document));
       case "webservice" ->
@@ -209,8 +210,13 @@ final class DesignElementLookup {
           exportDoc(
               exporter,
               WebServices.find(db, WebServices.Kind.CONSUMER, n).map(WebServices.Entry::document));
-      case "jar", "applet", "javasource", "dataconnection", "webcontent", "xpagesresource",
-              "designnote" ->
+      case "jar",
+          "applet",
+          "javasource",
+          "dataconnection",
+          "webcontent",
+          "xpagesresource",
+          "designnote" ->
           exportDoc(exporter, BulkOnlyNotes.find(db, t, n).map(BulkOnlyNotes.Entry::document));
       default -> Optional.empty();
     };
@@ -235,9 +241,7 @@ final class DesignElementLookup {
       throws Exception {
     try {
       String hint =
-          hintDxl != null && !hintDxl.isBlank()
-              ? hintDxl
-              : HideSiblings.hintDxl(type, name, null);
+          hintDxl != null && !hintDxl.isBlank() ? hintDxl : HideSiblings.hintDxl(type, name, null);
       Optional<DesignElement> found = HideSiblings.find(db, type, name, hint);
       if (found.isPresent()) {
         return exportDoc(exporter, Optional.of(found.get().getDocument()));
@@ -246,19 +250,23 @@ final class DesignElementLookup {
         return Optional.empty();
       }
       return switch (type) {
-        case "form" -> exportDoc(exporter, db.getDesign().getForm(name).map(DesignElement::getDocument));
-        case "page" -> exportDoc(exporter, db.getDesign().getPage(name).map(DesignElement::getDocument));
+        case "form" ->
+            exportDoc(exporter, db.getDesign().getForm(name).map(DesignElement::getDocument));
+        case "page" ->
+            exportDoc(exporter, db.getDesign().getPage(name).map(DesignElement::getDocument));
         case "outline" ->
             exportDoc(exporter, db.getDesign().getOutline(name).map(DesignElement::getDocument));
         case "frameset" ->
             exportDoc(exporter, db.getDesign().getFrameset(name).map(DesignElement::getDocument));
-        case "view" -> exportDoc(exporter, db.getDesign().getView(name).map(DesignElement::getDocument));
+        case "view" ->
+            exportDoc(exporter, db.getDesign().getView(name).map(DesignElement::getDocument));
         case "folder" ->
             exportDoc(exporter, db.getDesign().getFolder(name).map(DesignElement::getDocument));
         case "subform" ->
             exportDoc(exporter, db.getDesign().getSubform(name).map(DesignElement::getDocument));
         case "sharedfield" ->
-            exportDoc(exporter, db.getDesign().getSharedField(name).map(DesignElement::getDocument));
+            exportDoc(
+                exporter, db.getDesign().getSharedField(name).map(DesignElement::getDocument));
         case "sharedcolumn" ->
             exportDoc(
                 exporter, db.getDesign().getSharedColumn(name).map(DesignElement::getDocument));
@@ -284,7 +292,9 @@ final class DesignElementLookup {
     if ("image".equals(t)) {
       normalizeImageNameCheck(name);
     }
-    if (HideSiblings.supports(t) && name != null && HideSiblings.countByTitle(db, t, name.trim()) > 1) {
+    if (HideSiblings.supports(t)
+        && name != null
+        && HideSiblings.countByTitle(db, t, name.trim()) > 1) {
       // Same-hide copies: Domino's name getter returns one note, so the caller drains the group.
       boolean removed =
           switch (t) {
@@ -410,13 +420,17 @@ final class DesignElementLookup {
             }
             yield true;
           }
-          case "jar", "applet", "javasource", "dataconnection", "webcontent", "xpagesresource",
-                  "designnote" -> {
+          case "jar",
+              "applet",
+              "javasource",
+              "dataconnection",
+              "webcontent",
+              "xpagesresource",
+              "designnote" -> {
             ResidualDesign.delete(db, t, n);
             yield true;
           }
-          default ->
-              throw new KeepExceptionWrongDataRequest("Unsupported type for delete: " + t);
+          default -> throw new KeepExceptionWrongDataRequest("Unsupported type for delete: " + t);
         };
     if (!removed) {
       throw new KeepExceptionNotFound(typeLabel(t) + " not found: " + n);
@@ -424,7 +438,8 @@ final class DesignElementLookup {
     KyberLog.info(LOG, "delete type=" + t + " name=" + n + " nsf=" + KyberLog.nsf(db));
   }
 
-  private static boolean deleteHideFallback(Database db, String type, String name) throws Exception {
+  private static boolean deleteHideFallback(Database db, String type, String name)
+      throws Exception {
     return switch (type) {
       case "form" -> deleteOpt(db.getDesign().getForm(name));
       case "page" -> deleteOpt(db.getDesign().getPage(name));
@@ -448,7 +463,8 @@ final class DesignElementLookup {
     if (db == null || name == null || name.isBlank()) {
       return Optional.empty();
     }
-    Optional<com.hcl.domino.design.ScriptLibrary> lib = db.getDesign().getScriptLibrary(name.trim());
+    Optional<com.hcl.domino.design.ScriptLibrary> lib =
+        db.getDesign().getScriptLibrary(name.trim());
     if (lib.isEmpty() || WebServices.isConsumer(lib.get().getDocument())) {
       return Optional.empty();
     }
@@ -475,11 +491,9 @@ final class DesignElementLookup {
       throws Exception {
     return switch (type) {
       case "about" ->
-          exportDoc(
-              exporter, db.getDesign().getAboutDocument().map(AboutDocument::getDocument));
+          exportDoc(exporter, db.getDesign().getAboutDocument().map(AboutDocument::getDocument));
       case "using" ->
-          exportDoc(
-              exporter, db.getDesign().getUsingDocument().map(UsingDocument::getDocument));
+          exportDoc(exporter, db.getDesign().getUsingDocument().map(UsingDocument::getDocument));
       case "databasescript" ->
           exportDoc(
               exporter,
@@ -491,7 +505,8 @@ final class DesignElementLookup {
                   .map(BulkOnlyNotes.Entry::document));
       case "dbicon" ->
           exportDoc(
-              exporter, db.getDesign().getImageResource(DBICON_NAME).map(DesignElement::getDocument));
+              exporter,
+              db.getDesign().getImageResource(DBICON_NAME).map(DesignElement::getDocument));
       default -> Optional.empty();
     };
   }

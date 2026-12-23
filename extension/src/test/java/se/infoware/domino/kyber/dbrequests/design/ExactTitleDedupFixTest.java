@@ -28,8 +28,7 @@ class ExactTitleDedupFixTest {
     JsonObject other =
         new JsonObject().put("type", "form").put("name", "X").put("dxl", "<form name='X'/>");
 
-    ExactTitleDedupFix.Result result =
-        ExactTitleDedupFix.prepare(List.of(empty, other, full));
+    ExactTitleDedupFix.Result result = ExactTitleDedupFix.prepare(List.of(empty, other, full));
     assertEquals(2, result.elements.size());
     assertEquals("form", result.elements.get(0).getString("type"));
     assertEquals("sharedactions", result.elements.get(1).getString("type"));
@@ -50,9 +49,7 @@ class ExactTitleDedupFixTest {
         new JsonObject()
             .put("type", "form")
             .put("name", "Log")
-            .put(
-                "dxl",
-                "<form name='Log'><body><field name='f1' type='text'/></body></form>");
+            .put("dxl", "<form name='Log'><body><field name='f1' type='text'/></body></form>");
 
     List<JsonObject> out = ExactTitleDedupFix.prepareBatch(List.of(empty, full));
     assertEquals(1, out.size());
@@ -140,9 +137,7 @@ class ExactTitleDedupFixTest {
   @Test
   void leavesSingleAlone() {
     JsonObject empty =
-        new JsonObject()
-            .put("type", "sharedactions")
-            .put("dxl", "<sharedactions></sharedactions>");
+        new JsonObject().put("type", "sharedactions").put("dxl", "<sharedactions></sharedactions>");
     List<JsonObject> out = ExactTitleDedupFix.prepareBatch(List.of(empty));
     assertEquals(1, out.size());
   }
@@ -163,8 +158,7 @@ class ExactTitleDedupFixTest {
         ExactTitleDedupFix.languageKey(
             "<sharedactions language='en' hide='v3 v4strict'></sharedactions>"));
     assertEquals(
-        "",
-        ExactTitleDedupFix.languageKey("<sharedactions hide='v3 v4strict'></sharedactions>"));
+        "", ExactTitleDedupFix.languageKey("<sharedactions hide='v3 v4strict'></sharedactions>"));
   }
 
   @Test

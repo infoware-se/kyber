@@ -6,8 +6,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Files in the Designer WebContent folder. Domino marks them with {@code $FlagsExt} {@code w}.
- * They are not file resources, and they are not the XPages project under {@code WEB-INF}.
+ * Files in the Designer WebContent folder. Domino marks them with {@code $FlagsExt} {@code w}. They
+ * are not file resources, and they are not the XPages project under {@code WEB-INF}.
  */
 final class WebContent {
 
@@ -46,8 +46,7 @@ final class WebContent {
   }
 
   /**
-   * Set the note name, {@code $TITLE} and {@code $FileNames}. Rejects a path under {@code
-   * WEB-INF}.
+   * Set the note name, {@code $TITLE} and {@code $FileNames}. Rejects a path under {@code WEB-INF}.
    */
   static String withName(String dxl, String name) throws KeepExceptionWrongDataRequest {
     if (name == null || name.isBlank()) {
@@ -56,12 +55,9 @@ final class WebContent {
     String wanted = name.trim().replace('\\', '/');
     requireOutsideWebInf(wanted);
     String out = DesignDxl.withName(dxl, wanted, "note");
-    return FILE_NAMES
-        .matcher(out)
-        .replaceAll("$1" + Matcher.quoteReplacement(wanted) + "$3");
+    return FILE_NAMES.matcher(out).replaceAll("$1" + Matcher.quoteReplacement(wanted) + "$3");
   }
 
   private static final Pattern FILE_NAMES =
-      Pattern.compile(
-          "(?i)(<item\\s+name=(['\"])\\$FileNames\\2[^>]*>\\s*<text>)[^<]*(</text>)");
+      Pattern.compile("(?i)(<item\\s+name=(['\"])\\$FileNames\\2[^>]*>\\s*<text>)[^<]*(</text>)");
 }

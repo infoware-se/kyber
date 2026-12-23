@@ -154,9 +154,7 @@ final class ImageSoftNameFix {
         JsonObject el = out.get(i);
         String dxl = el.getString("dxl", "");
         try {
-          el.put(
-              "dxl",
-              DesignDxl.withName(DesignDxl.forNewNote(dxl), staging, dxlRoots(type)));
+          el.put("dxl", DesignDxl.withName(DesignDxl.forNewNote(dxl), staging, dxlRoots(type)));
         } catch (KeepExceptionWrongDataRequest ex) {
           continue;
         }

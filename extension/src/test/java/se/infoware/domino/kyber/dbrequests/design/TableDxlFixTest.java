@@ -37,8 +37,7 @@ class TableDxlFixTest {
   @Test
   void prepareIncomingStillWrapsWhenTablecellPresent() {
     // Regression: nested-table skip must not treat <tablecell> as <table>.
-    String dxl =
-        "<tablerow><par>x</par><tablecell><par>y</par></tablecell></tablerow>";
+    String dxl = "<tablerow><par>x</par><tablecell><par>y</par></tablecell></tablerow>";
     String fixed = TableDxlFix.prepareIncomingDxl(dxl);
     assertTrue(fixed.contains("<tablecell><par>x</par></tablecell>"));
   }

@@ -134,11 +134,7 @@ public class PatchDesign extends KyberRequest {
     if (value == null) {
       return "";
     }
-    String out =
-        value
-            .replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;");
+    String out = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     if ("\"".equals(quote)) {
       out = out.replace("\"", "&quot;");
     } else {

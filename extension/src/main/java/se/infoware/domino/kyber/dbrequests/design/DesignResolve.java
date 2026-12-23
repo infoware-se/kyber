@@ -14,9 +14,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * Resolve design notes by UNID or noteId, and search across types by name or DXL substring.
- */
+/** Resolve design notes by UNID or noteId, and search across types by name or DXL substring. */
 final class DesignResolve {
 
   private static final int DEFAULT_LIMIT = 50;
@@ -24,8 +22,8 @@ final class DesignResolve {
 
   private DesignResolve() {}
 
-  static JsonObject lookup(
-      Database db, String unid, String noteId, boolean includeDxl) throws Exception {
+  static JsonObject lookup(Database db, String unid, String noteId, boolean includeDxl)
+      throws Exception {
     if ((unid == null || unid.isBlank()) && (noteId == null || noteId.isBlank())) {
       throw new KeepExceptionWrongDataRequest("unid or noteId is required");
     }
@@ -51,8 +49,8 @@ final class DesignResolve {
     return toElement(db, doc, includeDxl);
   }
 
-  static JsonObject search(
-      Database db, String q, String typesCsv, String match, Integer limitParam) throws Exception {
+  static JsonObject search(Database db, String q, String typesCsv, String match, Integer limitParam)
+      throws Exception {
     if (q == null || q.isBlank()) {
       throw new KeepExceptionWrongDataRequest("q is required");
     }
@@ -158,10 +156,7 @@ final class DesignResolve {
     if ("image".equals(type) && DesignElementLookup.isDbIconName(resolvedName)) {
       type = "dbicon";
     }
-    JsonObject out =
-        new JsonObject()
-            .put("type", type)
-            .put("name", resolvedName);
+    JsonObject out = new JsonObject().put("type", type).put("name", resolvedName);
     String noteId = NoteIds.of(doc);
     if (noteId != null) {
       out.put("noteId", noteId);

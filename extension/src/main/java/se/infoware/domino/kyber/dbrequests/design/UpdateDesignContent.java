@@ -21,7 +21,6 @@ public class UpdateDesignContent extends KyberRequest {
         "dbicon".equalsIgnoreCase(DesignBulkTypes.normalize(type))
             ? DesignElementLookup.DBICON_NAME
             : RequestParams.requireName(in);
-    request.emit(
-        BinaryDesignResource.put(request.session(), request.db(), type, name, in));
+    request.emit(BinaryDesignResource.put(request.session(), request.db(), type, name, in));
   }
 }
