@@ -2,6 +2,8 @@
 
 Comments, commit messages, and documentation are written in English.
 
+Coding rules live in [CODING_STANDARDS.md](CODING_STANDARDS.md). Agent-specific lab rules live in [AGENTS.md](AGENTS.md).
+
 ## Development
 
 - JDK 21, Maven 3.9+, and HCL Domino REST API (`DRAPI_HOME`) with the keep-* jars.
@@ -53,5 +55,7 @@ $env:DRAPI_HOME = "C:\Domino\restapi"
 
 - MCP adapter: [Aldhani](https://github.com/infoware-se/aldhani) — tools, allowlist, write policy (not design routes)
 - Deploy / ops: [Yavin](https://github.com/infoware-se/yavin) — host pins, install, post-deploy smoke (not design routes)
+- Coding standards: [CODING_STANDARDS.md](CODING_STANDARDS.md)
+- Agent instructions: [AGENTS.md](AGENTS.md)
 - Security reports: [SECURITY.md](SECURITY.md)
 - Family boundary: [README — Boundary with Aldhani and Yavin](README.md#boundary-with-aldhani-and-yavin)
