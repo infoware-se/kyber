@@ -149,6 +149,16 @@ class SameTitleDupFixTest {
         SameTitleDupFix.prepareBatch(List.of(first), Map.of("dbicon\0$dbicon", 1));
     assertNull(lone.get(0).getString(SameTitleDupFix.FINAL_NAME));
     assertEquals("$DBIcon", DesignDxl.designName(lone.get(0).getString("dxl")));
+
+    JsonObject clone =
+        new JsonObject()
+            .put("type", "dbicon")
+            .put("clone", true)
+            .put("dxl", "<imageresource name='$DBIcon'><png>ccc</png></imageresource>");
+    List<JsonObject> loneClone = SameTitleDupFix.prepareBatch(List.of(clone), Map.of());
+    assertEquals("$DBIcon", loneClone.get(0).getString(SameTitleDupFix.FINAL_NAME));
+    assertTrue(SameTitleDupFix.skipStagingImport(loneClone.get(0)));
+    assertTrue(loneClone.get(0).getString("name").startsWith("kybersame"));
   }
 
   @Test

@@ -256,6 +256,7 @@ class OpenApiDesignSpecTest {
     assertEquals("368a", exported.getJsonObject("noteId").getString("example"));
     assertEquals(
         "AABBCCDDEEFF00112233445566778899", exported.getJsonObject("unid").getString("example"));
+    assertNotNull(exported.getJsonObject("clone"));
     assertNotNull(root.getJsonObject("paths").getJsonObject("/validate").getJsonObject("post"));
     assertEquals(
         "validateDesign",

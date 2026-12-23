@@ -116,14 +116,18 @@ final class SameTitleDupFix {
     for (Map.Entry<String, List<Integer>> e : byExact.entrySet()) {
       List<Integer> idxs = e.getValue();
       // A lone type=dbicon payload updates the live singleton. NSF claims would stage that
-      // update as a clone. Extra dbicon rows in the same batch still stage.
+      // update as a clone. Extra dbicon rows in the same batch still stage. Export marks
+      // extra clones with clone=true so a later chunk can stage a lone extra row.
       boolean dbicon = e.getKey().startsWith("dbicon\0");
       int nsf = dbicon ? 0 : claimed.getOrDefault(e.getKey(), 0);
-      if (idxs.size() + nsf <= 1) {
+      boolean loneDbIconClone =
+          dbicon && idxs.size() == 1 && isDbIconClone(out.get(idxs.get(0)));
+      if (idxs.size() + nsf <= 1 && !loneDbIconClone) {
         continue;
       }
       boolean keepFirstUnstaged = nsf == 0;
       boolean first = true;
+      boolean keptDbIconSingleton = false;
       KyberLog.info(
           LOG,
           "same-title group "
@@ -137,7 +141,12 @@ final class SameTitleDupFix {
         if (finalName.isEmpty()) {
           continue;
         }
-        if (keepFirstUnstaged && first) {
+        if (dbicon) {
+          if (!isDbIconClone(out.get(i)) && !keptDbIconSingleton) {
+            keptDbIconSingleton = true;
+            continue;
+          }
+        } else if (keepFirstUnstaged && first) {
           first = false;
           continue;
         }
@@ -341,6 +350,10 @@ final class SameTitleDupFix {
           "%s %s expected ≥2 same-title notes after clone finalize (from %s)",
           type, finalName, staging);
     }
+  }
+
+  static boolean isDbIconClone(JsonObject el) {
+    return el != null && Boolean.TRUE.equals(el.getBoolean("clone", false));
   }
 
   private static boolean alreadyStaged(JsonObject el) {

@@ -36,7 +36,7 @@
   - ACL entry/role CRUD under /acl/entries and /acl/roles; refuses deleting -Default- /
     LocalDomainServers; refuses deleting a role still assigned to an entry
   - a NSF created by this run has the embedded Kyber database icon
-  - extra `$DBIcon` clones import and export as type=dbicon, and GET /images still omits that name
+  - extra `$DBIcon` clones import and export as type=dbicon with clone=true, including a chunk split after the singleton, and GET /images still omits that name
   - export-to-repo.ps1 writes kybertest.nsf to a temp folder, then import-from-repo.ps1
     restores that tree into kybersmoke-import.nsf. The repo domino/ templates are not touched.
     GET /export replicaId matches the folder name. Each smoke agent noteId matches
@@ -1982,6 +1982,51 @@ if ($code -in @("200", "201", "409")) {
   $cloneAsImage = @($cloneExport.elements | Where-Object { $_.type -eq "image" -and $_.name -eq '$DBIcon' })
   if ($cloneAsImage.Count -gt 0) { Fail "GET /export listed extra `$DBIcon as image" }
   if ($cloneDbicons.Count -lt 2) { Fail "GET /export dbicon count $($cloneDbicons.Count) after extra clone import" }
+  $cloneMarked = @($cloneDbicons | Where-Object { $_.clone -eq $true })
+  if ($cloneMarked.Count -lt 1) { Fail "GET /export extra `$DBIcon clone omitted clone=true" }
+  if ($cloneDbicons[0].clone -eq $true) { Fail "GET /export marked the singleton `$DBIcon as clone" }
+  $chunkDst = "kyber-dbicon-chunk.nsf"
+  $code = Invoke-Design POST (Design-UrlOn $chunkDst "database" "dbTitle=Kyber%20DbIcon%20Chunk") -OutFile $out
+  if ($code -notin @("200", "201", "409")) { Fail "POST /database $chunkDst -> HTTP $code $(Get-ResponseText)" }
+  $dbIdx = @()
+  for ($i = 0; $i -lt @($cloneExport.elements).Count; $i++) {
+    if ($cloneExport.elements[$i].type -eq "dbicon") { $dbIdx += $i }
+  }
+  if ($dbIdx.Count -lt 2) { Fail "clone export dbicon indexes $($dbIdx -join ',')" }
+  $cut = $dbIdx[0]
+  $chunk1Els = @($cloneExport.elements[0..$cut] | ForEach-Object {
+    $row = @{ type = $_.type; dxl = $_.dxl }
+    if ($_.name) { $row.name = $_.name }
+    if ($_.clone -eq $true) { $row.clone = $true }
+    $row
+  })
+  $chunk2Els = @($cloneExport.elements[($cut + 1)..(@($cloneExport.elements).Count - 1)] | ForEach-Object {
+    $row = @{ type = $_.type; dxl = $_.dxl }
+    if ($_.name) { $row.name = $_.name }
+    if ($_.clone -eq $true) { $row.clone = $true }
+    $row
+  })
+  $chunk1File = Join-Path $env:TEMP "smoke-dbicon-chunk1.json"
+  $chunk2File = Join-Path $env:TEMP "smoke-dbicon-chunk2.json"
+  [IO.File]::WriteAllText($chunk1File, (@{ elements = $chunk1Els } | ConvertTo-Json -Compress -Depth 8))
+  [IO.File]::WriteAllText($chunk2File, (@{ elements = $chunk2Els } | ConvertTo-Json -Compress -Depth 8))
+  $code = Invoke-Design PUT (Design-UrlOn $chunkDst "import" "compile=false") `
+    -BodyFile $chunk1File -ContentType "application/json" -OutFile $out
+  if ($code -ne "200") { Fail "PUT /import dbicon chunk1 -> HTTP $code $(Get-ResponseText)" }
+  $code = Invoke-Design PUT (Design-UrlOn $chunkDst "import" "compile=false") `
+    -BodyFile $chunk2File -ContentType "application/json" -OutFile $out
+  if ($code -ne "200") { Fail "PUT /import dbicon chunk2 -> HTTP $code $(Get-ResponseText)" }
+  $chunkImported = Get-ResponseText | ConvertFrom-Json
+  if ([int]$chunkImported.failed -ne 0) {
+    Fail "PUT /import dbicon chunk2 failed=$($chunkImported.failed)"
+  }
+  $code = Invoke-Design GET (Design-UrlOn $chunkDst "export") -OutFile $out
+  if ($code -ne "200") { Fail "GET /export $chunkDst -> HTTP $code $(Get-ResponseText)" }
+  $chunkExport = Get-ResponseText | ConvertFrom-Json
+  $chunkDbicons = @($chunkExport.elements | Where-Object { $_.type -eq "dbicon" })
+  if ($chunkDbicons.Count -lt 2) { Fail "chunked import dbicon count $($chunkDbicons.Count)" }
+  $code = Invoke-Design DELETE (Design-UrlOn $chunkDst "database") -OutFile $out
+  if ($code -ne "200") { Fail "DELETE /database $chunkDst -> HTTP $code $(Get-ResponseText)" }
   $code = Invoke-Design GET (Design-UrlOn $cloneNsf "images") -OutFile $out
   if ($code -ne "200") { Fail "GET /images $cloneNsf -> HTTP $code $(Get-ResponseText)" }
   if ((Get-ResponseText) -match [regex]::Escape('$DBIcon')) {
@@ -1989,7 +2034,7 @@ if ($code -in @("200", "201", "409")) {
   }
   $code = Invoke-Design DELETE (Design-UrlOn $cloneNsf "database") -OutFile $out
   if ($code -ne "200") { Fail "DELETE /database $cloneNsf -> HTTP $code $(Get-ResponseText)" }
-  Ok "extra `$DBIcon clones round-trip as dbicon"
+  Ok "extra `$DBIcon clones round-trip as dbicon, including a split chunk"
 } elseif ($code -eq "403") {
   Ok "extra `$DBIcon clone round-trip skipped; POST /database needs Create databases & templates"
 } else {
