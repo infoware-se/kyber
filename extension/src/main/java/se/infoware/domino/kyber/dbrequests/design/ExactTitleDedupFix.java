@@ -77,7 +77,9 @@ final class ExactTitleDedupFix {
       }
       String type = DesignBulkTypes.normalize(el.getString("type", ""));
       String dxl = el.getString("dxl", "");
-      if (type.isEmpty() || DesignBulkTypes.isSingleton(type) || "acl".equals(type)) {
+      if (type.isEmpty()
+          || (DesignBulkTypes.isSingleton(type) && !"dbicon".equals(type))
+          || "acl".equals(type)) {
         keys.add("");
         scores.add(0);
         lengths.add(0);

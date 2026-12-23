@@ -129,6 +129,29 @@ class SameTitleDupFixTest {
   }
 
   @Test
+  void prepareBatchStagesDbIconCopiesAndLeavesALoneIconUnstaged() {
+    JsonObject first =
+        new JsonObject()
+            .put("type", "dbicon")
+            .put("dxl", "<imageresource name='$DBIcon'><png>aaa</png></imageresource>");
+    JsonObject second =
+        new JsonObject()
+            .put("type", "dbicon")
+            .put("dxl", "<imageresource name='$DBIcon'><png>bbb</png></imageresource>");
+    List<JsonObject> pair = SameTitleDupFix.prepareBatch(List.of(first, second), Map.of());
+    assertNull(pair.get(0).getString(SameTitleDupFix.FINAL_NAME));
+    assertEquals("$DBIcon", pair.get(1).getString(SameTitleDupFix.FINAL_NAME));
+    assertTrue(SameTitleDupFix.skipStagingImport(pair.get(1)));
+    assertTrue(pair.get(1).getString("name").startsWith("kybersame"));
+    assertTrue(pair.get(1).getString("dxl").contains("bbb"));
+
+    List<JsonObject> lone =
+        SameTitleDupFix.prepareBatch(List.of(first), Map.of("dbicon\0$dbicon", 1));
+    assertNull(lone.get(0).getString(SameTitleDupFix.FINAL_NAME));
+    assertEquals("$DBIcon", DesignDxl.designName(lone.get(0).getString("dxl")));
+  }
+
+  @Test
   void skipStagingImportForSharedActionsAndImages() {
     JsonObject imageA =
         new JsonObject()

@@ -323,8 +323,12 @@ final class DesignElementExport {
       if (title == null || title.isBlank()) {
         continue;
       }
+      boolean alreadyExported = alreadyTracked(seenUnids, el.getDocument());
       trackUnid(seenUnids, el.getDocument());
       if (skipDbIconImage(type, title)) {
+        if (!alreadyExported) {
+          elements.add(keyElement("dbicon", DesignElementLookup.DBICON_NAME));
+        }
         continue;
       }
       elements.add(keyElement(type, title));
@@ -486,7 +490,7 @@ final class DesignElementExport {
         title = DesignDxl.unwrapAgentTitle(title);
       }
       if (skipDbIconImage(type, title)) {
-        trackUnid(exportedUnids, el.getDocument());
+        exportDbIconImage(elements, el.getDocument(), dxl, exportedUnids, skipped);
         continue;
       }
       if (!hasRoundTripBody(dxl)) {
@@ -501,6 +505,28 @@ final class DesignElementExport {
 
   private static boolean skipDbIconImage(String type, String title) {
     return "image".equals(type) && DesignElementLookup.isDbIconName(title);
+  }
+
+  /**
+   * The singleton {@code $DBIcon} is already exported as {@code type=dbicon}. Extra image notes
+   * with that title are clones: emit them as {@code dbicon} too, never as {@code image}.
+   */
+  private static void exportDbIconImage(
+      JsonArray elements,
+      Document doc,
+      String dxl,
+      Set<String> exportedUnids,
+      JsonArray skipped) {
+    if (alreadyTracked(exportedUnids, doc)) {
+      trackUnid(exportedUnids, doc);
+      return;
+    }
+    if (!hasRoundTripBody(dxl)) {
+      recordSkip(skipped, "dbicon", DesignElementLookup.DBICON_NAME, HOLLOW_DXL_SKIP);
+      return;
+    }
+    trackUnid(exportedUnids, doc);
+    elements.add(exportedElement("dbicon", DesignElementLookup.DBICON_NAME, dxl));
   }
 
   /**
@@ -732,11 +758,20 @@ final class DesignElementExport {
       if (typed == null || named == null) {
         return null;
       }
-      return new JsonObject().put("type", typed).put("name", named);
+      return dbIconRoundTrip(typed, named);
     }
     String name = fallbackName == null ? "" : fallbackName.trim();
     if (name.isEmpty()) {
       return null;
+    }
+    return dbIconRoundTrip(type, name);
+  }
+
+  /** {@code $DBIcon} notes stay on {@code type=dbicon}, including residual image rows. */
+  private static JsonObject dbIconRoundTrip(String type, String name) {
+    if (("image".equals(type) || "dbicon".equals(type))
+        && DesignElementLookup.isDbIconName(name)) {
+      return new JsonObject().put("type", "dbicon").put("name", DesignElementLookup.DBICON_NAME);
     }
     return new JsonObject().put("type", type).put("name", name);
   }
@@ -869,6 +904,18 @@ final class DesignElementExport {
   /** {@code <agent} must not match {@code <agentdata}. */
   private static boolean hasTag(String lower, String tag) {
     return java.util.regex.Pattern.compile("<" + tag + "\\b").matcher(lower).find();
+  }
+
+  private static boolean alreadyTracked(Set<String> exportedUnids, Document doc) {
+    if (exportedUnids == null || doc == null) {
+      return false;
+    }
+    try {
+      String unid = doc.getUNID();
+      return unid != null && !unid.isBlank() && exportedUnids.contains(unid);
+    } catch (Exception ignored) {
+      return false;
+    }
   }
 
   private static void trackUnid(Set<String> exportedUnids, Document doc) {

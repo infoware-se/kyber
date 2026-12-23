@@ -75,6 +75,11 @@ class DesignDxlTest {
             "designnote", "unid:ABC", "<note name='Extra'></note>");
     assertEquals("designnote", note.getString("type"));
     assertEquals("unid:ABC", note.getString("name"));
+    var icon =
+        DesignElementExport.residualRoundTrip(
+            "image", "$DBIcon", "<imageresource name='$DBIcon'><png>aa</png></imageresource>");
+    assertEquals("dbicon", icon.getString("type"));
+    assertEquals("$DBIcon", icon.getString("name"));
   }
 
   @Test

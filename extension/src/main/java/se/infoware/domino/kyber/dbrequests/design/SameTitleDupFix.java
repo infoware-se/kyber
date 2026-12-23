@@ -43,7 +43,7 @@ final class SameTitleDupFix {
   static final String FINAL_DXL_NAME = "kyber.sameTitleDxlName";
 
   private static final Set<String> TRUE_SINGLETONS =
-      Set.of("acl", "applicationproperties", "about", "using", "databasescript", "dbicon");
+      Set.of("acl", "applicationproperties", "about", "using", "databasescript");
 
   private SameTitleDupFix() {}
 
@@ -65,9 +65,12 @@ final class SameTitleDupFix {
       return false;
     }
     String type = DesignBulkTypes.normalize(el.getString("type", ""));
-    // Shared Actions DXL import is a type singleton. Image / file-resource lookup soft-matches
-    // titles, so a staging CREATE often cannot be found again by the staging name.
-    return "sharedactions".equals(type) || "image".equals(type) || "fileresource".equals(type);
+    // Shared Actions DXL import is a type singleton. Image / file-resource / dbicon lookup
+    // soft-matches titles, so a staging CREATE often cannot be found again by the staging name.
+    return "sharedactions".equals(type)
+        || "image".equals(type)
+        || "dbicon".equals(type)
+        || "fileresource".equals(type);
   }
 
   static List<JsonObject> prepareBatch(List<JsonObject> elements, Map<String, Integer> nsfCounts) {
@@ -112,7 +115,10 @@ final class SameTitleDupFix {
     int stagingSeq = 0;
     for (Map.Entry<String, List<Integer>> e : byExact.entrySet()) {
       List<Integer> idxs = e.getValue();
-      int nsf = claimed.getOrDefault(e.getKey(), 0);
+      // A lone type=dbicon payload updates the live singleton. NSF claims would stage that
+      // update as a clone. Extra dbicon rows in the same batch still stage.
+      boolean dbicon = e.getKey().startsWith("dbicon\0");
+      int nsf = dbicon ? 0 : claimed.getOrDefault(e.getKey(), 0);
       if (idxs.size() + nsf <= 1) {
         continue;
       }
@@ -185,7 +191,7 @@ final class SameTitleDupFix {
     }
     try {
       for (String type : DesignBulkTypes.REPO_DIR.keySet()) {
-        if (TRUE_SINGLETONS.contains(type)) {
+        if (TRUE_SINGLETONS.contains(type) || "dbicon".equals(type)) {
           continue;
         }
         for (Document doc : documentsOf(db, type)) {
@@ -385,7 +391,7 @@ final class SameTitleDupFix {
                 design.getScriptLibraries().filter(el -> !WebServices.isConsumer(el.getDocument())));
         case "sharedfield" -> addNamed(out, design.getSharedFields());
         case "sharedcolumn" -> addNamed(out, design.getSharedColumns());
-        case "image" -> addNamed(out, design.getImageResources());
+        case "image", "dbicon" -> addNamed(out, design.getImageResources());
         case "fileresource" -> addNamed(out, design.getFileResources());
         case "stylesheet" -> addNamed(out, design.getStyleSheets());
         case "theme" -> addNamed(out, design.getThemes());
@@ -806,7 +812,11 @@ final class SameTitleDupFix {
       throws KeepExceptionServer {
     // File resources store MIME as $MimeType even when DXL only shows root mimetype=.
     // Dropping that item strips mimetype='image/svg+xml' from language copies.
-    if (!"image".equals(type) || db == null || twin == null || dxl == null || dxl.contains("$MimeType")) {
+    if ((!"image".equals(type) && !"dbicon".equals(type))
+        || db == null
+        || twin == null
+        || dxl == null
+        || dxl.contains("$MimeType")) {
       return;
     }
     try {
