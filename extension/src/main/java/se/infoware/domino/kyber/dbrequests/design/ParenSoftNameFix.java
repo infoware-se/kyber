@@ -30,8 +30,7 @@ final class ParenSoftNameFix {
   /** Same field as {@link ImageSoftNameFix#FINAL_NAME} — ImportDesign finalizes either. */
   static final String FINAL_NAME = ImageSoftNameFix.FINAL_NAME;
 
-  private static final Set<String> TYPES =
-      Set.of("view", "folder", "form", "subform");
+  private static final Set<String> TYPES = Set.of("view", "folder", "form", "subform");
 
   private ParenSoftNameFix() {}
 

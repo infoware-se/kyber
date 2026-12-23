@@ -2,7 +2,6 @@ package se.infoware.domino.kyber.dbrequests.design;
 
 import com.hcl.domino.data.Database;
 import com.hcl.domino.design.DesignElement;
-import com.hcl.domino.keep.dbrequests.AsyncDominoJNXJson;
 import com.hcl.domino.keep.dbrequests.DbRequestParameters;
 import com.hcl.domino.keep.exceptions.KeepExceptionServer;
 import com.hcl.domino.keep.security.acl.MinimumAcl;
@@ -21,10 +20,9 @@ public class DeleteCustomControl extends KyberRequest {
     CustomControls.Entry entry = CustomControls.require(db, name);
     DesignElement el =
         CustomControls.asDesignElement(db, entry.document())
-            .orElseThrow(
-                () ->
-                    new KeepExceptionServer(
-                        "CustomControl %s not loadable as DesignElement", entry.name()));
+            .orElseThrow(() ->
+                new KeepExceptionServer(
+                    "CustomControl %s not loadable as DesignElement", entry.name()));
     el.delete();
     request.emit(new JsonObject().put("success", true).put("name", entry.name()));
   }

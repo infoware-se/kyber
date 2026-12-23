@@ -6,7 +6,6 @@ import com.hcl.domino.admin.replication.ReplicationFlags;
 import com.hcl.domino.data.Database;
 import com.hcl.domino.dbdirectory.DirectorySearchQuery;
 import com.hcl.domino.dbdirectory.FileType;
-import com.hcl.domino.keep.dbrequests.AsyncDominoJNXJson;
 import com.hcl.domino.keep.dbrequests.DbRequestParameters;
 import com.hcl.domino.keep.dbrequests.KeepJnxSession;
 import com.hcl.domino.keep.exceptions.KeepExceptionWrongDataRequest;
@@ -31,13 +30,13 @@ import java.util.TreeSet;
  * is not disabled for replication. {@code template_candidate} (1246) is any database or template.
  *
  * <p>The directory scan is not an ACL check. A path is returned only after this user opens that
- * file. {@code ALLPRIVS} and {@code NOPRIVCHECK} are not set. A file that cannot be opened is
- * left out, {@code more} is true, and the path is not returned.
+ * file. {@code ALLPRIVS} and {@code NOPRIVCHECK} are not set. A file that cannot be opened is left
+ * out, {@code more} is true, and the path is not returned.
  */
 @MinimumAcl(AclLevel.READER)
 public class ListDatabases extends KyberRequest {
 
- /** One {@code NotesDbDirectory.GetFirstDatabase} file type. */
+  /** One {@code NotesDbDirectory.GetFirstDatabase} file type. */
   enum DirectoryFileType {
     DATABASE("database", 1247),
     TEMPLATE("template", 1248),
@@ -117,7 +116,8 @@ public class ListDatabases extends KyberRequest {
         }
       }
     }
-    listed.sort(Comparator.comparing(row -> row.getString("nsfPath"), String.CASE_INSENSITIVE_ORDER));
+    listed.sort(
+        Comparator.comparing(row -> row.getString("nsfPath"), String.CASE_INSENSITIVE_ORDER));
 
     JsonArray databases = new JsonArray();
     for (JsonObject row : listed) {
@@ -170,8 +170,8 @@ public class ListDatabases extends KyberRequest {
   }
 
   /**
-   * Data-directory path with forward slashes. An absolute path is dropped so a physical path is
-   * not returned.
+   * Data-directory path with forward slashes. An absolute path is dropped so a physical path is not
+   * returned.
    */
   static String dataPath(String raw) {
     if (raw == null) {
@@ -197,7 +197,8 @@ public class ListDatabases extends KyberRequest {
       return false;
     }
     String extension = lower.substring(dot + 1);
-    boolean database = extension.equals("nsf") || extension.equals("nsg") || extension.equals("nsh");
+    boolean database =
+        extension.equals("nsf") || extension.equals("nsg") || extension.equals("nsh");
     boolean template = extension.equals("ntf");
     return switch (fileType) {
       case DATABASE -> database;

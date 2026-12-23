@@ -46,11 +46,11 @@ final class XPagesProject {
    * Skeleton entries: classpath resource file → design type → $TITLE.
    *
    * <p>Encoding prefs first so Designer does not warn "no explicit encoding" even when {@code
-   * .project} or the activator class note fail to import (invalid CDFILE structure on some
-   * Domino builds). {@code Local/plugin/Activator.java} is stored for when Designer creates its
-   * temp {@code Local/} scratch; {@code .classpath} must not list {@code Local/} (not
-   * ODP-persisted — causes "missing required source folder: Local"). {@code plugin.xml} omits
-   * {@code class="plugin.Activator"} so PDE does not require that folder.
+   * .project} or the activator class note fail to import (invalid CDFILE structure on some Domino
+   * builds). {@code Local/plugin/Activator.java} is stored for when Designer creates its temp
+   * {@code Local/} scratch; {@code .classpath} must not list {@code Local/} (not ODP-persisted —
+   * causes "missing required source folder: Local"). {@code plugin.xml} omits {@code
+   * class="plugin.Activator"} so PDE does not require that folder.
    */
   private static final String[][] SKELETON = {
     {"resources-prefs.dxl", "xpagesresource", ".settings/org.eclipse.core.resources.prefs"},
@@ -118,11 +118,9 @@ final class XPagesProject {
     return false;
   }
 
-  /**
-   * {@link #ensure} when {@link #requiredFor(String, String)}; otherwise {@code null}.
-   */
-  static JsonObject ensureIfNeeded(
-      KeepJnxSession session, Database db, String type, String kind) throws Exception {
+  /** {@link #ensure} when {@link #requiredFor(String, String)}; otherwise {@code null}. */
+  static JsonObject ensureIfNeeded(KeepJnxSession session, Database db, String type, String kind)
+      throws Exception {
     if (!requiredFor(type, kind)) {
       return null;
     }
@@ -222,8 +220,7 @@ final class XPagesProject {
         || payload.contains("class='plugin.Activator'");
   }
 
-  private static void dedupeNamed(
-      Database db, String title, JsonArray repaired, JsonArray failed) {
+  private static void dedupeNamed(Database db, String title, JsonArray repaired, JsonArray failed) {
     try {
       List<BulkOnlyNotes.Entry> matches = findAllNamed(db, title);
       if (matches.size() <= 1) {
@@ -296,7 +293,8 @@ final class XPagesProject {
         entry.document().delete();
       }
       String dxl = DesignDxl.forNewNote(loadSkeletonDxl(resource));
-      DesignElementImport.importOne(importer, db, "xpagesresource", dxl, session, DxlDesignPatch.Mode.UPSERT);
+      DesignElementImport.importOne(
+          importer, db, "xpagesresource", dxl, session, DxlDesignPatch.Mode.UPSERT);
       if (!exists(db, "xpagesresource", title)) {
         failed.add(new JsonObject().put("title", title).put("message", "missing after repair"));
         return;

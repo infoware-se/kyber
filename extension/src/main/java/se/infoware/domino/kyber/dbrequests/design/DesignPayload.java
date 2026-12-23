@@ -13,10 +13,8 @@ import java.util.regex.Pattern;
 final class DesignPayload {
 
   private static final Pattern ITEM_TEXT =
-      Pattern.compile(
-          "(?is)<item\\s+name=(['\"])\\$%s\\1[^>]*>\\s*<text>(.*?)</text>");
-  private static final Pattern COMMENT_ATTR =
-      Pattern.compile("(?i)\\bcomment=(['\"])(.*?)\\1");
+      Pattern.compile("(?is)<item\\s+name=(['\"])\\$%s\\1[^>]*>\\s*<text>(.*?)</text>");
+  private static final Pattern COMMENT_ATTR = Pattern.compile("(?i)\\bcomment=(['\"])(.*?)\\1");
 
   private DesignPayload() {}
 

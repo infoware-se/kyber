@@ -39,8 +39,10 @@ class KindAdaptersTest {
 
     assertEquals(ScriptLibraryKinds.JAVA, ScriptLibraryKinds.detect("<javaproject/>"));
     assertEquals(
-        ScriptLibraryKinds.SSJS, ScriptLibraryKinds.detect("$ServerJavaScriptLibrary for='server'"));
-    assertEquals(ScriptLibraryKinds.JAVASCRIPT, ScriptLibraryKinds.detect("<javascript for='web'/>"));
+        ScriptLibraryKinds.SSJS,
+        ScriptLibraryKinds.detect("$ServerJavaScriptLibrary for='server'"));
+    assertEquals(
+        ScriptLibraryKinds.JAVASCRIPT, ScriptLibraryKinds.detect("<javascript for='web'/>"));
     assertEquals(ScriptLibraryKinds.LOTUSSCRIPT, ScriptLibraryKinds.detectOrDefault(""));
   }
 

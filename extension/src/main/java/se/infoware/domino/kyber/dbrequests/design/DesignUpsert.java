@@ -7,9 +7,9 @@ import com.hcl.domino.keep.exceptions.KeepExceptionWrongDataRequest;
 import com.hcl.domino.security.AclLevel;
 import io.vertx.core.json.JsonObject;
 import java.util.Set;
+import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.logging.Logger;
 import se.infoware.domino.kyber.KyberLog;
 
 /**
@@ -72,8 +72,7 @@ final class DesignUpsert {
     String toImport;
     DxlDesignPatch.Mode mode;
     if (existed) {
-      String existing =
-          DesignElementLookup.exportDxl(db, t, name, dxl).orElse(null);
+      String existing = DesignElementLookup.exportDxl(db, t, name, dxl).orElse(null);
       toImport = preserveIdentity(dxl, existing);
       mode = DxlDesignPatch.Mode.REPLACE;
       // ACL / some singletons replace via UPSERT path inside importOne; REPLACE is fine when
@@ -90,8 +89,7 @@ final class DesignUpsert {
     DxlImporter importer = session.getDxlImporter();
     JsonObject imported =
         DesignElementImport.importOne(importer, db, t, toImport, session, mode, name);
-    String exported =
-        DesignElementLookup.exportDxl(db, t, name, toImport).orElse(toImport);
+    String exported = DesignElementLookup.exportDxl(db, t, name, toImport).orElse(toImport);
 
     JsonObject out =
         new JsonObject()
@@ -122,7 +120,8 @@ final class DesignUpsert {
   }
 
   /** Package-visible for unit tests — keep target note identity when replacing. */
-  static String preserveIdentity(String incoming, String existing) throws KeepExceptionWrongDataRequest {
+  static String preserveIdentity(String incoming, String existing)
+      throws KeepExceptionWrongDataRequest {
     if (incoming == null || incoming.isBlank()) {
       throw new KeepExceptionWrongDataRequest("dxl is required");
     }

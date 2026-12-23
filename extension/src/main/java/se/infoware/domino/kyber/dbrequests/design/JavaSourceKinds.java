@@ -168,11 +168,7 @@ final class JavaSourceKinds {
       }
       String b64 = Base64.getEncoder().encodeToString(next);
       out =
-          out.substring(0, fileData.start(2))
-              + "\n"
-              + b64
-              + "\n"
-              + out.substring(fileData.end(2));
+          out.substring(0, fileData.start(2)) + "\n" + b64 + "\n" + out.substring(fileData.end(2));
       out =
           out.replaceAll(
               "(?i)(<item\\s+name=['\"]\\$?FileSize['\"][^>]*>\\s*<number>)\\d+(</number>)",
@@ -180,8 +176,7 @@ final class JavaSourceKinds {
       // Drop compiled class items — mismatched .class makes DXL import fail (id=519)
       out =
           out.replaceAll(
-              "(?is)<item\\s+name=['\"]\\$Class(?:Data0|Size0|IndexItem)['\"][^>]*>.*?</item>",
-              "");
+              "(?is)<item\\s+name=['\"]\\$Class(?:Data0|Size0|IndexItem)['\"][^>]*>.*?</item>", "");
       return out;
     } catch (IllegalArgumentException e) {
       throw new KeepExceptionWrongDataRequest("invalid javasource $FileData encoding");

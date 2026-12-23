@@ -18,8 +18,7 @@ import java.util.regex.Pattern;
  */
 final class TableDxlFix {
 
-  private static final Pattern EMPTY_TABLEROW =
-      Pattern.compile("(?i)<tablerow\\b([^>/]*)/>");
+  private static final Pattern EMPTY_TABLEROW = Pattern.compile("(?i)<tablerow\\b([^>/]*)/>");
   private static final Pattern TABLEROW =
       Pattern.compile("(?is)<tablerow\\b([^>]*)>(.*?)</tablerow>");
   private static final Pattern TABLECELL =
@@ -28,8 +27,8 @@ final class TableDxlFix {
   private TableDxlFix() {}
 
   /**
-   * Expand empty self-closing {@code <tablerow/>} and wrap orphan non-{@code tablecell} children
-   * of {@code <tablerow>} so Domino's importer accepts the DXL. Idempotent when rows are already
+   * Expand empty self-closing {@code <tablerow/>} and wrap orphan non-{@code tablecell} children of
+   * {@code <tablerow>} so Domino's importer accepts the DXL. Idempotent when rows are already
    * well-formed.
    */
   static String prepareIncomingDxl(String dxl) {

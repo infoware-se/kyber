@@ -1,7 +1,6 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
 import com.hcl.domino.data.Database;
-import com.hcl.domino.keep.dbrequests.AsyncDominoJNXJson;
 import com.hcl.domino.keep.dbrequests.DbRequestParameters;
 import com.hcl.domino.keep.security.acl.MinimumAcl;
 import com.hcl.domino.security.AclLevel;
@@ -18,7 +17,8 @@ public class ListFramesets extends KyberRequest {
     try {
       request.emit(DesignListing.elements("Framesets", db.getDesign().getFramesets()));
     } catch (RuntimeException ex) {
-      request.emit(DesignListing.elements("Framesets", Stream.<com.hcl.domino.design.Frameset>empty()));
+      request.emit(
+          DesignListing.elements("Framesets", Stream.<com.hcl.domino.design.Frameset>empty()));
     }
   }
 }

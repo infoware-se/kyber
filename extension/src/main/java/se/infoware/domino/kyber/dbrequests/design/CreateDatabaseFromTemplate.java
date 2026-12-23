@@ -40,7 +40,8 @@ public class CreateDatabaseFromTemplate extends KyberRequest {
     DominoClient.Encryption encryption =
         ImportDesign.encryptionOf(request.incoming.getString("encryption"));
     if (ImportDesign.databaseExists(session, target)) {
-      throw KeepException.status("Database already exists: " + target, ErrorClassification.CONFLICT);
+      throw KeepException.status(
+          "Database already exists: " + target, ErrorClassification.CONFLICT);
     }
 
     DesignAccess.requireCreateDatabase(session);
@@ -58,7 +59,9 @@ public class CreateDatabaseFromTemplate extends KyberRequest {
       db.setTitle(title);
     }
     DesignAcl.ensureApplicationAcl(
-        db, client.getEffectiveUserName(), dest[0] == null || dest[0].isBlank() ? db.getServer() : dest[0]);
+        db,
+        client.getEffectiveUserName(),
+        dest[0] == null || dest[0].isBlank() ? db.getServer() : dest[0]);
     DesignCatalog.mark(db);
     JsonObject out =
         ReplicaIds.put(

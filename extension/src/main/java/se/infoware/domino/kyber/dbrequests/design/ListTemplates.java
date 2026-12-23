@@ -18,7 +18,6 @@ public class ListTemplates extends AsyncDominoJNXJson {
       throw new KeepExceptionWrongDataRequest("type is required");
     }
     request.emit(
-        DesignDefaults.listTemplates(
-            request.session(), type, request.incoming.getString("kind")));
+        DesignDefaults.listTemplates(request.session(), type, request.incoming.getString("kind")));
   }
 }

@@ -23,17 +23,19 @@ import java.util.List;
  * here so Designer does not warn {@code Project has no explicit encoding set} on an empty NSF.
  *
  * <p>{@code createDatabase} leaves a view note with empty {@code $TITLE} that Designer shows as
- * {@code (untitled)}. Kyber then imports the curated {@code All Documents} default view.
- * {@link #removeEmptyTitledViews} deletes those Domino stubs so only the starred curated view
- * remains (and {@code $ViewFrameset} can open it by name).
+ * {@code (untitled)}. Kyber then imports the curated {@code All Documents} default view. {@link
+ * #removeEmptyTitledViews} deletes those Domino stubs so only the starred curated view remains (and
+ * {@code $ViewFrameset} can open it by name).
  */
 final class BlankApplication {
 
   private static final String RESOURCE_DIR = "/defaults/blank/";
   private static final String MAIN_FRAMESET = "$MainFrameset";
   private static final String DEFAULT_VIEW = "All Documents";
+
   /** Same note {@link XPagesProject} installs first — encoding only, not the full OSGi skeleton. */
   private static final String ENCODING_PREFS = ".settings/org.eclipse.core.resources.prefs";
+
   private static final String ENCODING_PREFS_RESOURCE =
       "/defaults/xpages-project/resources-prefs.dxl";
 
@@ -105,9 +107,7 @@ final class BlankApplication {
     } catch (Exception e) {
       String message = e.getMessage() == null ? e.toString() : e.getMessage();
       failed.add(
-          new JsonObject()
-              .put("name", "launchsettings:" + MAIN_FRAMESET)
-              .put("message", message));
+          new JsonObject().put("name", "launchsettings:" + MAIN_FRAMESET).put("message", message));
     }
 
     removeEmptyTitledViews(db, created, failed);
@@ -144,9 +144,7 @@ final class BlankApplication {
         created.add(ENCODING_PREFS);
       } else {
         failed.add(
-            new JsonObject()
-                .put("name", ENCODING_PREFS)
-                .put("message", "missing after import"));
+            new JsonObject().put("name", ENCODING_PREFS).put("message", "missing after import"));
       }
     } catch (Exception e) {
       String message = e.getMessage() == null ? e.toString() : e.getMessage();

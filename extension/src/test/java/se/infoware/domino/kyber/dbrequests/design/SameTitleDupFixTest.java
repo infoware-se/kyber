@@ -36,7 +36,8 @@ class SameTitleDupFixTest {
             .put("name", "$ACTIONS")
             .put(
                 "dxl",
-                "<sharedactions name='$ACTIONS'><item name='$LANGUAGE'><text>en</text></item></sharedactions>");
+                "<sharedactions name='$ACTIONS'><item"
+                    + " name='$LANGUAGE'><text>en</text></item></sharedactions>");
     JsonObject actionsBare =
         new JsonObject()
             .put("type", "sharedactions")
@@ -45,13 +46,17 @@ class SameTitleDupFixTest {
     JsonObject classpathA =
         new JsonObject()
             .put("type", "xpagesresource")
-            .put("dxl", "<note name='.classpath'><item name='$TITLE'><text>.classpath</text></item></note>");
+            .put(
+                "dxl",
+                "<note name='.classpath'><item"
+                    + " name='$TITLE'><text>.classpath</text></item></note>");
     JsonObject classpathB =
         new JsonObject()
             .put("type", "xpagesresource")
             .put(
                 "dxl",
-                "<note name='.classpath'><item name='$TITLE'><text>.classpath</text></item><item name='$FileData'><text>dup</text></item></note>");
+                "<note name='.classpath'><item name='$TITLE'><text>.classpath</text></item><item"
+                    + " name='$FileData'><text>dup</text></item></note>");
     List<JsonObject> out =
         SameTitleDupFix.prepareBatch(
             List.of(actionsEn, actionsBare, classpathA, classpathB), Map.of());
@@ -71,7 +76,8 @@ class SameTitleDupFixTest {
             .put("type", "customcontrol")
             .put(
                 "dxl",
-                "<note class='form'><item name='$TITLE'><text>SmokeControl.xsp</text></item></note>");
+                "<note class='form'><item"
+                    + " name='$TITLE'><text>SmokeControl.xsp</text></item></note>");
     Map<String, Integer> claimed = Map.of("customcontrol\0smokecontrol.xsp", 1);
     List<JsonObject> out = SameTitleDupFix.prepareBatch(List.of(incoming), claimed);
     String staging = out.get(0).getString("name");
@@ -84,9 +90,7 @@ class SameTitleDupFixTest {
   @Test
   void prepareBatchStagesWhenNsfAlreadyHoldsTitle() {
     JsonObject incoming =
-        new JsonObject()
-            .put("type", "form")
-            .put("dxl", "<form name='Dup'></form>");
+        new JsonObject().put("type", "form").put("dxl", "<form name='Dup'></form>");
     Map<String, Integer> claimed = Map.of("form\0dup", 1);
     List<JsonObject> out = SameTitleDupFix.prepareBatch(List.of(incoming), claimed);
     assertEquals("Dup", out.get(0).getString(SameTitleDupFix.FINAL_NAME));
@@ -96,13 +100,9 @@ class SameTitleDupFixTest {
   @Test
   void prepareBatchLeavesHideStagedNotesAlone() {
     JsonObject web =
-        new JsonObject()
-            .put("type", "form")
-            .put("dxl", "<form name='Dup' hide='web'></form>");
+        new JsonObject().put("type", "form").put("dxl", "<form name='Dup' hide='web'></form>");
     JsonObject notes =
-        new JsonObject()
-            .put("type", "form")
-            .put("dxl", "<form name='Dup' hide='notes'></form>");
+        new JsonObject().put("type", "form").put("dxl", "<form name='Dup' hide='notes'></form>");
     List<JsonObject> hidden = HideVariantFix.prepareBatch(List.of(web, notes), Map.of());
     List<JsonObject> out = SameTitleDupFix.prepareBatch(hidden, Map.of());
     assertNull(out.get(0).getString(SameTitleDupFix.FINAL_NAME));
@@ -168,13 +168,15 @@ class SameTitleDupFixTest {
             .put("type", "image")
             .put(
                 "dxl",
-                "<imageresource name='UltraliteLoginBanner.gif' alias='UltraliteLoginBanner' language='en'></imageresource>");
+                "<imageresource name='UltraliteLoginBanner.gif' alias='UltraliteLoginBanner'"
+                    + " language='en'></imageresource>");
     JsonObject imageB =
         new JsonObject()
             .put("type", "image")
             .put(
                 "dxl",
-                "<imageresource name='UltraliteLoginBanner.gif' alias='UltraliteLoginBanner' language='de'></imageresource>");
+                "<imageresource name='UltraliteLoginBanner.gif' alias='UltraliteLoginBanner'"
+                    + " language='de'></imageresource>");
     List<JsonObject> out = SameTitleDupFix.prepareBatch(List.of(imageA, imageB), Map.of());
     assertTrue(!SameTitleDupFix.skipStagingImport(out.get(0)));
     assertTrue(SameTitleDupFix.skipStagingImport(out.get(1)));
@@ -236,15 +238,20 @@ class SameTitleDupFixTest {
 
   @Test
   void dxlDateTimeToIsoConvertsDominoStamp() {
-    assertEquals("2025-03-27T10:44:59.52-05:00", SameTitleDupFix.dxlDateTimeToIso("20250327T104459,52-05"));
-    assertEquals("2012-11-28T13:33:22.49+08:00", SameTitleDupFix.dxlDateTimeToIso("20121128T133322,49+08"));
-    assertEquals("2025-03-26T08:49:35.00+09:00", SameTitleDupFix.dxlDateTimeToIso("20250326T084935,00+09"));
+    assertEquals(
+        "2025-03-27T10:44:59.52-05:00", SameTitleDupFix.dxlDateTimeToIso("20250327T104459,52-05"));
+    assertEquals(
+        "2012-11-28T13:33:22.49+08:00", SameTitleDupFix.dxlDateTimeToIso("20121128T133322,49+08"));
+    assertEquals(
+        "2025-03-26T08:49:35.00+09:00", SameTitleDupFix.dxlDateTimeToIso("20250326T084935,00+09"));
   }
 
   @Test
   void itemsEqualComparesDatetimeStampText() {
-    var left = new SameTitleDupFix.RestoredItem("$LastBuildTime", "datetime", "20220910T112855,64-04");
-    var right = new SameTitleDupFix.RestoredItem("$LastBuildTime", "datetime", "20220910T112855,64-04");
+    var left =
+        new SameTitleDupFix.RestoredItem("$LastBuildTime", "datetime", "20220910T112855,64-04");
+    var right =
+        new SameTitleDupFix.RestoredItem("$LastBuildTime", "datetime", "20220910T112855,64-04");
     assertTrue(SameTitleDupFix.itemsEqual(left, right));
   }
 
@@ -262,9 +269,11 @@ class SameTitleDupFixTest {
   @Test
   void copyRootAttrsKeepsQuotedGreaterThanInRoot() {
     String live =
-        "<view name='Help' alias='x>y' language='de'><code event='selection'><formula>SELECT 1</formula></code></view>";
+        "<view name='Help' alias='x>y' language='de'><code event='selection'><formula>SELECT"
+            + " 1</formula></code></view>";
     String source =
-        "<view name='Help' alias='x>y' language='de' noquery='true'><code event='selection'><formula>SELECT 1</formula></code></view>";
+        "<view name='Help' alias='x>y' language='de' noquery='true'><code"
+            + " event='selection'><formula>SELECT 1</formula></code></view>";
     String out = SameTitleDupFix.copyRootAttrs(live, source);
     assertTrue(out.contains("alias='x>y'"));
     assertTrue(out.contains("noquery='true'"));
@@ -326,13 +335,16 @@ class SameTitleDupFixTest {
             .put("type", "xspproperties")
             .put(
                 "dxl",
-                "<note name='WEB-INF/xsp.properties'><item name='$TITLE'><text>WEB-INF/xsp.properties</text></item></note>");
+                "<note name='WEB-INF/xsp.properties'><item"
+                    + " name='$TITLE'><text>WEB-INF/xsp.properties</text></item></note>");
     JsonObject b =
         new JsonObject()
             .put("type", "xspproperties")
             .put(
                 "dxl",
-                "<note name='WEB-INF/xsp.properties'><item name='$TITLE'><text>WEB-INF/xsp.properties</text></item><item name='$FileData'><text>b</text></item></note>");
+                "<note name='WEB-INF/xsp.properties'><item"
+                    + " name='$TITLE'><text>WEB-INF/xsp.properties</text></item><item"
+                    + " name='$FileData'><text>b</text></item></note>");
     List<JsonObject> out = SameTitleDupFix.prepareBatch(List.of(a, b), Map.of());
     assertNull(out.get(0).getString(SameTitleDupFix.FINAL_NAME));
     assertEquals("WEB-INF/xsp.properties", out.get(1).getString(SameTitleDupFix.FINAL_NAME));

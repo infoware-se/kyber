@@ -12,9 +12,11 @@ class WebServicesCompileTest {
   @Test
   void lotusScriptConsumersAreCompiled() {
     String dxl =
-        "<note class='filter'><item name='$FlagsExt'><text>W</text></item>"
-            + "<item name='$ScriptLib'><text>++LotusScript Development Environment:2:5:(Options):0:66\n"
-            + "Option Public\nSub Initialize\nEnd Sub</text></item></note>";
+        "<note class='filter'><item name='$FlagsExt'><text>W</text></item><item"
+            + " name='$ScriptLib'><text>++LotusScript Development Environment:2:5:(Options):0:66\n"
+            + "Option Public\n"
+            + "Sub Initialize\n"
+            + "End Sub</text></item></note>";
     assertTrue(WebServices.isLotusScriptDxl(dxl, WebServices.Kind.CONSUMER));
     assertTrue(WebServices.isLotusScriptSource("Option Public\nSub Initialize\nEnd Sub"));
   }
@@ -22,8 +24,9 @@ class WebServicesCompileTest {
   @Test
   void javaConsumersStayUncompiled() {
     String dxl =
-        "<note class='filter'><item name='$FlagsExt'><text>W</text></item>"
-            + "<item name='$ScriptLib'><text>import lotus.domino.*;\npublic class IASConsumer {}</text></item></note>";
+        "<note class='filter'><item name='$FlagsExt'><text>W</text></item><item"
+            + " name='$ScriptLib'><text>import lotus.domino.*;\n"
+            + "public class IASConsumer {}</text></item></note>";
     assertFalse(WebServices.isLotusScriptDxl(dxl, WebServices.Kind.CONSUMER));
   }
 
@@ -54,7 +57,8 @@ class WebServicesCompileTest {
   @Test
   void javaProvidersStayUncompiled() {
     String dxl =
-        "<note class='filter'><item name='$AssistAction'><text>public class IASProvider {}</text></item></note>";
+        "<note class='filter'><item name='$AssistAction'><text>public class IASProvider"
+            + " {}</text></item></note>";
     assertFalse(WebServices.isLotusScriptDxl(dxl, WebServices.Kind.PROVIDER));
   }
 }

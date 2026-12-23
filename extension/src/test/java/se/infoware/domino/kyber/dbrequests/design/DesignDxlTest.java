@@ -46,12 +46,14 @@ class DesignDxlTest {
     assertFalse(acl.containsKey("name"));
     var singleton =
         DesignElementExport.exportedDbIcon(
-            "<imageresource name='$DBIcon'><noteinfo noteid='10' unid='AABBCCDDEEFF00112233445566778899'/><png>aa</png></imageresource>",
+            "<imageresource name='$DBIcon'><noteinfo noteid='10'"
+                + " unid='AABBCCDDEEFF00112233445566778899'/><png>aa</png></imageresource>",
             false);
     assertFalse(singleton.containsKey("clone"));
     var extra =
         DesignElementExport.exportedDbIcon(
-            "<imageresource name='$DBIcon'><noteinfo noteid='11' unid='BBCCDDEEFF00112233445566778899AA'/><png>bb</png></imageresource>",
+            "<imageresource name='$DBIcon'><noteinfo noteid='11'"
+                + " unid='BBCCDDEEFF00112233445566778899AA'/><png>bb</png></imageresource>",
             true);
     assertEquals(Boolean.TRUE, extra.getBoolean("clone"));
     assertEquals("dbicon", extra.getString("type"));
@@ -67,15 +69,15 @@ class DesignDxlTest {
 
   @Test
   void roundTripLeavesOutAgentDataAndUntitledViews() {
-    assertEquals("agentdata", DesignDxl.rootLocalName("<agentdata><agent agentname='X'/></agentdata>"));
+    assertEquals(
+        "agentdata", DesignDxl.rootLocalName("<agentdata><agent agentname='X'/></agentdata>"));
     assertNull(
         DesignElementExport.residualRoundTrip(
             "designnote", "unid:ABC", "<agentdata><agent agentname='Ran'/></agentdata>"));
     assertNull(
         DesignElementExport.residualRoundTrip(
             "designnote", "Hello", "<document form='Hello'><item name='Subject'/></document>"));
-    assertNull(
-        DesignElementExport.residualRoundTrip("designnote", "unid:ABC", "<view></view>"));
+    assertNull(DesignElementExport.residualRoundTrip("designnote", "unid:ABC", "<view></view>"));
     var named =
         DesignElementExport.residualRoundTrip(
             "designnote", "unid:ABC", "<view name='KeptView'></view>");
@@ -130,7 +132,8 @@ class DesignDxlTest {
     String kept =
         dxl.replace(
             "<item name='$ClassIndexItem'><textlist/></item>",
-            "<item name='$ClassIndexItem'><textlist><text>WEB-INF/classes/xsp/Keep.class</text></textlist></item>");
+            "<item"
+                + " name='$ClassIndexItem'><textlist><text>WEB-INF/classes/xsp/Keep.class</text></textlist></item>");
     assertEquals(kept, DesignDxl.withClassIndex(kept));
   }
 
@@ -178,10 +181,16 @@ class DesignDxlTest {
     writeU2(out, 0);
     writeU2(out, 0);
     writeU2(out, 0);
-    byte[] decoy = "xsp/page/compiled/AbstractCompiledPage".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+    byte[] decoy =
+        "xsp/page/compiled/AbstractCompiledPage"
+            .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
     out.write(decoy, 0, decoy.length);
     String payload = java.util.Base64.getEncoder().encodeToString(out.toByteArray());
-    return "<item name='" + itemName + "'><rawitemdata type='1'>" + payload + "</rawitemdata></item>";
+    return "<item name='"
+        + itemName
+        + "'><rawitemdata type='1'>"
+        + payload
+        + "</rawitemdata></item>";
   }
 
   private static void writeU2(java.io.ByteArrayOutputStream out, int value) {
@@ -298,7 +307,8 @@ class DesignDxlTest {
     assertTrue(missingServers.getMessage().contains("LocalDomainServers"));
     KeepExceptionWrongDataRequest missingBoth =
         assertThrows(
-            KeepExceptionWrongDataRequest.class, () -> DesignDxl.requireProtectedAclEntries(neither));
+            KeepExceptionWrongDataRequest.class,
+            () -> DesignDxl.requireProtectedAclEntries(neither));
     assertTrue(missingBoth.getMessage().contains("-Default-"));
     assertTrue(missingBoth.getMessage().contains("LocalDomainServers"));
   }
@@ -306,7 +316,8 @@ class DesignDxlTest {
   @Test
   void requireDesignNameRejectsWrongRoot() {
     String dxl = "<?xml version='1.0'?><form name='X' xmlns='http://www.lotus.com/dxl'/>";
-    assertThrows(KeepExceptionWrongDataRequest.class, () -> DesignDxl.requireDesignName(dxl, "view"));
+    assertThrows(
+        KeepExceptionWrongDataRequest.class, () -> DesignDxl.requireDesignName(dxl, "view"));
   }
 
   @Test

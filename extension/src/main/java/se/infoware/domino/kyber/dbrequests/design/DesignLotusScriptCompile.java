@@ -26,9 +26,8 @@ import java.util.stream.Stream;
  * Compile LotusScript after DXL import.
  *
  * <p>Script libraries are compiled in {@code Use}-dependency order (callees first), with retry
- * passes. Web service consumers and providers compile next, then libraries retry so a library
- * that {@code Use}s a consumer can see {@code PostData}. Forms/views/agents compile after
- * libraries.
+ * passes. Web service consumers and providers compile next, then libraries retry so a library that
+ * {@code Use}s a consumer can see {@code PostData}. Forms/views/agents compile after libraries.
  */
 final class DesignLotusScriptCompile {
 
@@ -36,6 +35,7 @@ final class DesignLotusScriptCompile {
       Pattern.compile("(?im)^\\s*Use\\s+(?:\"([^\"]+)\"|&quot;(.+?)&quot;)");
   private static final Pattern USELSX_STMT =
       Pattern.compile("(?im)^\\s*UseLSX\\s+(?:\"([^\"]+)\"|&quot;(.+?)&quot;)");
+
   /** Provider LotusScript lives in {@code $AssistAction} as base64 {@code rawitemdata}. */
   private static final Pattern RAW_ITEM =
       Pattern.compile("(?is)<rawitemdata\\b[^>]*>(.*?)</rawitemdata>");
@@ -73,27 +73,31 @@ final class DesignLotusScriptCompile {
             el -> compileOne(db, el, "databasescript", null, compiled, skipped, errors, done));
 
     SharedActionsNotes.stream(db)
-        .forEach(
-            el ->
-                compileOne(
-                    db,
-                    el,
-                    "sharedactions",
-                    SharedActionsNotes.nameOf(el),
-                    compiled,
-                    skipped,
-                    errors,
-                    done));
+        .forEach(el ->
+            compileOne(
+                db,
+                el,
+                "sharedactions",
+                SharedActionsNotes.nameOf(el),
+                compiled,
+                skipped,
+                errors,
+                done));
 
     DxlExporter exporter = DxlExportOptions.create(db);
-    compileStream(db, exporter, db.getDesign().getAgents(), "agent", compiled, skipped, errors, done);
+    compileStream(
+        db, exporter, db.getDesign().getAgents(), "agent", compiled, skipped, errors, done);
     compileStream(db, exporter, db.getDesign().getForms(), "form", compiled, skipped, errors, done);
-    compileStream(db, exporter, db.getDesign().getSubforms(), "subform", compiled, skipped, errors, done);
+    compileStream(
+        db, exporter, db.getDesign().getSubforms(), "subform", compiled, skipped, errors, done);
     compileStream(db, exporter, db.getDesign().getViews(), "view", compiled, skipped, errors, done);
-    compileStream(db, exporter, db.getDesign().getFolders(), "folder", compiled, skipped, errors, done);
+    compileStream(
+        db, exporter, db.getDesign().getFolders(), "folder", compiled, skipped, errors, done);
     compileStream(db, exporter, db.getDesign().getPages(), "page", compiled, skipped, errors, done);
-    compileStream(db, exporter, db.getDesign().getOutlines(), "outline", compiled, skipped, errors, done);
-    compileStream(db, exporter, db.getDesign().getFramesets(), "frameset", compiled, skipped, errors, done);
+    compileStream(
+        db, exporter, db.getDesign().getOutlines(), "outline", compiled, skipped, errors, done);
+    compileStream(
+        db, exporter, db.getDesign().getFramesets(), "frameset", compiled, skipped, errors, done);
     compileStream(
         db,
         exporter,
@@ -114,10 +118,12 @@ final class DesignLotusScriptCompile {
         done);
     db.getDesign()
         .getAboutDocument()
-        .ifPresent(el -> compileSingleton(db, exporter, el, "about", compiled, skipped, errors, done));
+        .ifPresent(
+            el -> compileSingleton(db, exporter, el, "about", compiled, skipped, errors, done));
     db.getDesign()
         .getUsingDocument()
-        .ifPresent(el -> compileSingleton(db, exporter, el, "using", compiled, skipped, errors, done));
+        .ifPresent(
+            el -> compileSingleton(db, exporter, el, "using", compiled, skipped, errors, done));
     compileStream(
         db, exporter, db.getDesign().getNavigators(), "navigator", compiled, skipped, errors, done);
 
@@ -131,15 +137,11 @@ final class DesignLotusScriptCompile {
   }
 
   /**
-   * Bottom-up: libraries with no {@code Use} first, then dependents. Three passes so late
-   * successes unlock the next tier.
+   * Bottom-up: libraries with no {@code Use} first, then dependents. Three passes so late successes
+   * unlock the next tier.
    */
   private static void compileScriptLibrariesOrdered(
-      Database db,
-      JsonArray compiled,
-      JsonArray skipped,
-      JsonArray errors,
-      Set<String> done) {
+      Database db, JsonArray compiled, JsonArray skipped, JsonArray errors, Set<String> done) {
     List<ScriptLibrary> libs = db.getDesign().getScriptLibraries().toList();
     if (libs.isEmpty()) {
       return;
@@ -251,8 +253,7 @@ final class DesignLotusScriptCompile {
   }
 
   /** Kahn-style topo sort; leftover nodes (cycles) appended in name order. */
-  private static List<String> topologicalOrder(
-      Set<String> nodes, Map<String, List<String>> uses) {
+  private static List<String> topologicalOrder(Set<String> nodes, Map<String, List<String>> uses) {
     Map<String, Integer> indegree = new HashMap<>();
     Map<String, List<String>> dependents = new HashMap<>();
     for (String n : nodes) {
@@ -550,8 +551,8 @@ final class DesignLotusScriptCompile {
 
   /**
    * Designer reports {@code Error loading USE or USELSX module: LogHandler}. Domino compile often
-   * returns only {@code LotusScript Error - Syntax Error. (error code: 0x2f13)}. Provider {@code Use}
-   * lines are read from decoded {@code $AssistAction} {@code rawitemdata}.
+   * returns only {@code LotusScript Error - Syntax Error. (error code: 0x2f13)}. Provider {@code
+   * Use} lines are read from decoded {@code $AssistAction} {@code rawitemdata}.
    */
   static String missingUseMessage(Database db, Document doc) {
     if (db == null || doc == null) {

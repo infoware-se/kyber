@@ -5,8 +5,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Note id as Domino writes it in DXL and in an export file name, for example {@code 368a} in
- * {@code SmokeAgentFormula-368a.dxl}. It is local to one NSF.
+ * Note id as Domino writes it in DXL and in an export file name, for example {@code 368a} in {@code
+ * SmokeAgentFormula-368a.dxl}. It is local to one NSF.
  */
 final class NoteIds {
 

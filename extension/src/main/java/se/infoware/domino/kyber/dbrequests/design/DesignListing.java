@@ -21,7 +21,8 @@ final class DesignListing {
 
   private DesignListing() {}
 
-  static JsonObject elements(String key, Stream<? extends DesignElement.NamedDesignElement> elements) {
+  static JsonObject elements(
+      String key, Stream<? extends DesignElement.NamedDesignElement> elements) {
     return elements(key, elements, null, null);
   }
 

@@ -15,7 +15,6 @@ public class UpdateAclEntry extends KyberRequest {
   @Override
   public void process(DbRequestParameters<JsonObject> request) throws Exception {
     JsonObject in = DesignUpsert.unwrapBody(request.incoming);
-    request.emit(
-        DesignAcl.putEntry(request.db(), RequestParams.requireName(in), in));
+    request.emit(DesignAcl.putEntry(request.db(), RequestParams.requireName(in), in));
   }
 }

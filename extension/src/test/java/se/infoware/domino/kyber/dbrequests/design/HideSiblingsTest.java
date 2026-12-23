@@ -10,11 +10,13 @@ class HideSiblingsTest {
 
   @Test
   void hintDxlUsesImageRootAndOptionalHide() {
-    assertEquals("<form name='$fmMiniSwitcher'/>", HideSiblings.hintDxl("form", "$fmMiniSwitcher", null));
+    assertEquals(
+        "<form name='$fmMiniSwitcher'/>", HideSiblings.hintDxl("form", "$fmMiniSwitcher", null));
     assertEquals(
         "<imageresource name='PlusMinus.gif' hide='web'/>",
         HideSiblings.hintDxl("image", "PlusMinus.gif", "Web"));
-    assertEquals("web mobile", HideClient.hideKey(HideSiblings.hintDxl("page", "$pgBridge", "web mobile")));
+    assertEquals(
+        "web mobile", HideClient.hideKey(HideSiblings.hintDxl("page", "$pgBridge", "web mobile")));
     assertTrue(HideSiblings.supports("form"));
     assertTrue(HideSiblings.supports("frameset"));
   }
@@ -26,7 +28,8 @@ class HideSiblingsTest {
     assertTrue(HideSiblings.hasSelector("<form name='$fmMiniSwitcher' hide='notes mobile'/>"));
     assertTrue(
         HideSiblings.hasSelector(
-            "<form name='$fmMiniSwitcher'><noteinfo unid='8BBDF8AADB55E94F85256EFD007B98C4'/></form>"));
+            "<form name='$fmMiniSwitcher'><noteinfo"
+                + " unid='8BBDF8AADB55E94F85256EFD007B98C4'/></form>"));
     assertFalse(HideSiblings.ambiguousHideGroup(1, 1));
     assertFalse(HideSiblings.ambiguousHideGroup(4, 1));
     assertFalse(HideSiblings.ambiguousHideGroup(7, 1));

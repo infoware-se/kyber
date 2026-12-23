@@ -14,17 +14,16 @@ import java.util.regex.Pattern;
 
 /**
  * The Notes workspace icon is the icon note, separate from the {@code $DBIcon} image resource. The
- * note also holds the launch settings. A write of {@code $DBIcon} copies the picture onto that
- * note and leaves every other part of the note, including the launch settings, as it was.
+ * note also holds the launch settings. A write of {@code $DBIcon} copies the picture onto that note
+ * and leaves every other part of the note, including the launch settings, as it was.
  */
 final class WorkspaceIcon {
 
-  private static final Pattern IMAGE =
-      Pattern.compile("(?is)<(png|gif|jpeg)\\b[^>]*>.*?</\\1>");
+  private static final Pattern IMAGE = Pattern.compile("(?is)<(png|gif|jpeg)\\b[^>]*>.*?</\\1>");
   private static final Pattern LAUNCH =
-      Pattern.compile("(?is)<launchsettings\\b[^>]*>.*?</launchsettings>|<launchsettings\\b[^>]*/>");
-  private static final Pattern ROOT_CLOSE =
-      Pattern.compile("(?is)</(iconnote|note)\\s*>\\s*$");
+      Pattern.compile(
+          "(?is)<launchsettings\\b[^>]*>.*?</launchsettings>|<launchsettings\\b[^>]*/>");
+  private static final Pattern ROOT_CLOSE = Pattern.compile("(?is)</(iconnote|note)\\s*>\\s*$");
 
   private WorkspaceIcon() {}
 
@@ -101,8 +100,8 @@ final class WorkspaceIcon {
   }
 
   /**
-   * Live icon notes store launch as {@code $Flags} plus items such as {@code $DefaultFrameset}.
-   * DXL export of that note does not include a {@code launchsettings} element, so rebuild one.
+   * Live icon notes store launch as {@code $Flags} plus items such as {@code $DefaultFrameset}. DXL
+   * export of that note does not include a {@code launchsettings} element, so rebuild one.
    */
   static String launchSettingsDxl(Document icon) {
     if (icon == null) {

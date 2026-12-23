@@ -64,8 +64,7 @@ class DesignDefaultsClasspathTest {
     assertFalse(dxl.contains("Dantooine"));
     assertFalse(dxl.contains("onInfoware"));
     assertFalse(dxl.contains("OneDrive"));
-    Matcher png =
-        Pattern.compile("(?is)<png>\\s*([A-Za-z0-9+/=\\s]+)\\s*</png>").matcher(dxl);
+    Matcher png = Pattern.compile("(?is)<png>\\s*([A-Za-z0-9+/=\\s]+)\\s*</png>").matcher(dxl);
     assertTrue(png.find());
     byte[] raw = Base64.getMimeDecoder().decode(png.group(1).replaceAll("\\s+", ""));
     assertEquals(3539, raw.length);
@@ -130,7 +129,8 @@ class DesignDefaultsClasspathTest {
     assertFalse(activatorJavaDxl.contains("$FlagsExt"), "Local/ must not be WebContent-flagged");
     String activatorJava = filePayload(activatorJavaDxl);
     assertTrue(activatorJava.contains("PLUGIN_ID = \"kyber_nsf\""));
-    // Generic starter is an empty local/ file (importable); skeleton .project stays under xpages-project/.
+    // Generic starter is an empty local/ file (importable); skeleton .project stays under
+    // xpages-project/.
     String resourceDxl = DesignDefaults.classpathDxl("xpagesresource").orElseThrow();
     assertTrue(resourceDxl.contains("local/Default-XPagesResource.txt"));
     assertFalse(resourceDxl.contains("keepdesign"));

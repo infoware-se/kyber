@@ -8,14 +8,15 @@ Comments, commit messages, and documentation are English.
 
 **Now**
 
-- Match the surrounding file. Kyber Java uses 2-space indent and wraps near 100 columns where the file already wraps.
+- Kyber Java uses Google Java Format 2.0.0: 2-space indent and a 100-column wrap.
+- CI `verify` runs `tools/check-java-format.ps1`. Apply the same layout with `.\tools\check-java-format.ps1 -Replace`.
 - Use descriptive names, braces on the same line as the declaration, and explicit imports.
 - Keep a change focused. Leave untouched files alone.
 - Do not reformat the whole tree unless that reformat is its own change.
 
 **Goal**
 
-- Run Google Java Format in CI after a tree-wide format check confirms the current 2-space layout.
+- Keep the formatter pin current when Google Java Format releases a new layout.
 
 Reference: [Google Java Style Guide](https://google.github.io/styleguide/javaguide.html)
 
@@ -84,10 +85,10 @@ Reference: [OWASP](https://owasp.org/)
 
 **Now**
 
-- CI `verify` checks version sync. CI `unit-hosted` runs the Domino-free suite with compile-time KEEP stubs. CodeQL scans `java-kotlin` and `actions`.
+- CI `verify` checks version sync and Google Java Format. CI `unit-hosted` runs the Domino-free suite with compile-time KEEP stubs. CodeQL scans `java-kotlin` and `actions`.
 - `main` requires a pull request and green `verify`, `unit-hosted`, `Analyze (java-kotlin)`, and `Analyze (actions)`. Approving reviews are not required. `enforce_admins` is on.
 - Full unit tests need `DRAPI_HOME` and the real KEEP jars.
-- On a lab host, `tools/run-lab-suite.ps1` runs version sync, full unit tests, and must-pass smoke. Live behaviour is proved with `tools/smoke-kyber-api.ps1`. Release uses `tools/release-gate.ps1`.
+- On a lab host, `tools/run-lab-suite.ps1` runs version sync, Java format, full unit tests, and must-pass smoke. Live behaviour is proved with `tools/smoke-kyber-api.ps1`. Release uses `tools/release-gate.ps1`.
 - A confirmed DXL gap gets a fixer, a catalog row in `docs/dxl-roundtrip-fixes.md`, and a unit test.
 - Remaining product gaps go to GitHub issues.
 

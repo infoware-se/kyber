@@ -18,17 +18,19 @@ import java.util.Set;
 /**
  * Bulk-only / residual design notes not covered by typed CRUD exporters.
  *
- * <p>After Navigators and known flag/title types, remaining {@link DocumentClass#ALLNONDATA}
- * design notes with a usable identity are exported as {@code designnote}. Data documents are omitted.
- * Notes that DXLExporter cannot serialize (prolog-only) are skipped so bulk matches COM
- * {@code SelectAllDesignElements}.
+ * <p>After Navigators and known flag/title types, remaining {@link DocumentClass#ALLNONDATA} design
+ * notes with a usable identity are exported as {@code designnote}. Data documents are omitted.
+ * Notes that DXLExporter cannot serialize (prolog-only) are skipped so bulk matches COM {@code
+ * SelectAllDesignElements}.
  */
 final class BulkOnlyNotes {
 
   /** NotesConstants.DESIGN_FLAG_WEBSERVICE */
   private static final char FLAG_WEBSERVICE = '{';
+
   /** NotesConstants.DESIGN_FLAG_CONNECTION_RESOURCE */
   private static final char FLAG_CONNECTION = 'k';
+
   /** NotesConstants.DESIGN_FLAG_JAVA_RESOURCE */
   private static final char FLAG_JAVA_RESOURCE = '@';
 
@@ -217,8 +219,8 @@ final class BulkOnlyNotes {
   /**
    * Replication formulas are not application design; Domino export/import is not reliable. Prefer
    * {@link DocumentClass#REPLFORMULA}; also treat notes that carry {@code $ReplFormula} as
-   * formulas. Avoid {@link Document#allItems()} — that path blocked Vert.x workers for minutes
-   * when {@link #find} / delete walked large NSFs.
+   * formulas. Avoid {@link Document#allItems()} — that path blocked Vert.x workers for minutes when
+   * {@link #find} / delete walked large NSFs.
    */
   private static boolean isReplicationFormula(Document doc) {
     try {

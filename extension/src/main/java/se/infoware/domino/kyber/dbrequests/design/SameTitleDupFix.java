@@ -25,9 +25,9 @@ import org.xml.sax.InputSource;
 import se.infoware.domino.kyber.KyberLog;
 
 /**
- * Source NSFs often keep two design notes with the same exact title and the same hide flags.
- * Domino UPSERT keeps one. Live export showed those copies are usually distinct DXL bodies, not
- * identical shells.
+ * Source NSFs often keep two design notes with the same exact title and the same hide flags. Domino
+ * UPSERT keeps one. Live export showed those copies are usually distinct DXL bodies, not identical
+ * shells.
  *
  * <p>Strategy matches {@link HideVariantFix}: UPSERT the first under the real title; stage the
  * rest; {@code Document.copyToDatabase} to clone the primary; REPLACE the clone by UNID; delete
@@ -82,8 +82,7 @@ final class SameTitleDupFix {
       out.add(el == null ? null : el.copy());
     }
 
-    Map<String, Integer> claimed =
-        nsfCounts == null || nsfCounts.isEmpty() ? Map.of() : nsfCounts;
+    Map<String, Integer> claimed = nsfCounts == null || nsfCounts.isEmpty() ? Map.of() : nsfCounts;
     Map<String, List<Integer>> byExact = new LinkedHashMap<>();
     List<String> exactNames = new ArrayList<>(out.size());
     List<String> types = new ArrayList<>(out.size());
@@ -108,7 +107,8 @@ final class SameTitleDupFix {
       if (name.isEmpty()) {
         continue;
       }
-      byExact.computeIfAbsent(type + "\0" + name.toLowerCase(Locale.ROOT), k -> new ArrayList<>())
+      byExact
+          .computeIfAbsent(type + "\0" + name.toLowerCase(Locale.ROOT), k -> new ArrayList<>())
           .add(i);
     }
 
@@ -120,8 +120,7 @@ final class SameTitleDupFix {
       // extra clones with clone=true so a later chunk can stage a lone extra row.
       boolean dbicon = e.getKey().startsWith("dbicon\0");
       int nsf = dbicon ? 0 : claimed.getOrDefault(e.getKey(), 0);
-      boolean loneDbIconClone =
-          dbicon && idxs.size() == 1 && isDbIconClone(out.get(idxs.get(0)));
+      boolean loneDbIconClone = dbicon && idxs.size() == 1 && isDbIconClone(out.get(idxs.get(0)));
       if (idxs.size() + nsf <= 1 && !loneDbIconClone) {
         continue;
       }
@@ -248,8 +247,7 @@ final class SameTitleDupFix {
     try {
       twin = primary.get().copyToDatabase(db);
       if (twin == null) {
-        throw new KeepExceptionServer(
-            "copyToDatabase returned null for %s %s", type, finalName);
+        throw new KeepExceptionServer("copyToDatabase returned null for %s %s", type, finalName);
       }
       twin.save();
     } catch (KeepExceptionServer e) {
@@ -311,8 +309,7 @@ final class SameTitleDupFix {
                 db,
                 finalName,
                 toImport,
-                CommentUpdate.preserve(
-                    DesignElementLookup.existingComment(db, type, finalName)));
+                CommentUpdate.preserve(DesignElementLookup.existingComment(db, type, finalName)));
         if (warn != null && !warn.isBlank()) {
           throw new KeepExceptionServer(
               "Same-title frameset repair for %s failed: %s", finalName, warn);
@@ -401,7 +398,9 @@ final class SameTitleDupFix {
         case "scriptlibrary" ->
             addNamed(
                 out,
-                design.getScriptLibraries().filter(el -> !WebServices.isConsumer(el.getDocument())));
+                design
+                    .getScriptLibraries()
+                    .filter(el -> !WebServices.isConsumer(el.getDocument())));
         case "sharedfield" -> addNamed(out, design.getSharedFields());
         case "sharedcolumn" -> addNamed(out, design.getSharedColumns());
         case "image", "dbicon" -> addNamed(out, design.getImageResources());
@@ -444,7 +443,8 @@ final class SameTitleDupFix {
   }
 
   private static void addNamed(
-      List<Document> out, java.util.stream.Stream<? extends DesignElement.NamedDesignElement> stream) {
+      List<Document> out,
+      java.util.stream.Stream<? extends DesignElement.NamedDesignElement> stream) {
     if (stream == null) {
       return;
     }
@@ -931,7 +931,8 @@ final class SameTitleDupFix {
       return null;
     }
     java.util.regex.Matcher found =
-        java.util.regex.Pattern.compile("(?i)\\b" + java.util.regex.Pattern.quote(attr) + "=(['\"])(.*?)\\1")
+        java.util.regex.Pattern.compile(
+                "(?i)\\b" + java.util.regex.Pattern.quote(attr) + "=(['\"])(.*?)\\1")
             .matcher(root.group(2));
     if (!found.find()) {
       return null;
@@ -985,8 +986,7 @@ final class SameTitleDupFix {
     if (want.isEmpty() || want.equals(have)) {
       return liveDxl;
     }
-    java.util.regex.Pattern item =
-        java.util.regex.Pattern.compile("(?is)<item\\b[^>]*>.*?</item>");
+    java.util.regex.Pattern item = java.util.regex.Pattern.compile("(?is)<item\\b[^>]*>.*?</item>");
     java.util.regex.Matcher liveMatch = item.matcher(liveDxl);
     Map<String, String> byName = new LinkedHashMap<>();
     List<String> liveBlocks = new ArrayList<>();

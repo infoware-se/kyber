@@ -7,8 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.vertx.core.json.JsonObject;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -25,9 +23,7 @@ class HideVariantFixTest {
 
   @Test
   void hideKeyNormalizesWhitespaceAndCase() {
-    assertEquals(
-        "web mobile",
-        HideVariantFix.hideKey("<form name='A' hide='Web  Mobile'></form>"));
+    assertEquals("web mobile", HideVariantFix.hideKey("<form name='A' hide='Web  Mobile'></form>"));
     assertEquals("notes", HideVariantFix.hideKey("<frameset name='A' hide='NOTES'></frameset>"));
     assertEquals("", HideVariantFix.hideKey("<page name='A'></page>"));
   }
@@ -86,13 +82,9 @@ class HideVariantFixTest {
   @Test
   void prepareBatchLeavesSameHideExactDupsAlone() {
     JsonObject a =
-        new JsonObject()
-            .put("type", "form")
-            .put("dxl", "<form name='Dup' hide='web'></form>");
+        new JsonObject().put("type", "form").put("dxl", "<form name='Dup' hide='web'></form>");
     JsonObject b =
-        new JsonObject()
-            .put("type", "form")
-            .put("dxl", "<form name='Dup' hide='web'></form>");
+        new JsonObject().put("type", "form").put("dxl", "<form name='Dup' hide='web'></form>");
     List<JsonObject> out = HideVariantFix.prepareBatch(List.of(a, b), Map.of());
     assertNull(out.get(0).getString(HideVariantFix.FINAL_NAME));
     assertEquals("Dup", DesignDxl.designName(out.get(0).getString("dxl")));
@@ -187,7 +179,8 @@ class HideVariantFixTest {
     String notes = readResource("hidevariant/mini1.dxl");
     assertTrue(HideVariantFix.hideKey(web).contains("web"));
     assertTrue(HideVariantFix.hideKey(notes).contains("notes"));
-    JsonObject a = new JsonObject().put("type", "form").put("name", "$fmMiniSwitcher").put("dxl", web);
+    JsonObject a =
+        new JsonObject().put("type", "form").put("name", "$fmMiniSwitcher").put("dxl", web);
     JsonObject b =
         new JsonObject().put("type", "form").put("name", "$fmMiniSwitcher").put("dxl", notes);
     List<JsonObject> aliased = AliasCollisionFix.prepareBatch(List.of(a, b), Map.of());

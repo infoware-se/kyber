@@ -21,9 +21,11 @@ final class BinaryDesignResource {
   private static final Pattern FILEDATA =
       Pattern.compile(
           "(?is)(<item\\s+name=(['\"])\\$FileData\\2[^>]*>\\s*<rawitemdata[^>]*>)(.*?)(</rawitemdata>)");
+
   /** Designer image resources store bytes in a typed child element, not {@code $FileData}. */
   private static final Pattern IMAGE_BYTES =
       Pattern.compile("(?is)<(png|gif|jpeg|jpg|bitmap)\\b[^>]*>(.*?)</\\1>");
+
   private static final Pattern FILENAMES =
       Pattern.compile("(?is)<item\\s+name=(['\"])\\$FileNames\\1[^>]*>\\s*<text>(.*?)</text>");
 
@@ -34,8 +36,7 @@ final class BinaryDesignResource {
     String lookup = "dbicon".equals(t) ? DesignElementLookup.DBICON_NAME : name.trim();
     String dxl =
         DesignElementLookup.exportDxl(db, t, lookup)
-            .orElseThrow(
-                () -> new KeepExceptionNotFound(t + " not found: " + lookup));
+            .orElseThrow(() -> new KeepExceptionNotFound(t + " not found: " + lookup));
     String b64 = extractFileData(dxl);
     if (b64 == null || b64.isBlank()) {
       throw new KeepExceptionWrongDataRequest(t + " has no binary payload: " + lookup);
@@ -90,8 +91,7 @@ final class BinaryDesignResource {
     DesignCrud.notFoundIfMissing(db, t, lookup);
     String dxl =
         DesignElementLookup.exportDxl(db, t, lookup)
-            .orElseThrow(
-                () -> new KeepExceptionNotFound(t + " not found: " + lookup));
+            .orElseThrow(() -> new KeepExceptionNotFound(t + " not found: " + lookup));
     String updated = replaceFileData(dxl, b64);
     DxlImporter importer = session.getDxlImporter();
     JsonObject one =

@@ -31,8 +31,10 @@ final class WebServices {
 
   /** NotesConstants.DESIGN_FLAG_WEBSERVICE */
   private static final char FLAG_PROVIDER = NotesConstants.DESIGN_FLAG_WEBSERVICE.charAt(0);
+
   /** NotesConstants.DESIGN_FLAGEXT_WEBSERVICELIB */
-  private static final char FLAG_CONSUMER_EXT = NotesConstants.DESIGN_FLAGEXT_WEBSERVICELIB.charAt(0);
+  private static final char FLAG_CONSUMER_EXT =
+      NotesConstants.DESIGN_FLAGEXT_WEBSERVICELIB.charAt(0);
 
   private static final Pattern RAW_ITEM =
       Pattern.compile("(?is)<rawitemdata\\b[^>]*>(.*?)</rawitemdata>");

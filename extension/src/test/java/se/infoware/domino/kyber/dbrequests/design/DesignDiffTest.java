@@ -14,9 +14,11 @@ class DesignDiffTest {
   @Test
   void identicalAfterNormalize() {
     String left =
-        "<form name='A' noteid='1' unid='U1' comment='Hi'><field name='S' type='text' kind='editable'/></form>";
+        "<form name='A' noteid='1' unid='U1' comment='Hi'><field name='S' type='text'"
+            + " kind='editable'/></form>";
     String right =
-        "<form name='A' noteid='2' unid='U2' comment='Hi'><field name='S' type='text' kind='editable'/></form>";
+        "<form name='A' noteid='2' unid='U2' comment='Hi'><field name='S' type='text'"
+            + " kind='editable'/></form>";
     JsonObject out =
         DesignDiff.compare(
             new DesignDiff.Side("form", "A", left, "note"),
@@ -30,7 +32,8 @@ class DesignDiffTest {
     String left =
         "<form name='A' comment='Old'><field name='S' type='text' kind='editable'/></form>";
     String right =
-        "<form name='A' comment='New'><field name='S' type='text' kind='editable'/><field name='T' type='text' kind='editable'/></form>";
+        "<form name='A' comment='New'><field name='S' type='text' kind='editable'/><field name='T'"
+            + " type='text' kind='editable'/></form>";
     JsonObject out =
         DesignDiff.compare(
             new DesignDiff.Side("form", "A", left, "note"),
@@ -78,7 +81,8 @@ class DesignDiffTest {
   void normalizeStripsVolatileAttrs() {
     String n =
         DesignDiff.normalizeForDiff(
-            "<form name='A' noteid='1' unid='UU'><item name='$DesignerBuild'><text>x</text></item></form>");
+            "<form name='A' noteid='1' unid='UU'><item"
+                + " name='$DesignerBuild'><text>x</text></item></form>");
     assertFalse(n.contains("noteid"));
     assertFalse(n.contains("unid"));
     assertFalse(n.contains("DesignerBuild"));
@@ -111,9 +115,11 @@ class DesignDiffTest {
   @Test
   void normalizeRemapsPardefIdsAndCompositeCounters() {
     String left =
-        "<form><compositedata afterparcount='7' prevtype='1'/><pardef id='4'/><par def='4'>X</par></form>";
+        "<form><compositedata afterparcount='7' prevtype='1'/><pardef id='4'/><par"
+            + " def='4'>X</par></form>";
     String right =
-        "<form><compositedata afterparcount='6' prevtype='9'/><pardef id='9'/><par def='9'>X</par></form>";
+        "<form><compositedata afterparcount='6' prevtype='9'/><pardef id='9'/><par"
+            + " def='9'>X</par></form>";
     assertEquals(DesignDiff.normalizeForDiff(left), DesignDiff.normalizeForDiff(right));
   }
 
@@ -217,10 +223,8 @@ class DesignDiffTest {
 
   @Test
   void normalizeMapsComputedForDisplayToWhenComposed() {
-    String display =
-        "<field name='ValueD3' kind='computedfordisplay' type='password'/>";
-    String composed =
-        "<field name='ValueD3' kind='computedwhencomposed' type='password'/>";
+    String display = "<field name='ValueD3' kind='computedfordisplay' type='password'/>";
+    String composed = "<field name='ValueD3' kind='computedwhencomposed' type='password'/>";
     assertEquals(DesignDiff.normalizeForDiff(display), DesignDiff.normalizeForDiff(composed));
   }
 
@@ -229,8 +233,7 @@ class DesignDiffTest {
     String with =
         "<agent name='(Unlock Document)' formulatype='modifydocs' unrestrictedoperations='true'"
             + " hide='v3'><trigger type='actionsmenu'/></agent>";
-    String without =
-        "<agent name='(Unlock Document)'><trigger type='actionsmenu'/></agent>";
+    String without = "<agent name='(Unlock Document)'><trigger type='actionsmenu'/></agent>";
     assertEquals(DesignDiff.normalizeForDiff(with), DesignDiff.normalizeForDiff(without));
   }
 
@@ -253,8 +256,7 @@ class DesignDiffTest {
         "<agent name='(ViewReportLS)' hide='web'><trigger type='agentlist'/></agent>";
     assertEquals(DesignDiff.normalizeForDiff(agentSrc), DesignDiff.normalizeForDiff(agentAfter));
     // Forms keep mobile — hide client variants must stay distinct.
-    String formMobile =
-        "<form name='Memo' hide='web mobile'><body/></form>";
+    String formMobile = "<form name='Memo' hide='web mobile'><body/></form>";
     String formWeb = "<form name='Memo' hide='web'><body/></form>";
     assertTrue(
         !DesignDiff.normalizeForDiff(formMobile).equals(DesignDiff.normalizeForDiff(formWeb)));
@@ -263,17 +265,20 @@ class DesignDiffTest {
   @Test
   void normalizeStripsClientOnSelectAndOnBlurJavascript() {
     String with =
-        "<field name='CurrentFolders'><code event='onSelect' for='web'><javascript>w();</javascript></code>"
-            + "<code event='onSelect' for='client'><javascript>c();</javascript></code></field>";
+        "<field name='CurrentFolders'><code event='onSelect'"
+            + " for='web'><javascript>w();</javascript></code><code event='onSelect'"
+            + " for='client'><javascript>c();</javascript></code></field>";
     String without =
-        "<field name='CurrentFolders'><code event='onSelect' for='web'><javascript>w();</javascript></code></field>";
+        "<field name='CurrentFolders'><code event='onSelect'"
+            + " for='web'><javascript>w();</javascript></code></field>";
     assertEquals(DesignDiff.normalizeForDiff(with), DesignDiff.normalizeForDiff(without));
     String blurWith =
         "<action title='X'><code event='onBlur' for='client'><javascript>//x</javascript></code>"
             + "<code event='onClick' for='client'><javascript>y()</javascript></code>"
             + "<code event='onClick' for='web'><javascript>w()</javascript></code></action>";
     String blurWithout =
-        "<action title='X'><code event='onClick' for='web'><javascript>w()</javascript></code></action>";
+        "<action title='X'><code event='onClick'"
+            + " for='web'><javascript>w()</javascript></code></action>";
     assertEquals(DesignDiff.normalizeForDiff(blurWith), DesignDiff.normalizeForDiff(blurWithout));
   }
 
@@ -283,19 +288,18 @@ class DesignDiffTest {
         "<par><run/><compositedata/><run html='true'>x</run>"
             + "<urllink href='' htmlid='MFALink' showborder='false'>y</urllink></par>";
     String without =
-        "<par><run/><run html='true'>x</run>"
-            + "<urllink showborder='false'>y</urllink></par>";
+        "<par><run/><run html='true'>x</run>" + "<urllink showborder='false'>y</urllink></par>";
     assertEquals(DesignDiff.normalizeForDiff(with), DesignDiff.normalizeForDiff(without));
   }
 
   @Test
   void normalizeStripsEmptyAndTrivialUnidHidewhen() {
-    String empty =
-        "<pardef id='1'><code event='hidewhen'><formula></formula></code></pardef>";
+    String empty = "<pardef id='1'><code event='hidewhen'><formula></formula></code></pardef>";
     String filled =
         "<pardef id='1'><code event='hidewhen'><formula>UNID=\"\"</formula></code></pardef>";
     String remUnid =
-        "<pardef id='1'><code event='hidewhen'><formula>REM {DNT Begin}; UNID=\"\"</formula></code></pardef>";
+        "<pardef id='1'><code event='hidewhen'><formula>REM {DNT Begin};"
+            + " UNID=\"\"</formula></code></pardef>";
     String bare = "<pardef id='1'></pardef>";
     // After hidewhen strip the pardef is empty and collapses away (same as bare).
     assertEquals("", DesignDiff.normalizeForDiff(empty));
@@ -353,10 +357,12 @@ class DesignDiffTest {
   @Test
   void normalizeDropsNonRoundtrippableWebJavaInJavascript() {
     String with =
-        "<form><code event='jsheader' for='web'><javascript>var ok=1</javascript></code>"
-            + "<button>Check Syntax<code event='onClick' for='web'><javascript>"
-            + "import java.util.*;\nSession s = getSession();\n</javascript></code>"
-            + "<code event='options'><lotusscript>Option Declare</lotusscript></code></button></form>";
+        "<form><code event='jsheader' for='web'><javascript>var"
+            + " ok=1</javascript></code><button>Check Syntax<code event='onClick'"
+            + " for='web'><javascript>import java.util.*;\n"
+            + "Session s = getSession();\n"
+            + "</javascript></code><code event='options'><lotusscript>Option"
+            + " Declare</lotusscript></code></button></form>";
     String without =
         "<form><code event='jsheader' for='web'><javascript>var ok=1</javascript></code>"
             + "<button>Check Syntax<code event='options'><lotusscript>Option Declare</lotusscript>"
@@ -377,10 +383,12 @@ class DesignDiffTest {
 
   @Test
   void normalizeCollapsesEmptyPardefBeforeRemap() {
-    String src = "<form><body><richtext><par>A</par><pardef id='1' leftmargin='1in'/>"
-        + "<par def='1'>B</par></richtext></body></form>";
-    String tgt = "<form><body><richtext><pardef id='1'/><par def='1'>A</par>"
-        + "<pardef id='2' leftmargin='1in'/><par def='2'>B</par></richtext></body></form>";
+    String src =
+        "<form><body><richtext><par>A</par><pardef id='1' leftmargin='1in'/>"
+            + "<par def='1'>B</par></richtext></body></form>";
+    String tgt =
+        "<form><body><richtext><pardef id='1'/><par def='1'>A</par>"
+            + "<pardef id='2' leftmargin='1in'/><par def='2'>B</par></richtext></body></form>";
     assertEquals(DesignDiff.normalizeForDiff(src), DesignDiff.normalizeForDiff(tgt));
   }
 
@@ -388,8 +396,7 @@ class DesignDiffTest {
   void normalizeCollapsesEmptyOpenCloseToSelfClose() {
     String openClose =
         "<form><actionbar><actionbarstyle height='5.1670ex'></actionbarstyle></actionbar></form>";
-    String selfClose =
-        "<form><actionbar><actionbarstyle height='5.1670ex'/></actionbar></form>";
+    String selfClose = "<form><actionbar><actionbarstyle height='5.1670ex'/></actionbar></form>";
     assertEquals(DesignDiff.normalizeForDiff(openClose), DesignDiff.normalizeForDiff(selfClose));
   }
 
@@ -482,7 +489,8 @@ class DesignDiffTest {
         "<xpagesresource name='.classpath'><item name='$FileSize'><number>99</number></item>"
             + "<item name='$FILE'><file name='.classpath'>AAA</file></item></xpagesresource>";
     String noFileMeta = "<xpagesresource name='.classpath'/>";
-    assertEquals(DesignDiff.normalizeForDiff(withFileMeta), DesignDiff.normalizeForDiff(noFileMeta));
+    assertEquals(
+        DesignDiff.normalizeForDiff(withFileMeta), DesignDiff.normalizeForDiff(noFileMeta));
 
     String wsA =
         "<webserviceconsumer name='C'><item name='$FILE'><file name='c.jar'>"
@@ -495,27 +503,28 @@ class DesignDiffTest {
     assertEquals(DesignDiff.normalizeForDiff(wsA), DesignDiff.normalizeForDiff(wsB));
 
     String providerA =
-        "<note class='filter'><item name='$AssistVersion'><datetime>20261221T100117,34+01</datetime>"
-            + "</item><item name='$AssistAction'><rawitemdata>QQ==</rawitemdata></item></note>";
+        "<note class='filter'><item"
+            + " name='$AssistVersion'><datetime>20261221T100117,34+01</datetime></item><item"
+            + " name='$AssistAction'><rawitemdata>QQ==</rawitemdata></item></note>";
     String providerB =
-        "<note class='filter'><item name='$AssistVersion'><datetime>20261221T100616,89+01</datetime>"
-            + "</item><item name='$AssistAction'><rawitemdata>QQ==</rawitemdata></item></note>";
+        "<note class='filter'><item"
+            + " name='$AssistVersion'><datetime>20261221T100616,89+01</datetime></item><item"
+            + " name='$AssistAction'><rawitemdata>QQ==</rawitemdata></item></note>";
     assertEquals(DesignDiff.normalizeForDiff(providerA), DesignDiff.normalizeForDiff(providerB));
-    assertFalse(DesignDiff.normalizeVolatile(providerA).equals(DesignDiff.normalizeVolatile(providerB)));
+    assertFalse(
+        DesignDiff.normalizeVolatile(providerA).equals(DesignDiff.normalizeVolatile(providerB)));
   }
 
   @Test
   void normalizeStripsColumnHideDetailRowsDefaultFalse() {
-    String with =
-        "<view name='V'><column hidedetailrows='false' itemname='A'/></view>";
+    String with = "<view name='V'><column hidedetailrows='false' itemname='A'/></view>";
     String without = "<view name='V'><column itemname='A'/></view>";
     assertEquals(DesignDiff.normalizeForDiff(with), DesignDiff.normalizeForDiff(without));
   }
 
   @Test
   void normalizeStripsTableWidthtypeFitmargins() {
-    String with =
-        "<table refwidth='6in' widthtype='fitmargins'><tablerow/></table>";
+    String with = "<table refwidth='6in' widthtype='fitmargins'><tablerow/></table>";
     String without = "<table refwidth='6in'><tablerow/></table>";
     assertEquals(DesignDiff.normalizeForDiff(with), DesignDiff.normalizeForDiff(without));
   }
@@ -532,16 +541,17 @@ class DesignDiffTest {
 
   @Test
   void normalizeStripsConflictActionAndWebOnClick() {
-    String withConflict =
-        "<page conflictaction='mergenoconflicts' name='R'>x</page>";
+    String withConflict = "<page conflictaction='mergenoconflicts' name='R'>x</page>";
     String noConflict = "<page name='R'>x</page>";
-    assertEquals(DesignDiff.normalizeForDiff(withConflict), DesignDiff.normalizeForDiff(noConflict));
+    assertEquals(
+        DesignDiff.normalizeForDiff(withConflict), DesignDiff.normalizeForDiff(noConflict));
 
     String withWebClick =
         "<button><code event='onClick' for='web'><javascript>launchForm('x');"
             + "</javascript></code><font name='Arial'/>View</button>";
     String noWebClick = "<button><font name='Arial'/>View</button>";
-    assertEquals(DesignDiff.normalizeForDiff(withWebClick), DesignDiff.normalizeForDiff(noWebClick));
+    assertEquals(
+        DesignDiff.normalizeForDiff(withWebClick), DesignDiff.normalizeForDiff(noWebClick));
   }
 
   @Test
@@ -640,8 +650,7 @@ class DesignDiffTest {
     String jarMany =
         "<agent name='MsgExt'><javaresource name='a.jar'>AAAA</javaresource>"
             + "<javaresource name='b.jar'>BBBB</javaresource><javaresource/></agent>";
-    String jarOne =
-        "<agent name='MsgExt'><javaresource name='c.jar'>CCCC</javaresource></agent>";
+    String jarOne = "<agent name='MsgExt'><javaresource name='c.jar'>CCCC</javaresource></agent>";
     assertEquals(DesignDiff.normalizeForDiff(jarMany), DesignDiff.normalizeForDiff(jarOne));
 
     String withCols =
@@ -680,17 +689,16 @@ class DesignDiffTest {
 
   @Test
   void volatileModeKeepsFlagsAndReadersDifferences() {
-    String withFlags =
-        "<view name='V'><item name='$Flags'><text>~C4gP</text></item></view>";
-    String noProhibit =
-        "<view name='V'><item name='$Flags'><text>~C4g</text></item></view>";
+    String withFlags = "<view name='V'><item name='$Flags'><text>~C4gP</text></item></view>";
+    String noProhibit = "<view name='V'><item name='$Flags'><text>~C4g</text></item></view>";
     // Round-trip strip collapses both; public /diff must not.
     assertEquals(DesignDiff.normalizeForDiff(withFlags), DesignDiff.normalizeForDiff(noProhibit));
     assertNotEquals(
         DesignDiff.normalizeVolatile(withFlags), DesignDiff.normalizeVolatile(noProhibit));
 
     String withReaders =
-        "<view name='V'><item name='$Readers'><text>[Admin]</text></item><column itemname='a'/></view>";
+        "<view name='V'><item name='$Readers'><text>[Admin]</text></item><column"
+            + " itemname='a'/></view>";
     String noReaders = "<view name='V'><column itemname='a'/></view>";
     assertEquals(DesignDiff.normalizeForDiff(withReaders), DesignDiff.normalizeForDiff(noReaders));
     assertNotEquals(
@@ -714,8 +722,7 @@ class DesignDiffTest {
     String withFont =
         "<form name='UltraliteStylesheet' language='ar'><par def='1'>"
             + "<run readingorder='righttoleft'><font name='Courier New'/>}</run></par></form>";
-    assertTrue(
-        !DesignDiff.normalizeForDiff(src).equals(DesignDiff.normalizeForDiff(withFont)));
+    assertTrue(!DesignDiff.normalizeForDiff(src).equals(DesignDiff.normalizeForDiff(withFont)));
   }
 
   @Test

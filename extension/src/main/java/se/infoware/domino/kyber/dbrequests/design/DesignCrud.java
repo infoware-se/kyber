@@ -70,14 +70,14 @@ final class DesignCrud {
    *
    * @param dxlRoots DXL root local names accepted for body validation / withName
    */
-  static void createNamed(
-      DbRequestParameters<JsonObject> request, String type, String... dxlRoots) throws Exception {
+  static void createNamed(DbRequestParameters<JsonObject> request, String type, String... dxlRoots)
+      throws Exception {
     writeNamed(request, type, DxlDesignPatch.Mode.CREATE, true, dxlRoots);
   }
 
   /** Named-type update (PUT /{name}). DXL body required; path name must match. */
-  static void updateNamed(
-      DbRequestParameters<JsonObject> request, String type, String... dxlRoots) throws Exception {
+  static void updateNamed(DbRequestParameters<JsonObject> request, String type, String... dxlRoots)
+      throws Exception {
     writeNamed(request, type, DxlDesignPatch.Mode.REPLACE, false, dxlRoots);
   }
 
@@ -139,8 +139,7 @@ final class DesignCrud {
     if (mode == DxlDesignPatch.Mode.CREATE) {
       conflictIfExists(db, t, name);
     } else if (mode == DxlDesignPatch.Mode.REPLACE) {
-      String lookupName =
-          nameParam != null && !nameParam.isBlank() ? nameParam.trim() : name;
+      String lookupName = nameParam != null && !nameParam.isBlank() ? nameParam.trim() : name;
       notFoundIfMissing(db, t, lookupName);
       name = lookupName;
     }
@@ -157,8 +156,7 @@ final class DesignCrud {
     DxlImporter importer = request.session().getDxlImporter();
     JsonObject imported =
         DesignElementImport.importOne(importer, db, t, dxl, request.session(), importMode);
-    String exported =
-        DesignElementLookup.exportDxl(db, t, name, dxl).orElse(dxl);
+    String exported = DesignElementLookup.exportDxl(db, t, name, dxl).orElse(dxl);
 
     JsonObject out =
         new JsonObject()
@@ -190,19 +188,13 @@ final class DesignCrud {
 
   /** Kinded create (agent / scriptlibrary / javasource). */
   static void createKinded(
-      DbRequestParameters<JsonObject> request,
-      String type,
-      KindAdapter kinds,
-      String... dxlRoots)
+      DbRequestParameters<JsonObject> request, String type, KindAdapter kinds, String... dxlRoots)
       throws Exception {
     writeKinded(request, type, kinds, DxlDesignPatch.Mode.CREATE, true, dxlRoots);
   }
 
   static void updateKinded(
-      DbRequestParameters<JsonObject> request,
-      String type,
-      KindAdapter kinds,
-      String... dxlRoots)
+      DbRequestParameters<JsonObject> request, String type, KindAdapter kinds, String... dxlRoots)
       throws Exception {
     writeKinded(request, type, kinds, DxlDesignPatch.Mode.REPLACE, false, dxlRoots);
   }
@@ -229,8 +221,7 @@ final class DesignCrud {
         throw new KeepExceptionWrongDataRequest("dxl body is required");
       }
       if (kindParam == null || kindParam.isBlank()) {
-        throw new KeepExceptionWrongDataRequest(
-            "kind is required when dxl body is empty");
+        throw new KeepExceptionWrongDataRequest("kind is required when dxl body is empty");
       }
       if (nameParam == null || nameParam.isBlank()) {
         throw new KeepExceptionWrongDataRequest("name is required when dxl body is empty");
@@ -342,10 +333,7 @@ final class DesignCrud {
       String defaultType = "dbicon".equals(t) ? "dbicon" : t;
       JsonObject starter =
           DesignDefaults.resolveOne(
-              request.session(),
-              defaultType,
-              null,
-              request.incoming.getString("template"));
+              request.session(), defaultType, null, request.incoming.getString("template"));
       dxl = starter.getString("dxl", "");
       source = "default";
       if ("dbicon".equals(t)) {
@@ -378,8 +366,7 @@ final class DesignCrud {
 
     DxlImporter importer = request.session().getDxlImporter();
     JsonObject imported =
-        DesignElementImport.importOne(
-            importer, db, importType, dxl, request.session(), importMode);
+        DesignElementImport.importOne(importer, db, importType, dxl, request.session(), importMode);
     String exported = DesignElementLookup.exportDxl(db, t, existsName).orElse(dxl);
 
     JsonObject out =
@@ -397,13 +384,7 @@ final class DesignCrud {
     DesignPayload.enrich(out, exported);
     KyberLog.info(
         LOG,
-        opLabel(mode)
-            + " singleton type="
-            + t
-            + " source="
-            + source
-            + " nsf="
-            + KyberLog.nsf(db));
+        opLabel(mode) + " singleton type=" + t + " source=" + source + " nsf=" + KyberLog.nsf(db));
     request.emit(out);
   }
 

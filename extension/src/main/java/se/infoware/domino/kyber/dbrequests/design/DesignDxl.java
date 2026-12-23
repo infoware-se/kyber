@@ -117,9 +117,7 @@ final class DesignDxl {
     throw new KeepExceptionWrongDataRequest("ACL entry LocalDomainServers cannot be removed");
   }
 
-  /**
-   * Like {@link #requireRootOnly} but accepts several roots and returns the matched local name.
-   */
+  /** Like {@link #requireRootOnly} but accepts several roots and returns the matched local name. */
   static String requireRootOnlyReturningLocalName(String dxl, String... expectedRoots)
       throws KeepExceptionWrongDataRequest {
     Element root = parseAndRequireRoot(dxl, expectedRoots);
@@ -217,9 +215,9 @@ final class DesignDxl {
   }
 
   /**
-   * Template ACL exports sometimes omit {@code -Default-} / {@code LocalDomainServers}. Inject
-   * them so a full ACL replace is not rejected as a protected-entry removal. Typed ACL PUT still
-   * calls {@link #requireProtectedAclEntries} on the caller payload as-is.
+   * Template ACL exports sometimes omit {@code -Default-} / {@code LocalDomainServers}. Inject them
+   * so a full ACL replace is not rejected as a protected-entry removal. Typed ACL PUT still calls
+   * {@link #requireProtectedAclEntries} on the caller payload as-is.
    */
   static String ensureProtectedAclEntries(String dxl) throws KeepExceptionWrongDataRequest {
     Element root = parseAndRequireRoot(dxl, "acl");
@@ -359,8 +357,8 @@ final class DesignDxl {
   }
 
   /**
-   * Domino's DXL importer ignores a bare {@code <acl>} root. HCL wraps element fragments in
-   * {@code <database>} before import; ACL replace needs the same wrapper.
+   * Domino's DXL importer ignores a bare {@code <acl>} root. HCL wraps element fragments in {@code
+   * <database>} before import; ACL replace needs the same wrapper.
    */
   static String wrapAclForImport(String dxl) {
     if (dxl == null || dxl.isBlank()) {
@@ -596,8 +594,7 @@ final class DesignDxl {
     if (dxl == null || dxl.isBlank() || itemName == null) {
       return false;
     }
-    return Pattern.compile(
-            "(?is)<item\\s+name=(['\"])" + Pattern.quote(itemName) + "\\1\\b")
+    return Pattern.compile("(?is)<item\\s+name=(['\"])" + Pattern.quote(itemName) + "\\1\\b")
         .matcher(dxl)
         .find();
   }
@@ -706,9 +703,7 @@ final class DesignDxl {
         Arrays.stream(expectedRoots).anyMatch(r -> r != null && r.equalsIgnoreCase(localName));
     if (!ok) {
       String expected =
-          Arrays.stream(expectedRoots)
-              .map(r -> "<" + r + ">")
-              .collect(Collectors.joining(" or "));
+          Arrays.stream(expectedRoots).map(r -> "<" + r + ">").collect(Collectors.joining(" or "));
       throw new KeepExceptionWrongDataRequest(
           "DXL root element must be " + expected + ", got <" + localName + ">");
     }

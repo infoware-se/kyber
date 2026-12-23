@@ -14,9 +14,11 @@ import java.util.Set;
  */
 final class DesignBulkTypes {
 
-  /** Relative repo directory for named types; empty means root file {@code <type>.dxl}.
-   * Scripts now prefer DXL {@code <!DOCTYPE>} name as folder ({@code form/}, {@code
-   * imageresource/}); this map remains a fallback / documentation for API types. */
+  /**
+   * Relative repo directory for named types; empty means root file {@code <type>.dxl}. Scripts now
+   * prefer DXL {@code <!DOCTYPE>} name as folder ({@code form/}, {@code imageresource/}); this map
+   * remains a fallback / documentation for API types.
+   */
   static final Map<String, String> REPO_DIR;
 
   private static final Map<String, Integer> IMPORT_ORDER;

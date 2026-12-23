@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Pre-release gate for Kyber: versions, clean defaults tree, unit/package, Extended smoke.
+  Pre-release gate for Kyber: versions, Java format, clean defaults tree, unit/package, Extended smoke.
 
 .DESCRIPTION
   Kyber product quality only (/api/kyber-v1). Does not call Aldhani (MCP) or Yavin (deploy).
@@ -44,6 +44,9 @@ if ($untrackedDefaults.Count -gt 0) {
 
 & (Join-Path $PSScriptRoot "check-version-sync.ps1")
 if ($LASTEXITCODE -ne 0) { throw "check-version-sync.ps1 failed" }
+
+& (Join-Path $PSScriptRoot "check-java-format.ps1")
+if ($LASTEXITCODE -ne 0) { throw "check-java-format.ps1 failed" }
 
 $pomLine = Select-String -Path (Join-Path $RepoRoot "extension\pom.xml") -Pattern '<version>([^<]+)</version>' |
   Select-Object -First 1

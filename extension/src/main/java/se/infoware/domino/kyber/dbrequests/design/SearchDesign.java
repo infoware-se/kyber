@@ -24,10 +24,6 @@ public class SearchDesign extends KyberRequest {
     }
     request.emit(
         DesignResolve.search(
-            request.db(),
-            in.getString("q"),
-            in.getString("types"),
-            in.getString("match"),
-            limit));
+            request.db(), in.getString("q"), in.getString("types"), in.getString("match"), limit));
   }
 }

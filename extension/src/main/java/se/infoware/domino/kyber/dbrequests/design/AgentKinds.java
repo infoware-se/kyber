@@ -18,9 +18,9 @@ import org.xml.sax.InputSource;
 /**
  * Agent language/action kinds: LotusScript, Formula, Simple action, Java, Imported Java.
  *
- * <p>Imported Java is Designer {@code <javaproject imported='true'>} (class/jar files, not
- * editable source). Formula agents commonly use {@code <simpleaction action='runformula'>};
- * plain simple actions use other {@code simpleaction} values without formula.
+ * <p>Imported Java is Designer {@code <javaproject imported='true'>} (class/jar files, not editable
+ * source). Formula agents commonly use {@code <simpleaction action='runformula'>}; plain simple
+ * actions use other {@code simpleaction} values without formula.
  */
 final class AgentKinds {
 
@@ -152,8 +152,7 @@ final class AgentKinds {
       factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
       factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
       factory.setExpandEntityReferences(false);
-      Document doc =
-          factory.newDocumentBuilder().parse(new InputSource(new StringReader(dxl)));
+      Document doc = factory.newDocumentBuilder().parse(new InputSource(new StringReader(dxl)));
       Element root = doc.getDocumentElement();
       if (root == null) {
         throw new KeepExceptionWrongDataRequest("invalid design DXL: missing root element");

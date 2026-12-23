@@ -15,9 +15,9 @@ import java.io.IOException;
  * {@code kyber.nsf} — not injected here.
  *
  * <p>Every import removes the DXL {@code replicaid} attribute before Domino reads the payload, so
- * the target NSF keeps its own replica id. Design import does not replace database properties.
- * Data documents in a payload are ignored. ACL import replaces only the ACL, and keeps
- * {@code -Default-} and {@code LocalDomainServers}.
+ * the target NSF keeps its own replica id. Design import does not replace database properties. Data
+ * documents in a payload are ignored. ACL import replaces only the ACL, and keeps {@code -Default-}
+ * and {@code LocalDomainServers}.
  */
 final class DxlDesignPatch {
 
@@ -51,16 +51,14 @@ final class DxlDesignPatch {
     return importer.getResultLog();
   }
 
-  /**
-   * Import DXL that may carry database-level properties (e.g. root {@code <database>}).
-   */
+  /** Import DXL that may carry database-level properties (e.g. root {@code <database>}). */
   static String importWithDbProperties(DxlImporter importer, String dxl, Database db)
       throws IOException {
     return importWithDbProperties(importer, dxl, db, Mode.UPSERT);
   }
 
-  static String importWithDbProperties(
-      DxlImporter importer, String dxl, Database db, Mode mode) throws IOException {
+  static String importWithDbProperties(DxlImporter importer, String dxl, Database db, Mode mode)
+      throws IOException {
     configureCommon(importer, designOption(mode));
     importer.setReplaceDbProperties(true);
     importer.importDxl(DesignDxl.withoutReplicaId(dxl), db);
@@ -68,7 +66,8 @@ final class DxlDesignPatch {
   }
 
   /** Updates database launch settings. Design notes, documents, and the ACL stay as they are. */
-  static String importLaunchSettings(DxlImporter importer, String dxl, Database db) throws IOException {
+  static String importLaunchSettings(DxlImporter importer, String dxl, Database db)
+      throws IOException {
     importer.setExitOnFirstFatalError(false);
     importer.setDesignImportOption(DXLImportOption.IGNORE);
     importer.setDocumentsImportOption(DXLImportOption.IGNORE);

@@ -7,8 +7,8 @@ import com.hcl.domino.security.AclLevel;
 import io.vertx.core.json.JsonObject;
 
 /**
- * PUT /upsert?nsfPath=&type= — create-or-replace one design note from DXL on an existing NSF.
- * Body is raw DXL ({@code text/xml}) or JSON {@code {type?, name?, dxl}}.
+ * PUT /upsert?nsfPath=&type= — create-or-replace one design note from DXL on an existing NSF. Body
+ * is raw DXL ({@code text/xml}) or JSON {@code {type?, name?, dxl}}.
  */
 @MinimumAcl(AclLevel.DESIGNER)
 public class UpsertDesign extends KyberRequest {

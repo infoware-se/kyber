@@ -12,16 +12,15 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * Locks in that every OpenAPI {@code operationId} maps to a KEEP database request class with
- * {@link MinimumAcl}. KEEP resolves {@code operationId} to the simple class name by uppercasing
- * the first character (e.g. {@code getForm} → {@code GetForm}) under
- * {@code se.infoware.domino.kyber.dbrequests.design}, the same name used for optional
- * {@code handlers.design} entrypoints.
+ * Locks in that every OpenAPI {@code operationId} maps to a KEEP database request class with {@link
+ * MinimumAcl}. KEEP resolves {@code operationId} to the simple class name by uppercasing the first
+ * character (e.g. {@code getForm} → {@code GetForm}) under {@code
+ * se.infoware.domino.kyber.dbrequests.design}, the same name used for optional {@code
+ * handlers.design} entrypoints.
  */
 class OpenApiMinimumAclTest {
 
-  private static final String DBREQUESTS_DESIGN =
-      "se.infoware.domino.kyber.dbrequests.design";
+  private static final String DBREQUESTS_DESIGN = "se.infoware.domino.kyber.dbrequests.design";
 
   private static final List<String> HTTP_METHODS =
       List.of("get", "put", "post", "delete", "patch", "head", "options", "trace");

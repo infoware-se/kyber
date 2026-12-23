@@ -17,12 +17,12 @@ final class DesignStructure {
 
   private static final Pattern FIELD =
       Pattern.compile("(?is)<field\\b([^>]*?)(?:/>|>(?:(?!</field>).)*?</field>)");
-  private static final Pattern COLUMN =
-      Pattern.compile("(?is)<column\\b([^>]*)>(.*?)</column>");
+  private static final Pattern COLUMN = Pattern.compile("(?is)<column\\b([^>]*)>(.*?)</column>");
   private static final Pattern COLUMN_HEADER_TITLE =
       Pattern.compile("(?is)<columnheader\\b[^>]*\\btitle=(['\"])(.*?)\\1");
   private static final Pattern FORMULA_VALUE =
-      Pattern.compile("(?is)<code\\b[^>]*\\bevent=(['\"])value\\1[^>]*>\\s*<formula>(.*?)</formula>");
+      Pattern.compile(
+          "(?is)<code\\b[^>]*\\bevent=(['\"])value\\1[^>]*>\\s*<formula>(.*?)</formula>");
 
   private DesignStructure() {}
 
@@ -125,10 +125,8 @@ final class DesignStructure {
 
   private static String requireDxl(Database db, String type, String name) throws Exception {
     return DesignElementLookup.exportDxl(db, type, name)
-        .orElseThrow(
-            () ->
-                new KeepExceptionNotFound(
-                    DesignElementLookup.typeLabel(type) + " not found: " + name));
+        .orElseThrow(() ->
+            new KeepExceptionNotFound(DesignElementLookup.typeLabel(type) + " not found: " + name));
   }
 
   private static String requireName(String name) throws KeepExceptionWrongDataRequest {

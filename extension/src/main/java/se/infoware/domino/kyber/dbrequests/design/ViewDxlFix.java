@@ -17,20 +17,18 @@ import se.infoware.domino.kyber.KyberLog;
  * View/folder DXL repairs for round-trip.
  *
  * <p>{@code view_readers} (pre-import): Domino exports {@code $Readers} with ACL role names from
- * the source database. Import into a fresh NSF that lacks those roles often leaves the view
- * missing or unreachable ({@code getView} empty / Domino {@code 0x1}). Strip reader items when a
- * referenced role is absent on the target ACL; keep them when every bracketed role already exists
- * (ACL is imported first on a full round-trip). Strips are logged via {@link KyberLog}.
+ * the source database. Import into a fresh NSF that lacks those roles often leaves the view missing
+ * or unreachable ({@code getView} empty / Domino {@code 0x1}). Strip reader items when a referenced
+ * role is absent on the target ACL; keep them when every bracketed role already exists (ACL is
+ * imported first on a full round-trip). Strips are logged via {@link KyberLog}.
  */
 final class ViewDxlFix {
 
   private static final Logger LOG = KyberLog.of(ViewDxlFix.class);
 
   private static final Pattern READERS_ITEM =
-      Pattern.compile(
-          "(?is)<item\\s+name=(['\"])\\$Readers\\1[^>]*>.*?</item\\s*>\\s*");
-  private static final Pattern TEXT_VALUE =
-      Pattern.compile("(?is)<text\\b[^>]*>(.*?)</text>");
+      Pattern.compile("(?is)<item\\s+name=(['\"])\\$Readers\\1[^>]*>.*?</item\\s*>\\s*");
+  private static final Pattern TEXT_VALUE = Pattern.compile("(?is)<text\\b[^>]*>(.*?)</text>");
 
   private ViewDxlFix() {}
 
@@ -120,8 +118,7 @@ final class ViewDxlFix {
       }
     }
     KyberLog.info(
-        LOG,
-        "view_readers strip $Readers missingRoles=[" + String.join(", ", ordered) + "]");
+        LOG, "view_readers strip $Readers missingRoles=[" + String.join(", ", ordered) + "]");
   }
 
   /**

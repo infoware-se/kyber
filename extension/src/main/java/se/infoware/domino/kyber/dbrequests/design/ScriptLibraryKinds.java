@@ -15,9 +15,7 @@ import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
 
-/**
- * Script library language kinds: LotusScript, client JavaScript, Server JS (SSJS), Java.
- */
+/** Script library language kinds: LotusScript, client JavaScript, Server JS (SSJS), Java. */
 final class ScriptLibraryKinds {
 
   static final String LOTUSSCRIPT = "lotusscript";
@@ -118,8 +116,7 @@ final class ScriptLibraryKinds {
       factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
       factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
       factory.setExpandEntityReferences(false);
-      Document doc =
-          factory.newDocumentBuilder().parse(new InputSource(new StringReader(dxl)));
+      Document doc = factory.newDocumentBuilder().parse(new InputSource(new StringReader(dxl)));
       Element root = doc.getDocumentElement();
       if (root == null) {
         throw new KeepExceptionWrongDataRequest("invalid design DXL: missing root element");
@@ -177,10 +174,13 @@ final class ScriptLibraryKinds {
       if (!out.toLowerCase(Locale.ROOT).contains("<!doctype")
           && dxl.toLowerCase(Locale.ROOT).contains("<!doctype")) {
         int xmlEnd = out.indexOf("?>");
-        String doctype =
-            "<!DOCTYPE scriptlibrary SYSTEM 'xmlschemas/domino_14_5_1.dtd'>\n";
+        String doctype = "<!DOCTYPE scriptlibrary SYSTEM 'xmlschemas/domino_14_5_1.dtd'>\n";
         if (xmlEnd >= 0) {
-          out = out.substring(0, xmlEnd + 2) + "\n" + doctype + out.substring(xmlEnd + 2).stripLeading();
+          out =
+              out.substring(0, xmlEnd + 2)
+                  + "\n"
+                  + doctype
+                  + out.substring(xmlEnd + 2).stripLeading();
         } else {
           out = doctype + out;
         }

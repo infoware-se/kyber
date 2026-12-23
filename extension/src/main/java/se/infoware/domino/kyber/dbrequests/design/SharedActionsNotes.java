@@ -12,9 +12,9 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
- * Shared Actions design notes are addressable by {@code $TITLE} (preferred) or {@code
- * $$ScriptName} (often {@code $ACTIONS}). JNX {@code getSharedActions()} only returns {@code
- * findFirst()}; this helper lists and resolves by name.
+ * Shared Actions design notes are addressable by {@code $TITLE} (preferred) or {@code $$ScriptName}
+ * (often {@code $ACTIONS}). JNX {@code getSharedActions()} only returns {@code findFirst()}; this
+ * helper lists and resolves by name.
  */
 final class SharedActionsNotes {
 
@@ -39,18 +39,16 @@ final class SharedActionsNotes {
     }
     String wanted = name.trim().toLowerCase(Locale.ROOT);
     return stream(db)
-        .filter(
-            el -> {
-              String n = nameOf(el);
-              return n != null && n.toLowerCase(Locale.ROOT).equals(wanted);
-            })
+        .filter(el -> {
+          String n = nameOf(el);
+          return n != null && n.toLowerCase(Locale.ROOT).equals(wanted);
+        })
         .findFirst();
   }
 
   static SharedActions require(Database db, String name) throws KeepExceptionNotFound {
     return find(db, name)
-        .orElseThrow(
-            () -> new KeepExceptionNotFound("SharedActions not found: " + name));
+        .orElseThrow(() -> new KeepExceptionNotFound("SharedActions not found: " + name));
   }
 
   /** Design name: {@code $TITLE} first segment, else {@code $$ScriptName}. */

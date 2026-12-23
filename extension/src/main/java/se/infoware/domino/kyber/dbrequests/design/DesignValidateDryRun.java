@@ -63,9 +63,7 @@ final class DesignValidateDryRun {
           if (!DesignElementLookup.exists(target, type, name)) {
             out.errors.add(
                 DesignValidate.errorRow(
-                    i,
-                    element,
-                    DesignBulkTypes.normalize(type) + " not found: " + name));
+                    i, element, DesignBulkTypes.normalize(type) + " not found: " + name));
           }
         } catch (Exception e) {
           String message = e.getMessage() == null ? e.toString() : e.getMessage();
@@ -198,7 +196,11 @@ final class DesignValidateDryRun {
     String dir = slash >= 0 ? path.substring(0, slash + 1) : "";
     String name =
         "kyber_vdry_"
-            + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toLowerCase(Locale.ROOT)
+            + UUID.randomUUID()
+                .toString()
+                .replace("-", "")
+                .substring(0, 12)
+                .toLowerCase(Locale.ROOT)
             + ".nsf";
     String file = dir + name;
     if (where[0] != null && !where[0].isBlank()) {

@@ -42,11 +42,14 @@ class ScriptLibraryDxlFixTest {
   @Test
   void movesLeadingRemWithTheClass() {
     String in =
-        "<scriptlibrary name='Lib'>"
-            + "<code event='declarations'><lotusscript>Dim Flag As Integer\n</lotusscript></code>"
-            + "<code event='Collect'><lotusscript>%REM\n Class ProbeClass\n Description: probe\n%END REM\n"
-            + "Class ProbeClass\nEnd Class\n</lotusscript></code>"
-            + "</scriptlibrary>";
+        "<scriptlibrary name='Lib'><code event='declarations'><lotusscript>Dim Flag As Integer\n"
+            + "</lotusscript></code><code event='Collect'><lotusscript>%REM\n"
+            + " Class ProbeClass\n"
+            + " Description: probe\n"
+            + "%END REM\n"
+            + "Class ProbeClass\n"
+            + "End Class\n"
+            + "</lotusscript></code></scriptlibrary>";
     String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
     String decl = declarations(out);
     assertTrue(decl.contains("%REM"));
@@ -58,10 +61,10 @@ class ScriptLibraryDxlFixTest {
   @Test
   void createsDeclarationsWhenMissing() {
     String in =
-        "<scriptlibrary name='Lib'>"
-            + "<code event='options'><lotusscript>Option Public\n</lotusscript></code>"
-            + "<code event='Collect'><lotusscript>Class ProbeClass\nEnd Class\n</lotusscript></code>"
-            + "</scriptlibrary>";
+        "<scriptlibrary name='Lib'><code event='options'><lotusscript>Option Public\n"
+            + "</lotusscript></code><code event='Collect'><lotusscript>Class ProbeClass\n"
+            + "End Class\n"
+            + "</lotusscript></code></scriptlibrary>";
     String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
     assertTrue(out.contains("event='declarations'"));
     assertTrue(declarations(out).contains("Class ProbeClass"));
@@ -82,7 +85,8 @@ class ScriptLibraryDxlFixTest {
   @Test
   void leavesJavascriptLibraryAlone() {
     String in =
-        "<scriptlibrary name='JsLib'><code event='library'><javascript>function x() {}</javascript></code></scriptlibrary>";
+        "<scriptlibrary name='JsLib'><code event='library'><javascript>function x()"
+            + " {}</javascript></code></scriptlibrary>";
     assertEquals(in, ScriptLibraryDxlFix.prepareIncomingDxl(in));
   }
 
@@ -103,8 +107,7 @@ class ScriptLibraryDxlFixTest {
             + "</scriptlibrary>";
     String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
     assertEquals(
-        "options,declarations,initialize,Helper,weekly_data,snapshot_data,daily_data",
-        events(out));
+        "options,declarations,initialize,Helper,weekly_data,snapshot_data,daily_data", events(out));
   }
 
   @Test
@@ -154,17 +157,22 @@ class ScriptLibraryDxlFixTest {
   @Test
   void storesFormSubsBeforeFunctionsAndKeepsQueryopen() {
     String in =
-        "<form name='ProbeFormLs'>"
-            + "<code event='options'><lotusscript>Option Public\n</lotusscript></code>"
-            + "<code event='declarations'><lotusscript>Dim Flag As Integer\n</lotusscript></code>"
-            + "<code event='queryopen'><lotusscript>Sub Queryopen(Source As Notesuidocument, Mode As Integer, Isnewdoc As Variant, Continue As Variant)\n"
-            + "End Sub\n</lotusscript></code>"
-            + "<code event='weekly_data'><lotusscript>Function weekly_data As String\n"
-            + "  weekly_data = \"w\"\nEnd Function\n</lotusscript></code>"
-            + "<code event='Helper'><lotusscript>Sub Helper\nEnd Sub\n</lotusscript></code>"
-            + "<code event='Collect'><lotusscript>Class ProbeFormClass\n"
-            + "  Public Sub Collect\n  End Sub\nEnd Class\n</lotusscript></code>"
-            + "</form>";
+        "<form name='ProbeFormLs'><code event='options'><lotusscript>Option Public\n"
+            + "</lotusscript></code><code event='declarations'><lotusscript>Dim Flag As Integer\n"
+            + "</lotusscript></code><code event='queryopen'><lotusscript>Sub Queryopen(Source As"
+            + " Notesuidocument, Mode As Integer, Isnewdoc As Variant, Continue As Variant)\n"
+            + "End Sub\n"
+            + "</lotusscript></code><code event='weekly_data'><lotusscript>Function weekly_data As"
+            + " String\n"
+            + "  weekly_data = \"w\"\n"
+            + "End Function\n"
+            + "</lotusscript></code><code event='Helper'><lotusscript>Sub Helper\n"
+            + "End Sub\n"
+            + "</lotusscript></code><code event='Collect'><lotusscript>Class ProbeFormClass\n"
+            + "  Public Sub Collect\n"
+            + "  End Sub\n"
+            + "End Class\n"
+            + "</lotusscript></code></form>";
     String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
     assertTrue(declarations(out).contains("Class ProbeFormClass"));
     assertFalse(out.contains("event='Collect'"));
@@ -174,17 +182,22 @@ class ScriptLibraryDxlFixTest {
   @Test
   void storesViewSubsBeforeFunctionsAndKeepsQueryopendocument() {
     String in =
-        "<view name='ProbeViewLs'>"
-            + "<code event='options'><lotusscript>Option Public\n</lotusscript></code>"
-            + "<code event='declarations'><lotusscript>Dim Flag As Integer\n</lotusscript></code>"
-            + "<code event='queryopendocument'><lotusscript>Sub Queryopendocument(Source As Notesuiview, Continue As Variant)\n"
-            + "End Sub\n</lotusscript></code>"
-            + "<code event='weekly_data'><lotusscript>Function weekly_data As String\n"
-            + "  weekly_data = \"w\"\nEnd Function\n</lotusscript></code>"
-            + "<code event='Helper'><lotusscript>Sub Helper\nEnd Sub\n</lotusscript></code>"
-            + "<code event='Collect'><lotusscript>Class ProbeViewClass\n"
-            + "  Public Sub Collect\n  End Sub\nEnd Class\n</lotusscript></code>"
-            + "</view>";
+        "<view name='ProbeViewLs'><code event='options'><lotusscript>Option Public\n"
+            + "</lotusscript></code><code event='declarations'><lotusscript>Dim Flag As Integer\n"
+            + "</lotusscript></code><code event='queryopendocument'><lotusscript>Sub"
+            + " Queryopendocument(Source As Notesuiview, Continue As Variant)\n"
+            + "End Sub\n"
+            + "</lotusscript></code><code event='weekly_data'><lotusscript>Function weekly_data As"
+            + " String\n"
+            + "  weekly_data = \"w\"\n"
+            + "End Function\n"
+            + "</lotusscript></code><code event='Helper'><lotusscript>Sub Helper\n"
+            + "End Sub\n"
+            + "</lotusscript></code><code event='Collect'><lotusscript>Class ProbeViewClass\n"
+            + "  Public Sub Collect\n"
+            + "  End Sub\n"
+            + "End Class\n"
+            + "</lotusscript></code></view>";
     String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
     assertTrue(declarations(out).contains("Class ProbeViewClass"));
     assertFalse(out.contains("event='Collect'"));
@@ -232,10 +245,10 @@ class ScriptLibraryDxlFixTest {
   @Test
   void createsAgentDeclarationsWhenMissing() {
     String in =
-        "<agent name='ProbeAgentClass'>"
-            + "<code event='options'><lotusscript>Option Public\n</lotusscript></code>"
-            + "<code event='Collect'><lotusscript>Class ProbeAgentClassType\nEnd Class\n</lotusscript></code>"
-            + "</agent>";
+        "<agent name='ProbeAgentClass'><code event='options'><lotusscript>Option Public\n"
+            + "</lotusscript></code><code event='Collect'><lotusscript>Class ProbeAgentClassType\n"
+            + "End Class\n"
+            + "</lotusscript></code></agent>";
     String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
     assertTrue(out.contains("event='declarations'"));
     assertTrue(declarations(out).contains("Class ProbeAgentClassType"));
@@ -246,14 +259,16 @@ class ScriptLibraryDxlFixTest {
   @Test
   void keepsActionClickOnTheActionWhenGlobalsReorder() {
     String in =
-        "<form name='ProbeFormActions'>"
-            + "<code event='options'><lotusscript>Option Public\n</lotusscript></code>"
-            + "<code event='Helper'><lotusscript>Function Helper As String\n"
-            + "  Helper = \"ok\"\nEnd Function\n</lotusscript></code>"
-            + "<code event='weekly_data'><lotusscript>Sub weekly_data\nEnd Sub\n</lotusscript></code>"
-            + "<actionbar><action title='ProbeClick'><code event='click'><lotusscript>Sub Click(Source As Button)\n"
-            + "End Sub\n</lotusscript></code></action></actionbar>"
-            + "</form>";
+        "<form name='ProbeFormActions'><code event='options'><lotusscript>Option Public\n"
+            + "</lotusscript></code><code event='Helper'><lotusscript>Function Helper As String\n"
+            + "  Helper = \"ok\"\n"
+            + "End Function\n"
+            + "</lotusscript></code><code event='weekly_data'><lotusscript>Sub weekly_data\n"
+            + "End Sub\n"
+            + "</lotusscript></code><actionbar><action title='ProbeClick'><code"
+            + " event='click'><lotusscript>Sub Click(Source As Button)\n"
+            + "End Sub\n"
+            + "</lotusscript></code></action></actionbar></form>";
     String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
     assertEquals("options,weekly_data,Helper,click", events(out));
     assertTrue(out.contains("<action title='ProbeClick'><code event='click'>"));
@@ -264,16 +279,21 @@ class ScriptLibraryDxlFixTest {
   @Test
   void storesSharedFieldSubsBeforeFunctionsAndMovesClass() {
     String in =
-        "<sharedfield name='ProbeFieldLs'>"
-            + "<field type='text' name='ProbeFieldLs'>"
-            + "<code event='options'><lotusscript>Option Public\n</lotusscript></code>"
-            + "<code event='Helper'><lotusscript>Function Helper As String\n"
-            + "  Helper = \"ok\"\nEnd Function\n</lotusscript></code>"
-            + "<code event='weekly_data'><lotusscript>Sub weekly_data\nEnd Sub\n</lotusscript></code>"
-            + "<code event='Collect'><lotusscript>Class ProbeFieldClass\n"
-            + "  Public Sub Collect\n  End Sub\nEnd Class\n</lotusscript></code>"
-            + "<code event='onchange'><lotusscript>Sub Onchange(Source As Field)\nEnd Sub\n</lotusscript></code>"
-            + "</field></sharedfield>";
+        "<sharedfield name='ProbeFieldLs'><field type='text' name='ProbeFieldLs'><code"
+            + " event='options'><lotusscript>Option Public\n"
+            + "</lotusscript></code><code event='Helper'><lotusscript>Function Helper As String\n"
+            + "  Helper = \"ok\"\n"
+            + "End Function\n"
+            + "</lotusscript></code><code event='weekly_data'><lotusscript>Sub weekly_data\n"
+            + "End Sub\n"
+            + "</lotusscript></code><code event='Collect'><lotusscript>Class ProbeFieldClass\n"
+            + "  Public Sub Collect\n"
+            + "  End Sub\n"
+            + "End Class\n"
+            + "</lotusscript></code><code event='onchange'><lotusscript>Sub Onchange(Source As"
+            + " Field)\n"
+            + "End Sub\n"
+            + "</lotusscript></code></field></sharedfield>";
     String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
     assertTrue(declarations(out).contains("Class ProbeFieldClass"));
     assertFalse(out.contains("event='Collect'"));
@@ -283,19 +303,22 @@ class ScriptLibraryDxlFixTest {
   @Test
   void storesSharedActionSubsBeforeFunctionsInsideTheAction() {
     String in =
-        "<sharedactions name='$ACTIONS'>"
-            + "<action title='Reply To All'>"
-            + "<code event='options'><lotusscript>Option Declare\n</lotusscript></code>"
-            + "<code event='NameCreateCopyList'><lotusscript>Function NameCreateCopyList As String\n"
-            + "End Function\n</lotusscript></code>"
-            + "<code event='click'><lotusscript>Sub Click(Source As Button)\nEnd Sub\n</lotusscript></code>"
-            + "<code event='Collect'><lotusscript>Class ProbeSaClass\n"
-            + "  Public Sub Collect\n  End Sub\nEnd Class\n</lotusscript></code>"
-            + "</action>"
-            + "<action title='Other'>"
-            + "<code event='declarations'><lotusscript>Dim OtherFlag As Integer\n</lotusscript></code>"
-            + "<code event='click'><lotusscript>Sub Click(Source As Button)\nEnd Sub\n</lotusscript></code>"
-            + "</action></sharedactions>";
+        "<sharedactions name='$ACTIONS'><action title='Reply To All'><code"
+            + " event='options'><lotusscript>Option Declare\n"
+            + "</lotusscript></code><code event='NameCreateCopyList'><lotusscript>Function"
+            + " NameCreateCopyList As String\n"
+            + "End Function\n"
+            + "</lotusscript></code><code event='click'><lotusscript>Sub Click(Source As Button)\n"
+            + "End Sub\n"
+            + "</lotusscript></code><code event='Collect'><lotusscript>Class ProbeSaClass\n"
+            + "  Public Sub Collect\n"
+            + "  End Sub\n"
+            + "End Class\n"
+            + "</lotusscript></code></action><action title='Other'><code"
+            + " event='declarations'><lotusscript>Dim OtherFlag As Integer\n"
+            + "</lotusscript></code><code event='click'><lotusscript>Sub Click(Source As Button)\n"
+            + "End Sub\n"
+            + "</lotusscript></code></action></sharedactions>";
     String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
     assertTrue(out.contains("Class ProbeSaClass"));
     assertFalse(out.contains("event='Collect'"));
@@ -312,12 +335,14 @@ class ScriptLibraryDxlFixTest {
   @Test
   void storesAboutUsingAndNavigatorLayout() {
     String about =
-        "<helpaboutdocument>"
-            + "<body><richtext><par def='1'>About</par></richtext></body>"
-            + "<code event='Helper'><lotusscript>Function Helper As String\nEnd Function\n</lotusscript></code>"
-            + "<code event='weekly_data'><lotusscript>Sub weekly_data\nEnd Sub\n</lotusscript></code>"
-            + "<code event='Collect'><lotusscript>Class ProbeAboutClass\nEnd Class\n</lotusscript></code>"
-            + "</helpaboutdocument>";
+        "<helpaboutdocument><body><richtext><par def='1'>About</par></richtext></body><code"
+            + " event='Helper'><lotusscript>Function Helper As String\n"
+            + "End Function\n"
+            + "</lotusscript></code><code event='weekly_data'><lotusscript>Sub weekly_data\n"
+            + "End Sub\n"
+            + "</lotusscript></code><code event='Collect'><lotusscript>Class ProbeAboutClass\n"
+            + "End Class\n"
+            + "</lotusscript></code></helpaboutdocument>";
     String preparedAbout = ScriptLibraryDxlFix.prepareIncomingDxl(about);
     assertTrue(declarations(preparedAbout).contains("Class ProbeAboutClass"));
     assertFalse(preparedAbout.contains("event='Collect'"));
@@ -325,20 +350,23 @@ class ScriptLibraryDxlFixTest {
     assertTrue(preparedAbout.indexOf("</body>") < preparedAbout.indexOf("event='declarations'"));
 
     String using =
-        "<helpusingdocument>"
-            + "<body><richtext><par def='1'>Using</par></richtext></body>"
-            + "<code event='Collect'><lotusscript>Class ProbeUsingClass\nEnd Class\n</lotusscript></code>"
-            + "</helpusingdocument>";
+        "<helpusingdocument><body><richtext><par def='1'>Using</par></richtext></body><code"
+            + " event='Collect'><lotusscript>Class ProbeUsingClass\n"
+            + "End Class\n"
+            + "</lotusscript></code></helpusingdocument>";
     String preparedUsing = ScriptLibraryDxlFix.prepareIncomingDxl(using);
     assertTrue(declarations(preparedUsing).contains("Class ProbeUsingClass"));
     assertFalse(preparedUsing.contains("event='Collect'"));
 
     String navigator =
-        "<note class='view' name='ProbeNavigator'>"
-            + "<code event='Helper'><lotusscript>Function Helper As String\nEnd Function\n</lotusscript></code>"
-            + "<code event='weekly_data'><lotusscript>Sub weekly_data\nEnd Sub\n</lotusscript></code>"
-            + "<code event='Collect'><lotusscript>Class ProbeNavClass\nEnd Class\n</lotusscript></code>"
-            + "</note>";
+        "<note class='view' name='ProbeNavigator'><code event='Helper'><lotusscript>Function Helper"
+            + " As String\n"
+            + "End Function\n"
+            + "</lotusscript></code><code event='weekly_data'><lotusscript>Sub weekly_data\n"
+            + "End Sub\n"
+            + "</lotusscript></code><code event='Collect'><lotusscript>Class ProbeNavClass\n"
+            + "End Class\n"
+            + "</lotusscript></code></note>";
     String preparedNav = ScriptLibraryDxlFix.prepareIncomingDxl(navigator);
     assertTrue(declarations(preparedNav).contains("Class ProbeNavClass"));
     assertFalse(preparedNav.contains("event='Collect'"));
@@ -367,8 +395,7 @@ class ScriptLibraryDxlFixTest {
   }
 
   private static String events(String dxl) {
-    java.util.regex.Matcher m =
-        java.util.regex.Pattern.compile("event='([^']+)'").matcher(dxl);
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("event='([^']+)'").matcher(dxl);
     StringBuilder out = new StringBuilder();
     while (m.find()) {
       if (out.length() > 0) {

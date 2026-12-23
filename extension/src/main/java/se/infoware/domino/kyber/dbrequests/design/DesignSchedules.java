@@ -10,9 +10,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * NSF-wide agent trigger/schedule inventory without full DXL. Used by {@code GET /schedules}.
- */
+/** NSF-wide agent trigger/schedule inventory without full DXL. Used by {@code GET /schedules}. */
 final class DesignSchedules {
 
   private DesignSchedules() {}

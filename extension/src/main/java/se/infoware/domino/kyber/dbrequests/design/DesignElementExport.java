@@ -37,8 +37,8 @@ final class DesignElementExport {
 
   /**
    * @param skipped when non-null, receives {@code {type, name?, message}} for notes that were not
-   *     written to the returned array. A typed export failure is omitted here when the same name
-   *     is later exported (for example as {@code designnote}).
+   *     written to the returned array. A typed export failure is omitted here when the same name is
+   *     later exported (for example as {@code designnote}).
    */
   static JsonArray exportAll(Database db, JsonArray skipped) throws Exception {
     DxlExporter exporter = DxlExportOptions.create(db);
@@ -124,17 +124,39 @@ final class DesignElementExport {
       // residual export can still pick the note up
     }
 
-    exportNamed(elements, "image", db.getDesign().getImageResources(), exporter, exportedUnids, skipped);
-    exportNamed(elements, "fileresource", db.getDesign().getFileResources(), exporter, exportedUnids, skipped);
-    exportNamed(elements, "stylesheet", db.getDesign().getStyleSheets(), exporter, exportedUnids, skipped);
+    exportNamed(
+        elements, "image", db.getDesign().getImageResources(), exporter, exportedUnids, skipped);
+    exportNamed(
+        elements,
+        "fileresource",
+        db.getDesign().getFileResources(),
+        exporter,
+        exportedUnids,
+        skipped);
+    exportNamed(
+        elements, "stylesheet", db.getDesign().getStyleSheets(), exporter, exportedUnids, skipped);
     exportNamed(elements, "theme", db.getDesign().getThemes(), exporter, exportedUnids, skipped);
     exportScriptLibraries(elements, db, exporter, exportedUnids, skipped);
-    exportNamed(elements, "sharedfield", db.getDesign().getSharedFields(), exporter, exportedUnids, skipped);
-    exportNamed(elements, "sharedcolumn", db.getDesign().getSharedColumns(), exporter, exportedUnids, skipped);
-    exportNamed(elements, "subform", db.getDesign().getSubforms(), exporter, exportedUnids, skipped);
+    exportNamed(
+        elements,
+        "sharedfield",
+        db.getDesign().getSharedFields(),
+        exporter,
+        exportedUnids,
+        skipped);
+    exportNamed(
+        elements,
+        "sharedcolumn",
+        db.getDesign().getSharedColumns(),
+        exporter,
+        exportedUnids,
+        skipped);
+    exportNamed(
+        elements, "subform", db.getDesign().getSubforms(), exporter, exportedUnids, skipped);
     exportNamed(elements, "form", db.getDesign().getForms(), exporter, exportedUnids, skipped);
     exportNamed(elements, "page", db.getDesign().getPages(), exporter, exportedUnids, skipped);
-    exportNamed(elements, "outline", db.getDesign().getOutlines(), exporter, exportedUnids, skipped);
+    exportNamed(
+        elements, "outline", db.getDesign().getOutlines(), exporter, exportedUnids, skipped);
     exportNamedSafe(
         elements, "navigator", db.getDesign().getNavigators(), exporter, exportedUnids, skipped);
     // JNX FramesetImpl can throw on missing frameset version (Optional.empty); skip bad
@@ -461,8 +483,7 @@ final class DesignElementExport {
     trackUnid(seenUnids, icon.get());
     try {
       String dxl =
-          WorkspaceIcon.launchSettingsDxl(
-              DxlExportOptions.create(db).exportDocument(icon.get()));
+          WorkspaceIcon.launchSettingsDxl(DxlExportOptions.create(db).exportDocument(icon.get()));
       if (dxl == null || dxl.isBlank()) {
         dxl = WorkspaceIcon.launchSettingsDxl(icon.get());
       }
@@ -480,9 +501,7 @@ final class DesignElementExport {
     List<SharedActions> list = SharedActionsNotes.list(db);
     // Also export notes that lack a resolvable name (rare) so they are not lost.
     List<SharedActions> unnamed =
-        SharedActionsNotes.stream(db)
-            .filter(el -> SharedActionsNotes.nameOf(el) == null)
-            .toList();
+        SharedActionsNotes.stream(db).filter(el -> SharedActionsNotes.nameOf(el) == null).toList();
     for (SharedActions el : list) {
       trackUnid(exportedUnids, el.getDocument());
       elements.add(
@@ -545,11 +564,7 @@ final class DesignElementExport {
    * with that title are clones: emit them as {@code dbicon} too, never as {@code image}.
    */
   private static void exportDbIconImage(
-      JsonArray elements,
-      Document doc,
-      String dxl,
-      Set<String> exportedUnids,
-      JsonArray skipped) {
+      JsonArray elements, Document doc, String dxl, Set<String> exportedUnids, JsonArray skipped) {
     if (alreadyTracked(exportedUnids, doc)) {
       trackUnid(exportedUnids, doc);
       return;
@@ -805,8 +820,7 @@ final class DesignElementExport {
 
   /** {@code $DBIcon} notes stay on {@code type=dbicon}, including residual image rows. */
   private static JsonObject dbIconRoundTrip(String type, String name) {
-    if (("image".equals(type) || "dbicon".equals(type))
-        && DesignElementLookup.isDbIconName(name)) {
+    if (("image".equals(type) || "dbicon".equals(type)) && DesignElementLookup.isDbIconName(name)) {
       return new JsonObject().put("type", "dbicon").put("name", DesignElementLookup.DBICON_NAME);
     }
     return new JsonObject().put("type", type).put("name", name);
@@ -846,7 +860,8 @@ final class DesignElementExport {
 
   private static String peekDesignName(String dxl) {
     java.util.regex.Matcher name =
-        java.util.regex.Pattern.compile("(?is)<[A-Za-z][A-Za-z0-9_]*\\b[^>]*\\bname\\s*=\\s*['\"]([^'\"]+)['\"]")
+        java.util.regex.Pattern.compile(
+                "(?is)<[A-Za-z][A-Za-z0-9_]*\\b[^>]*\\bname\\s*=\\s*['\"]([^'\"]+)['\"]")
             .matcher(dxl);
     if (!name.find()) {
       return null;
@@ -886,8 +901,7 @@ final class DesignElementExport {
           yield true;
         }
         var items =
-            java.util.regex.Pattern.compile(
-                    "(?i)<item\\b[^>]*\\bname\\s*=\\s*['\"]([^'\"]+)['\"]")
+            java.util.regex.Pattern.compile("(?i)<item\\b[^>]*\\bname\\s*=\\s*['\"]([^'\"]+)['\"]")
                 .matcher(dxl);
         while (items.find()) {
           String name = items.group(1);

@@ -14,8 +14,8 @@ import com.hcl.domino.design.SharedActions;
 import com.hcl.domino.design.UsingDocument;
 import com.hcl.domino.dxl.DxlImporter;
 import com.hcl.domino.keep.dbrequests.KeepJnxSession;
-import com.hcl.domino.keep.exceptions.KeepExceptionServer;
 import com.hcl.domino.keep.exceptions.KeepExceptionNotFound;
+import com.hcl.domino.keep.exceptions.KeepExceptionServer;
 import com.hcl.domino.keep.exceptions.KeepExceptionWrongDataRequest;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
@@ -42,7 +42,8 @@ final class DesignElementImport {
    * When false, skip per-note LotusScript compile. Chunked {@code PUT /import} sets this on every
    * chunk except the last, then {@code compileAll} runs once.
    */
-  private static final ThreadLocal<Boolean> COMPILE_AFTER_WRITE = ThreadLocal.withInitial(() -> true);
+  private static final ThreadLocal<Boolean> COMPILE_AFTER_WRITE =
+      ThreadLocal.withInitial(() -> true);
 
   private DesignElementImport() {}
 
@@ -276,9 +277,9 @@ final class DesignElementImport {
       case "applicationproperties" -> {
         String root = DesignDxl.requireRootOnlyReturningLocalName(dxl, "note", "database");
         if ("database".equalsIgnoreCase(root)) {
-        DxlDesignPatch.importWithDbProperties(importer, dxl, db, mode);
+          DxlDesignPatch.importWithDbProperties(importer, dxl, db, mode);
         } else {
-        DxlDesignPatch.importDesign(importer, dxl, db, mode);
+          DxlDesignPatch.importDesign(importer, dxl, db, mode);
         }
         DbProperties props = db.getDesign().getDatabaseProperties();
         if (props == null || props.getDocument() == null) {
@@ -294,10 +295,8 @@ final class DesignElementImport {
         AboutDocument el =
             db.getDesign()
                 .getAboutDocument()
-                .orElseThrow(
-                    () ->
-                        new KeepExceptionServer(
-                            "AboutDocument missing after DXL import; cannot sign"));
+                .orElseThrow(() ->
+                    new KeepExceptionServer("AboutDocument missing after DXL import; cannot sign"));
         if (dxl.toLowerCase(Locale.ROOT).contains("<lotusscript")) {
           compileLotusScript(el, "AboutDocument", "about");
         }
@@ -310,10 +309,8 @@ final class DesignElementImport {
         UsingDocument el =
             db.getDesign()
                 .getUsingDocument()
-                .orElseThrow(
-                    () ->
-                        new KeepExceptionServer(
-                            "UsingDocument missing after DXL import; cannot sign"));
+                .orElseThrow(() ->
+                    new KeepExceptionServer("UsingDocument missing after DXL import; cannot sign"));
         if (dxl.toLowerCase(Locale.ROOT).contains("<lotusscript")) {
           compileLotusScript(el, "UsingDocument", "using");
         }
@@ -327,11 +324,10 @@ final class DesignElementImport {
         final String sharedActionsName = name;
         SharedActions el =
             SharedActionsNotes.find(db, sharedActionsName)
-                .orElseThrow(
-                    () ->
-                        new KeepExceptionServer(
-                            "SharedActions %s missing after DXL import; cannot sign",
-                            sharedActionsName));
+                .orElseThrow(() ->
+                    new KeepExceptionServer(
+                        "SharedActions %s missing after DXL import; cannot sign",
+                        sharedActionsName));
         compileIfLotusScript(dxl, el, "SharedActions", sharedActionsName);
         trace.accept(safeSign(el, dxl, comments));
       }
@@ -342,10 +338,9 @@ final class DesignElementImport {
         DatabaseScriptLibrary el =
             db.getDesign()
                 .getDatabaseScriptLibrary()
-                .orElseThrow(
-                    () ->
-                        new KeepExceptionServer(
-                            "DatabaseScript missing after DXL import; cannot sign"));
+                .orElseThrow(() ->
+                    new KeepExceptionServer(
+                        "DatabaseScript missing after DXL import; cannot sign"));
         compileIfLotusScript(dxl, el, "DatabaseScript", "databasescript");
         trace.accept(safeSign(el, dxl, comments));
       }
@@ -356,17 +351,20 @@ final class DesignElementImport {
           DbIcon.allowDesignRefresh(db);
           WorkspaceIcon.sync(db, importer, dxl);
         }
-        trace.accept(signNamed(db.getDesign().getImageResource(name), "ImageResource", name, dxl, comments));
+        trace.accept(
+            signNamed(db.getDesign().getImageResource(name), "ImageResource", name, dxl, comments));
       }
       case "fileresource" -> {
         name = DesignDxl.requireRootName(dxl, "fileresource");
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
-        trace.accept(signNamed(db.getDesign().getFileResource(name), "FileResource", name, dxl, comments));
+        trace.accept(
+            signNamed(db.getDesign().getFileResource(name), "FileResource", name, dxl, comments));
       }
       case "stylesheet" -> {
         name = DesignDxl.requireRootName(dxl, "stylesheetresource");
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
-        trace.accept(signNamed(db.getDesign().getStyleSheet(name), "StyleSheet", name, dxl, comments));
+        trace.accept(
+            signNamed(db.getDesign().getStyleSheet(name), "StyleSheet", name, dxl, comments));
       }
       case "theme" -> {
         name = DesignDxl.requireDesignName(dxl, "theme", "note");
@@ -487,19 +485,17 @@ final class DesignElementImport {
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         CustomControls.Entry entry =
             CustomControls.find(db, requested)
-                .orElseThrow(
-                    () ->
-                        new KeepExceptionServer(
-                            "CustomControl %s missing after DXL import; cannot sign", requested));
+                .orElseThrow(() ->
+                    new KeepExceptionServer(
+                        "CustomControl %s missing after DXL import; cannot sign", requested));
         name = entry.name();
         final String resolvedName = name;
         DesignElement el =
             CustomControls.asDesignElement(db, entry.document())
-                .orElseThrow(
-                    () ->
-                        new KeepExceptionServer(
-                            "CustomControl %s not loadable as DesignElement after import",
-                            resolvedName));
+                .orElseThrow(() ->
+                    new KeepExceptionServer(
+                        "CustomControl %s not loadable as DesignElement after import",
+                        resolvedName));
         // Design-element sign/save rewrites the note and drops $ClassData0.
         SignOutcome signed = signRawNote(Optional.of(el), "CustomControl", name, dxl, comments);
         dropOrphanXspClasses(
@@ -509,25 +505,21 @@ final class DesignElementImport {
       }
       case "webservice" -> {
         String requested =
-            DesignDxl.requireDesignName(
-                dxl, "note", "fileresource", "webservice", "agent");
+            DesignDxl.requireDesignName(dxl, "note", "fileresource", "webservice", "agent");
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         WebServices.Entry entry =
             WebServices.find(db, WebServices.Kind.PROVIDER, requested)
-                .orElseThrow(
-                    () ->
-                        new KeepExceptionServer(
-                            "WebServiceProvider %s missing after DXL import; cannot sign",
-                            requested));
+                .orElseThrow(() ->
+                    new KeepExceptionServer(
+                        "WebServiceProvider %s missing after DXL import; cannot sign", requested));
         name = entry.name();
         final String resolvedName = name;
         DesignElement el =
             WebServices.asDesignElement(db, entry.document())
-                .orElseThrow(
-                    () ->
-                        new KeepExceptionServer(
-                            "WebServiceProvider %s not loadable as DesignElement after import",
-                            resolvedName));
+                .orElseThrow(() ->
+                    new KeepExceptionServer(
+                        "WebServiceProvider %s not loadable as DesignElement after import",
+                        resolvedName));
         if (WebServices.isLotusScript(db, entry.document(), WebServices.Kind.PROVIDER)
             || WebServices.isLotusScriptDxl(dxl, WebServices.Kind.PROVIDER)) {
           compileLotusScript(el, "WebServiceProvider", name);
@@ -536,26 +528,22 @@ final class DesignElementImport {
       }
       case "webserviceconsumer" -> {
         String requested =
-            DesignDxl.requireDesignName(
-                dxl, "note", "fileresource", "scriptlibrary", "webservice");
+            DesignDxl.requireDesignName(dxl, "note", "fileresource", "scriptlibrary", "webservice");
         DesignCrud.refuseCrossKindName(db, "webserviceconsumer", requested);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         WebServices.Entry entry =
             WebServices.find(db, WebServices.Kind.CONSUMER, requested)
-                .orElseThrow(
-                    () ->
-                        new KeepExceptionServer(
-                            "WebServiceConsumer %s missing after DXL import; cannot sign",
-                            requested));
+                .orElseThrow(() ->
+                    new KeepExceptionServer(
+                        "WebServiceConsumer %s missing after DXL import; cannot sign", requested));
         name = entry.name();
         final String resolvedName = name;
         DesignElement el =
             WebServices.asDesignElement(db, entry.document())
-                .orElseThrow(
-                    () ->
-                        new KeepExceptionServer(
-                            "WebServiceConsumer %s not loadable as DesignElement after import",
-                            resolvedName));
+                .orElseThrow(() ->
+                    new KeepExceptionServer(
+                        "WebServiceConsumer %s not loadable as DesignElement after import",
+                        resolvedName));
         if (WebServices.isLotusScript(db, entry.document(), WebServices.Kind.CONSUMER)
             || WebServices.isLotusScriptDxl(dxl, WebServices.Kind.CONSUMER)) {
           compileLotusScript(el, "WebServiceConsumer", name);
@@ -578,40 +566,53 @@ final class DesignElementImport {
       case "wiringproperties" -> {
         name = DesignDxl.requireDesignName(dxl, "note", "fileresource");
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
-        trace.accept(signNamed(
-                db.getDesign().getWiringPropertiesElement(name), "WiringProperties", name, dxl, comments));
+        trace.accept(
+            signNamed(
+                db.getDesign().getWiringPropertiesElement(name),
+                "WiringProperties",
+                name,
+                dxl,
+                comments));
       }
       case "compositeapplication" -> {
         name = DesignDxl.requireDesignName(dxl, "note", "fileresource");
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
-        trace.accept(signNamed(
-                db.getDesign().getCompositeApplication(name), "CompositeApplication", name, dxl, comments));
+        trace.accept(
+            signNamed(
+                db.getDesign().getCompositeApplication(name),
+                "CompositeApplication",
+                name,
+                dxl,
+                comments));
       }
       case "compositecomponent" -> {
         name = DesignDxl.requireDesignName(dxl, "note", "fileresource");
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
-        trace.accept(signNamed(
-                db.getDesign().getCompositeComponent(name), "CompositeComponent", name, dxl, comments));
+        trace.accept(
+            signNamed(
+                db.getDesign().getCompositeComponent(name),
+                "CompositeComponent",
+                name,
+                dxl,
+                comments));
       }
       case "dataconnection" -> {
         String requestedDc =
-            DesignDxl.requireDesignName(
-                dxl, "dataconnection", "note", "fileresource");
+            DesignDxl.requireDesignName(dxl, "dataconnection", "note", "fileresource");
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         BulkOnlyNotes.Entry entry =
             BulkOnlyNotes.find(db, "dataconnection", requestedDc)
-                .orElseThrow(
-                    () ->
-                        new KeepExceptionServer(
-                            "dataconnection %s missing after DXL import; cannot sign",
-                            requestedDc));
+                .orElseThrow(() ->
+                    new KeepExceptionServer(
+                        "dataconnection %s missing after DXL import; cannot sign", requestedDc));
         name = entry.name();
         final String resolvedName = name;
         Optional<DesignElement> elOpt = BulkOnlyNotes.asDesignElement(db, entry.document());
         if (elOpt.isPresent()) {
           trace.accept(safeSign(elOpt.get(), dxl, comments));
         } else {
-          trace.accept(signStampedDocument(entry.document(), "dataconnection", resolvedName, dxl, comments));
+          trace.accept(
+              signStampedDocument(entry.document(), "dataconnection", resolvedName, dxl, comments));
         }
       }
       case "navigator" -> {
@@ -624,7 +625,13 @@ final class DesignElementImport {
         }
         trace.accept(signNamed(navigator, "Navigator", name, dxl, comments));
       }
-      case "jar", "applet", "javasource", "webcontent", "xspproperties", "xpagesresource", "designnote" -> {
+      case "jar",
+          "applet",
+          "javasource",
+          "webcontent",
+          "xspproperties",
+          "xpagesresource",
+          "designnote" -> {
         String requested =
             DesignDxl.requireDesignName(
                 dxl, "note", "fileresource", "navigator", "webservice", "agent", "appletresource");
@@ -640,16 +647,12 @@ final class DesignElementImport {
           name = requested;
           trace.warningOnly(
               String.format(
-                  Locale.ROOT,
-                  "designnote %s missing after DXL import; skipped sign",
-                  requested));
+                  Locale.ROOT, "designnote %s missing after DXL import; skipped sign", requested));
         } else {
           BulkOnlyNotes.Entry entry =
-              found.orElseThrow(
-                  () ->
-                      new KeepExceptionServer(
-                          "%s %s missing after DXL import; cannot sign",
-                          bulkType, requested));
+              found.orElseThrow(() ->
+                  new KeepExceptionServer(
+                      "%s %s missing after DXL import; cannot sign", bulkType, requested));
           name = entry.name();
           final String resolvedName = name;
           Optional<DesignElement> elOpt = BulkOnlyNotes.asDesignElement(db, entry.document());
@@ -813,9 +816,7 @@ final class DesignElementImport {
     return writeRawNote(opt, label, name, dxl, comments, false);
   }
 
-  /**
-   * Sign the note itself. Design-element save drops non-LotusScript library source.
-   */
+  /** Sign the note itself. Design-element save drops non-LotusScript library source. */
   private static SignOutcome signRawNote(
       Optional<? extends DesignElement> opt,
       String label,
@@ -835,10 +836,8 @@ final class DesignElementImport {
       boolean sign)
       throws KeepExceptionServer {
     DesignElement el =
-        opt.orElseThrow(
-            () ->
-                new KeepExceptionServer(
-                    "%s %s missing after DXL import; cannot sign", label, name));
+        opt.orElseThrow(() ->
+            new KeepExceptionServer("%s %s missing after DXL import; cannot sign", label, name));
     try {
       Document doc = el.getDocument();
       comments.apply(doc, dxl);
@@ -865,25 +864,24 @@ final class DesignElementImport {
     try {
       return db.getDesign()
           .getViews()
-          .filter(
-              v -> {
-                try {
-                  String title = v.getTitle();
-                  if (title != null && title.equalsIgnoreCase(wanted)) {
-                    return true;
-                  }
-                  // Domino folder-style names: match last segment or alias-style underscore form
-                  if (title != null) {
-                    int slash = Math.max(title.lastIndexOf('\\'), title.lastIndexOf('/'));
-                    if (slash >= 0 && title.substring(slash + 1).equalsIgnoreCase(wanted)) {
-                      return true;
-                    }
-                  }
-                  return wanted.equalsIgnoreCase(title);
-                } catch (Exception e) {
-                  return false;
+          .filter(v -> {
+            try {
+              String title = v.getTitle();
+              if (title != null && title.equalsIgnoreCase(wanted)) {
+                return true;
+              }
+              // Domino folder-style names: match last segment or alias-style underscore form
+              if (title != null) {
+                int slash = Math.max(title.lastIndexOf('\\'), title.lastIndexOf('/'));
+                if (slash >= 0 && title.substring(slash + 1).equalsIgnoreCase(wanted)) {
+                  return true;
                 }
-              })
+              }
+              return wanted.equalsIgnoreCase(title);
+            } catch (Exception e) {
+              return false;
+            }
+          })
           .map(v -> (DesignElement) v)
           .findFirst();
     } catch (Exception e) {
@@ -996,16 +994,12 @@ final class DesignElementImport {
       CommentUpdate comments)
       throws KeepExceptionServer {
     DesignElement el =
-        opt.orElseThrow(
-            () ->
-                new KeepExceptionServer(
-                    "%s %s missing after DXL import; cannot sign", label, name));
+        opt.orElseThrow(() ->
+            new KeepExceptionServer("%s %s missing after DXL import; cannot sign", label, name));
     return safeSign(el, dxl, comments);
   }
 
-  /**
-   * Sign + save. Soft-fails on inconsistent DXL signatures (0x2dc) so bulk import can continue.
-   */
+  /** Sign + save. Soft-fails on inconsistent DXL signatures (0x2dc) so bulk import can continue. */
   private static SignOutcome signStampedDocument(
       Document doc, String type, String name, String dxl, CommentUpdate comments)
       throws KeepExceptionServer {

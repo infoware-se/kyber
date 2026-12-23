@@ -15,16 +15,21 @@ class LotusScriptCompileFilterTest {
   void onlyLotusScriptLibrariesAreCompiled() {
     assertTrue(
         DesignLotusScriptCompile.isLotusScriptDxl(
-            "<scriptlibrary><code event='library'><lotusscript>Sub Initialize\nEnd Sub</lotusscript></code></scriptlibrary>"));
+            "<scriptlibrary><code event='library'><lotusscript>Sub Initialize\n"
+                + "End Sub</lotusscript></code></scriptlibrary>"));
     assertFalse(
         DesignLotusScriptCompile.isLotusScriptDxl(
-            "<scriptlibrary><code event='library'><javascript>function hello(){return \"hi\";}</javascript></code></scriptlibrary>"));
+            "<scriptlibrary><code event='library'><javascript>function hello(){return"
+                + " \"hi\";}</javascript></code></scriptlibrary>"));
     assertFalse(
         DesignLotusScriptCompile.isLotusScriptDxl(
-            "<scriptlibrary><item name='$ServerJavaScriptLibrary'><text>1</text></item><code event='library' for='server'><javascript>function hello(){return \"hi\";}</javascript></code></scriptlibrary>"));
+            "<scriptlibrary><item name='$ServerJavaScriptLibrary'><text>1</text></item><code"
+                + " event='library' for='server'><javascript>function hello(){return"
+                + " \"hi\";}</javascript></code></scriptlibrary>"));
     assertFalse(
         DesignLotusScriptCompile.isLotusScriptDxl(
-            "<scriptlibrary><code event='library'><javaproject><java name='A.java'>class A {}</java></javaproject></code></scriptlibrary>"));
+            "<scriptlibrary><code event='library'><javaproject><java name='A.java'>class A"
+                + " {}</java></javaproject></code></scriptlibrary>"));
     assertFalse(DesignLotusScriptCompile.isLotusScriptDxl(""));
   }
 
@@ -32,13 +37,16 @@ class LotusScriptCompileFilterTest {
   void onlyLotusScriptAgentsAreCompiled() {
     assertTrue(
         DesignLotusScriptCompile.isLotusScriptAgentDxl(
-            "<agent name='SmokeAgentLs'><code event='options'><lotusscript>Option Public</lotusscript></code></agent>"));
+            "<agent name='SmokeAgentLs'><code event='options'><lotusscript>Option"
+                + " Public</lotusscript></code></agent>"));
     assertFalse(
         DesignLotusScriptCompile.isLotusScriptAgentDxl(
-            "<agent name='SmokeAgentFormula'><code event='action'><formula>SELECT @All</formula></code></agent>"));
+            "<agent name='SmokeAgentFormula'><code event='action'><formula>SELECT"
+                + " @All</formula></code></agent>"));
     assertFalse(
         DesignLotusScriptCompile.isLotusScriptAgentDxl(
-            "<agent name='SmokeAgentSimple'><code event='action'><simpleaction action='modifyfield'/></code></agent>"));
+            "<agent name='SmokeAgentSimple'><code event='action'><simpleaction"
+                + " action='modifyfield'/></code></agent>"));
     assertFalse(
         DesignLotusScriptCompile.isLotusScriptAgentDxl(
             "<agent name='SmokeAgentJava' agenttype='java'><javaproject/></agent>"));
@@ -60,15 +68,15 @@ class LotusScriptCompileFilterTest {
             + "UseLSX \"*javacon\"\n"
             + "Use &quot;EncryptionHandler&quot;\n"
             + "</lotusscript></code></scriptlibrary>";
-    assertEquals(List.of("LogHandler", "EncryptionHandler"), DesignLotusScriptCompile.usedModules(dxl));
+    assertEquals(
+        List.of("LogHandler", "EncryptionHandler"), DesignLotusScriptCompile.usedModules(dxl));
     assertEquals(List.of("*javacon"), DesignLotusScriptCompile.usedLsxModules(dxl));
   }
 
   @Test
   void parsesUseInsideProviderAssistActionRawItem() {
     String source = "Option Public\nUse \"NoSuchProviderLib\"\nUseLSX \"lsxfoo\"\n";
-    String b64 =
-        Base64.getEncoder().encodeToString(source.getBytes(StandardCharsets.ISO_8859_1));
+    String b64 = Base64.getEncoder().encodeToString(source.getBytes(StandardCharsets.ISO_8859_1));
     String dxl =
         "<note class='filter'><item name='$AssistAction' sign='true'><rawitemdata type='10'>\n"
             + b64
@@ -80,8 +88,7 @@ class LotusScriptCompileFilterTest {
   @Test
   void keepsOneUseNameWhenPlaintextAndRawItemMatch() {
     String source = "Option Public\nUse \"LogHandler\"\n";
-    String b64 =
-        Base64.getEncoder().encodeToString(source.getBytes(StandardCharsets.ISO_8859_1));
+    String b64 = Base64.getEncoder().encodeToString(source.getBytes(StandardCharsets.ISO_8859_1));
     String dxl =
         "<scriptlibrary><code event='options'><lotusscript>Option Public\n"
             + "Use \"LogHandler\"\n"

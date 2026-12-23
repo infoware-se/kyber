@@ -93,9 +93,7 @@ final class AliasCollisionFix {
         claimed.putIfAbsent(claimKey(type, name), name);
       }
       for (String token : tokens) {
-        aliasClaimers
-            .computeIfAbsent(claimKey(type, token), k -> new ArrayList<>())
-            .add(i);
+        aliasClaimers.computeIfAbsent(claimKey(type, token), k -> new ArrayList<>()).add(i);
       }
     }
 
@@ -200,8 +198,8 @@ final class AliasCollisionFix {
   }
 
   /**
-   * Identity tokens (name + aliases) already present in {@code db} for the design types about to
-   * be imported. Used so chunked PUT /import does not collapse notes across requests.
+   * Identity tokens (name + aliases) already present in {@code db} for the design types about to be
+   * imported. Used so chunked PUT /import does not collapse notes across requests.
    */
   static Map<String, String> claimsFrom(Database db, Collection<String> types) {
     Map<String, String> claimed = new LinkedHashMap<>();

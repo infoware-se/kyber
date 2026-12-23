@@ -8,8 +8,7 @@ import java.util.regex.Pattern;
 final class XPagesResource {
 
   private static final Pattern FILE_NAMES =
-      Pattern.compile(
-          "(?i)(<item\\s+name=(['\"])\\$FileNames\\2[^>]*>\\s*<text>)[^<]*(</text>)");
+      Pattern.compile("(?i)(<item\\s+name=(['\"])\\$FileNames\\2[^>]*>\\s*<text>)[^<]*(</text>)");
 
   private XPagesResource() {}
 

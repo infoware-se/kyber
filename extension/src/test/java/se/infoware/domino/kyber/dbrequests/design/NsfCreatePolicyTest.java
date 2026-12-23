@@ -30,8 +30,7 @@ class NsfCreatePolicyTest {
 
   @Test
   void createDatabasesFieldHonorsGroupsAndCertifiers() {
-    List<String> admin =
-        List.of("CN=Domino Administrator/O=Renovations", "LocalDomainAdmins");
+    List<String> admin = List.of("CN=Domino Administrator/O=Renovations", "LocalDomainAdmins");
     assertTrue(DesignAccess.createAccessAllows(List.of("LocalDomainAdmins"), admin));
     assertTrue(DesignAccess.createAccessAllows(List.of("CN=LocalDomainAdmins"), admin));
     assertFalse(
@@ -42,15 +41,13 @@ class NsfCreatePolicyTest {
             List.of("CN=Alice/OU=Sales/OU=East/O=Renovations")));
     assertTrue(
         DesignAccess.createAccessAllows(
-            List.of("*/Sales/East/Renovations"),
-            List.of("Bob/Team/Sales/East/Renovations")));
+            List.of("*/Sales/East/Renovations"), List.of("Bob/Team/Sales/East/Renovations")));
     assertFalse(
         DesignAccess.createAccessAllows(
             List.of("*/Sales/East/Renovations"), List.of("Carol/East/Renovations")));
     assertTrue(
         DesignAccess.createAccessAllows(
-            List.of("OtherGroup, */Renovations"),
-            List.of("CN=Alice/OU=Sales/O=Renovations")));
+            List.of("OtherGroup, */Renovations"), List.of("CN=Alice/OU=Sales/O=Renovations")));
     assertTrue(
         DesignAccess.createAccessAllows(
             List.of("*($Users)"),
@@ -63,8 +60,7 @@ class NsfCreatePolicyTest {
 
   @Test
   void missingFileMayBeCreated() {
-    assertTrue(
-        ImportDesign.isMissingDatabase(new DominoException(259, "File does not exist")));
+    assertTrue(ImportDesign.isMissingDatabase(new DominoException(259, "File does not exist")));
     assertTrue(ImportDesign.isMissingDatabase(new RuntimeException("File not found")));
   }
 
@@ -105,8 +101,7 @@ class NsfCreatePolicyTest {
   @Test
   void knownNsfsGetATitleWhenCreateOmitsDbTitle() {
     assertEquals("Kyber Design Elements", ImportDesign.defaultTitleForNewNsf("kyber.nsf"));
-    assertEquals(
-        "Kyber Design Elements", ImportDesign.defaultTitleForNewNsf("Server!!kyber.nsf"));
+    assertEquals("Kyber Design Elements", ImportDesign.defaultTitleForNewNsf("Server!!kyber.nsf"));
     assertEquals("Kyber Smoke Test", ImportDesign.defaultTitleForNewNsf("kybertest.nsf"));
     assertNull(ImportDesign.defaultTitleForNewNsf("other.nsf"));
     assertTrue(ImportDesign.isDefaultNsfPath("kyber.nsf"));
@@ -141,8 +136,7 @@ class NsfCreatePolicyTest {
 
   @Test
   void otherNewNsfAclMatchesKyberBlankReference() {
-    var entries =
-        DesignAcl.applicationAclEntries("CN=Creator/O=Example", "CN=Server/O=Example");
+    var entries = DesignAcl.applicationAclEntries("CN=Creator/O=Example", "CN=Server/O=Example");
     assertEquals(AclLevel.NOACCESS, level(entries, "-Default-"));
     assertEquals(AclLevel.NOACCESS, level(entries, "Anonymous"));
     assertEquals(AclLevel.NOACCESS, level(entries, "OtherDomainServers"));
@@ -192,8 +186,7 @@ class NsfCreatePolicyTest {
   void writesRequireTheTargetAcl() {
     JsonArray design =
         new JsonArray().add(new JsonObject().put("type", "form").put("dxl", "<form/>"));
-    JsonArray acl =
-        new JsonArray().add(new JsonObject().put("type", "acl").put("dxl", "<acl/>"));
+    JsonArray acl = new JsonArray().add(new JsonObject().put("type", "acl").put("dxl", "<acl/>"));
     JsonArray both = design.copy().add(acl.getJsonObject(0));
     assertEquals(AclLevel.DESIGNER, ImportDesign.requiredWriteLevel(design));
     assertEquals(AclLevel.MANAGER, ImportDesign.requiredWriteLevel(acl));
@@ -207,8 +200,7 @@ class NsfCreatePolicyTest {
     JsonArray forms =
         new JsonArray().add(new JsonObject().put("type", "form").put("dxl", "<form/>"));
     JsonArray ownIcon =
-        new JsonArray()
-            .add(new JsonObject().put("type", "dbicon").put("dxl", "<imageresource/>"));
+        new JsonArray().add(new JsonObject().put("type", "dbicon").put("dxl", "<imageresource/>"));
     JsonArray ownImage =
         new JsonArray()
             .add(
@@ -252,15 +244,18 @@ class NsfCreatePolicyTest {
     assertFalse(launch.contains("<databaseinfo>"));
     assertTrue(DefaultsDatabaseHelp.isUsageText(about));
     assertTrue(DefaultsDatabaseHelp.isUsageText(using));
-    String aboutBody = about.substring(about.indexOf("<par def='1'>"), about.indexOf("</richtext>"));
-    String usingBody = using.substring(using.indexOf("<par def='1'>"), using.indexOf("</richtext>"));
+    String aboutBody =
+        about.substring(about.indexOf("<par def='1'>"), about.indexOf("</richtext>"));
+    String usingBody =
+        using.substring(using.indexOf("<par def='1'>"), using.indexOf("</richtext>"));
     assertEquals(aboutBody, usingBody);
     assertFalse(
-        DesignDefaults.countsAsStarter(
-            new JsonObject().put("type", "about").put("dxl", about)));
+        DesignDefaults.countsAsStarter(new JsonObject().put("type", "about").put("dxl", about)));
     assertTrue(
         DesignDefaults.countsAsStarter(
-            new JsonObject().put("type", "about").put("dxl", "<helpaboutdocument><body>Own</body></helpaboutdocument>")));
+            new JsonObject()
+                .put("type", "about")
+                .put("dxl", "<helpaboutdocument><body>Own</body></helpaboutdocument>")));
   }
 
   @Test

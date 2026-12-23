@@ -52,10 +52,14 @@ class WorkspaceIconTest {
   @Test
   void launchSettingsExportWrapsTheIconNoteElement() {
     String icon =
-        "<iconnote><launchsettings><noteslaunch whenopened='openframeset' frameset='Main'/></launchsettings></iconnote>";
+        "<iconnote><launchsettings><noteslaunch whenopened='openframeset'"
+            + " frameset='Main'/></launchsettings></iconnote>";
     String dxl = WorkspaceIcon.launchSettingsDxl(icon);
     assertTrue(dxl.contains("<database "));
-    assertTrue(dxl.contains("<launchsettings><noteslaunch whenopened='openframeset' frameset='Main'/></launchsettings>"));
+    assertTrue(
+        dxl.contains(
+            "<launchsettings><noteslaunch whenopened='openframeset'"
+                + " frameset='Main'/></launchsettings>"));
     assertEquals("", WorkspaceIcon.launchSettingsDxl("<iconnote><png>AA==</png></iconnote>"));
   }
 

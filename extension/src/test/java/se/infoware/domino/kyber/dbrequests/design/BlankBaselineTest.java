@@ -60,7 +60,8 @@ class BlankBaselineTest {
     try (InputStream in = getClass().getResourceAsStream("/defaults/blank/acl_default.dxl")) {
       String dxl = new String(in.readAllBytes(), StandardCharsets.UTF_8);
       assertTrue(
-          dxl.contains("aclentry") || dxl.toLowerCase(java.util.Locale.ROOT).contains("<!doctype acl"),
+          dxl.contains("aclentry")
+              || dxl.toLowerCase(java.util.Locale.ROOT).contains("<!doctype acl"),
           "unexpected ACL DXL: " + dxl.substring(0, Math.min(120, dxl.length())));
     }
   }

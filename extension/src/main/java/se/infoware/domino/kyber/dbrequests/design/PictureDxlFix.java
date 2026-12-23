@@ -16,8 +16,7 @@ final class PictureDxlFix {
   private static final Pattern PICTURE_OR_BUTTON =
       Pattern.compile("(?is)(<(?:picture|button)\\b[^>]*>)(.*?)(</(?:picture|button)\\s*>)");
   private static final Pattern HIDEWHEN_CODE =
-      Pattern.compile(
-          "(?is)<code\\b[^>]*\\bevent=(['\"])hidewhen\\1[^>]*>.*?</code\\s*>");
+      Pattern.compile("(?is)<code\\b[^>]*\\bevent=(['\"])hidewhen\\1[^>]*>.*?</code\\s*>");
 
   private PictureDxlFix() {}
 

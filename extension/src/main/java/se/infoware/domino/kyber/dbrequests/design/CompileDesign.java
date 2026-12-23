@@ -24,8 +24,7 @@ public class CompileDesign extends KyberRequest {
       KyberLog.info(LOG, "compile ok nsf=" + KyberLog.nsf(request.db()));
     } else {
       KyberLog.warn(
-          LOG,
-          "compile failed nsf=" + KyberLog.nsf(request.db()) + " errors=" + errors.size());
+          LOG, "compile failed nsf=" + KyberLog.nsf(request.db()) + " errors=" + errors.size());
     }
     request.emit(result);
   }
