@@ -12,7 +12,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>se.infoware.domino</groupId>
   <artifactId>infoware-kyber-hosted-unit</artifactId>
-  <version>0.26.36</version>
+  <version>0.26.37</version>
   <packaging>jar</packaging>
   <name>Kyber hosted-unit (DXL fixes without KEEP)</name>
 

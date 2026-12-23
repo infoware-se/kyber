@@ -10,7 +10,7 @@ Kyber runs as a JAR inside HCL Domino REST API (KEEP / DRAPI). It is an Infoware
 
 | | |
 |--|--|
-| **Version** | 0.26.36 |
+| **Version** | 0.26.37 |
 | **API** | `/api/kyber-v1` |
 | **JAR** | `infoware-kyber.jar` |
 | **Catalog** | OpenAPI version id `kyber` (the Admin UI card) |
@@ -270,6 +270,14 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 ## Improvements
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
+
+**Shipped in 0.26.37**
+
+1. `GET /images` leaves `$DBIcon` out, and `GET`, `PUT`, or `DELETE /images/$DBIcon` is refused. The workspace icon stays on `/dbicon`.
+2. `GET /export?keysOnly=true` returns the type and name inventory without DXL. When the workspace icon note has launch settings, the export carries them as type `launchsettings`, and import writes them back.
+3. `POST /validate` runs the same LotusScript layout rewrite as import, including script libraries, and reads the importer log only after a dry-run import.
+4. About, Using, and navigators join the LotusScript layout walk and `compileAll`. Domino's DTD drops About and Using `<code>`, and navigator LotusScript stays in `$ViewMapDataset`, so compile skips notes whose export has no `<lotusscript>`.
+5. The XPages `plugin.xml` starter no longer ends with a trailing NUL.
 
 **Shipped in 0.26.36**
 
