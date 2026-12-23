@@ -10,9 +10,11 @@ permissions:
   contents: read
 
 # Full jar build needs HCL DRAPI keep-* JARs on a Domino host.
-# verify = metadata; unit-hosted = DXL fix tests via pom-hosted-unit.xml (JNX Central, no KEEP);
+# verify = metadata; unit-hosted = Domino-free suite via pom-hosted-unit.xml
+# (JNX + Vert.x Central, KEEP compile stubs).
 # unit = optional self-hosted full suite when vars.KYBER_SELF_HOSTED_UNIT=true.
-# Smoke stays in tools/release-gate.ps1 (Kyber lab host).
+# Leave that variable unset while the repository is public.
+# Smoke stays on the Kyber lab host (tools/run-lab-suite.ps1, tools/release-gate.ps1).
 # This workflow does not call Aldhani or Yavin.
 
 jobs:
@@ -33,7 +35,7 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: Hosted DXL fix unit tests (no KEEP JARs)
+      - name: Hosted Domino-free unit tests (no KEEP JARs)
         shell: pwsh
         run: ./tools/run-hosted-unit.ps1
 

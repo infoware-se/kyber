@@ -79,7 +79,7 @@
       "post": {
         "tags": ["design-element"],
         "operationId": "copyDesign",
-        "summary": "Copy a design element",
+        "summary": "Copy a design element. toNsfPath needs Designer on that NSF.",
         "x-keep-version": 1,
         "security": [{ "jwt": [] }],
         "responses": {

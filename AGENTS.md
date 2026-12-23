@@ -21,5 +21,6 @@ Read [CODING_STANDARDS.md](CODING_STANDARDS.md), [CONTRIBUTING.md](CONTRIBUTING.
 ## Proof
 
 - A DXL or API fix needs a unit test when the behaviour is Domino-free, then live proof on a throwaway NSF.
+- Hosted unit is `.\tools\run-hosted-unit.ps1`. On a lab host, `.\tools\run-lab-suite.ps1 -SkipCertificateCheck` runs version sync, full unit, and must-pass smoke.
 - Must-pass smoke is `.\tools\smoke-kyber-api.ps1`. Extended smoke adds `-Extended -SkipCertificateCheck` on this lab.
 - File remaining confirmed gaps as GitHub issues.

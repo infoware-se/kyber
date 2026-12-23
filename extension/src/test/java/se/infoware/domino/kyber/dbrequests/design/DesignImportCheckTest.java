@@ -47,6 +47,30 @@ class DesignImportCheckTest {
   }
 
   @Test
+  void imageDbIconIsRejected() {
+    KeepExceptionWrongDataRequest error =
+        assertThrows(
+            KeepExceptionWrongDataRequest.class,
+            () ->
+                DesignImportCheck.check(
+                    new JsonObject()
+                        .put("type", "image")
+                        .put("dxl", "<imageresource name='$DBIcon'/>")));
+    assertTrue(error.getMessage().contains("/dbicon"));
+    assertThrows(
+        KeepExceptionWrongDataRequest.class,
+        () ->
+            DesignImportCheck.check(
+                new JsonObject().put("type", "image").put("name", "$DBIcon").put("delete", true)));
+    assertDoesNotThrow(
+        () ->
+            DesignImportCheck.check(
+                new JsonObject()
+                    .put("type", "dbicon")
+                    .put("dxl", "<imageresource name='$DBIcon'/>")));
+  }
+
+  @Test
   void webContentUnderWebInfIsRejected() {
     assertThrows(
         KeepExceptionWrongDataRequest.class,

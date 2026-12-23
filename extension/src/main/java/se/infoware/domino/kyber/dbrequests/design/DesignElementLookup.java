@@ -37,6 +37,9 @@ final class DesignElementLookup {
     if ("webcontent".equals(t)) {
       WebContent.requireOutsideWebInf(n);
     }
+    if ("image".equals(t)) {
+      normalizeImageNameCheck(n);
+    }
     return switch (t) {
       case "form" -> db.getDesign().getForm(n).isPresent();
       case "page" -> db.getDesign().getPage(n).isPresent();
@@ -144,7 +147,10 @@ final class DesignElementLookup {
     if ("webcontent".equals(t)) {
       WebContent.requireOutsideWebInf(name);
     }
-    if ("dbicon".equals(t) || (name != null && DBICON_NAME.equalsIgnoreCase(name.trim()))) {
+    if ("image".equals(t)) {
+      normalizeImageNameCheck(name);
+    }
+    if ("dbicon".equals(t)) {
       Optional<? extends DesignElement> opt = db.getDesign().getImageResource(DBICON_NAME);
       return exportDoc(exporter, opt.map(DesignElement::getDocument));
     }

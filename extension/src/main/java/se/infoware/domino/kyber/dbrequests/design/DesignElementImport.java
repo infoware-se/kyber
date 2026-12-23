@@ -246,7 +246,10 @@ final class DesignElementImport {
       return new JsonObject().put("success", true).put("type", "launchsettings");
     }
     t = DesignBulkTypes.normalize(type);
-    if (!DesignBulkTypes.isKnown(t) && !"dbicon".equals(t)) {
+    if ("dbicon".equals(t)) {
+      t = "image";
+    }
+    if (!DesignBulkTypes.isKnown(t)) {
       throw new KeepExceptionWrongDataRequest("Unknown design element type: " + type);
     }
     if (dxl == null || dxl.isBlank()) {
