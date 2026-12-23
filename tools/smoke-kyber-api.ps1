@@ -36,6 +36,7 @@
   - ACL entry/role CRUD under /acl/entries and /acl/roles; refuses deleting -Default- /
     LocalDomainServers; refuses deleting a role still assigned to an entry
   - a NSF created by this run has the embedded Kyber database icon
+  - extra `$DBIcon` clones import and export as type=dbicon, and GET /images still omits that name
   - export-to-repo.ps1 writes kybertest.nsf to a temp folder, then import-from-repo.ps1
     restores that tree into kybersmoke-import.nsf. The repo domino/ templates are not touched.
     GET /export replicaId matches the folder name. Each smoke agent noteId matches
@@ -1948,6 +1949,52 @@ if ($iconKeys.Count -lt 1) { Fail "GET /export?keysOnly=true omitted dbicon" }
 $imageIcon = @($keys.elements | Where-Object { $_.type -eq "image" -and $_.name -eq '$DBIcon' })
 if ($imageIcon.Count -gt 0) { Fail "GET /export?keysOnly=true listed `$DBIcon as image" }
 Ok "GET /export keysOnly includes launchsettings and dbicon"
+
+$cloneNsf = "kyber-dbicon-clone.nsf"
+$code = Invoke-Design POST (Design-UrlOn $cloneNsf "database" "dbTitle=Kyber%20DbIcon%20Clone") -OutFile $out
+if ($code -in @("200", "201", "409")) {
+  $code = Invoke-Design GET (Design-UrlOn $cloneNsf "dbicon") -OutFile $out
+  if ($code -ne "200") { Fail "GET /dbicon on $cloneNsf -> HTTP $code $(Get-ResponseText)" }
+  $cloneIcon = Get-ResponseText | ConvertFrom-Json
+  $cloneDxl = [string]$cloneIcon.dxl
+  $cloneImportFile = Join-Path $env:TEMP "smoke-dbicon-clones.json"
+  $cloneImport = @{
+    elements = @(
+      @{ type = "dbicon"; dxl = $cloneDxl },
+      @{ type = "dbicon"; dxl = $cloneDxl }
+    )
+  } | ConvertTo-Json -Compress -Depth 6
+  [IO.File]::WriteAllText($cloneImportFile, $cloneImport)
+  $code = Invoke-Design PUT (Design-UrlOn $cloneNsf "import" "compile=false") `
+    -BodyFile $cloneImportFile -ContentType "application/json" -OutFile $out
+  if ($code -ne "200") { Fail "PUT /import two dbicon on $cloneNsf -> HTTP $code $(Get-ResponseText)" }
+  $cloneImported = Get-ResponseText | ConvertFrom-Json
+  if ([int]$cloneImported.failed -ne 0) {
+    Fail "PUT /import two dbicon failed=$($cloneImported.failed) $($cloneImported.results | ConvertTo-Json -Compress)"
+  }
+  if ([int]$cloneImported.sameTitleStaged -lt 1) {
+    Fail "PUT /import two dbicon did not stage the extra clone"
+  }
+  $code = Invoke-Design GET (Design-UrlOn $cloneNsf "export") -OutFile $out
+  if ($code -ne "200") { Fail "GET /export $cloneNsf -> HTTP $code $(Get-ResponseText)" }
+  $cloneExport = Get-ResponseText | ConvertFrom-Json
+  $cloneDbicons = @($cloneExport.elements | Where-Object { $_.type -eq "dbicon" })
+  $cloneAsImage = @($cloneExport.elements | Where-Object { $_.type -eq "image" -and $_.name -eq '$DBIcon' })
+  if ($cloneAsImage.Count -gt 0) { Fail "GET /export listed extra `$DBIcon as image" }
+  if ($cloneDbicons.Count -lt 2) { Fail "GET /export dbicon count $($cloneDbicons.Count) after extra clone import" }
+  $code = Invoke-Design GET (Design-UrlOn $cloneNsf "images") -OutFile $out
+  if ($code -ne "200") { Fail "GET /images $cloneNsf -> HTTP $code $(Get-ResponseText)" }
+  if ((Get-ResponseText) -match [regex]::Escape('$DBIcon')) {
+    Fail "GET /images listed `$DBIcon after extra clone import"
+  }
+  $code = Invoke-Design DELETE (Design-UrlOn $cloneNsf "database") -OutFile $out
+  if ($code -ne "200") { Fail "DELETE /database $cloneNsf -> HTTP $code $(Get-ResponseText)" }
+  Ok "extra `$DBIcon clones round-trip as dbicon"
+} elseif ($code -eq "403") {
+  Ok "extra `$DBIcon clone round-trip skipped; POST /database needs Create databases & templates"
+} else {
+  Fail "POST /database $cloneNsf -> HTTP $code $(Get-ResponseText)"
+}
 
 foreach ($path in @("about", "using", "databasescript", "xspproperties")) {
   Invoke-SingletonCrud $path

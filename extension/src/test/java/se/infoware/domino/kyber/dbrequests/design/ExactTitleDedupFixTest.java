@@ -61,6 +61,21 @@ class ExactTitleDedupFixTest {
   }
 
   @Test
+  void keepsRichestDbIconWhenEmptyShellSharesTitle() {
+    JsonObject empty =
+        new JsonObject()
+            .put("type", "dbicon")
+            .put("dxl", "<imageresource name='$DBIcon'></imageresource>");
+    JsonObject full =
+        new JsonObject()
+            .put("type", "dbicon")
+            .put("dxl", "<imageresource name='$DBIcon'><png>aaa</png></imageresource>");
+    ExactTitleDedupFix.Result result = ExactTitleDedupFix.prepare(List.of(empty, full));
+    assertEquals(1, result.elements.size());
+    assertTrue(result.elements.get(0).getString("dxl").contains("png"));
+  }
+
+  @Test
   void keepsBothNonEmptySameTitleEvenIfOneRicher() {
     JsonObject lean =
         new JsonObject()
