@@ -3,6 +3,8 @@
   Hosted CI unit path: compile and run the Domino-free suite without proprietary KEEP jars.
   JNX API and Vert.x are on Maven Central. KEEP types used at compile time come from
   src/hosted-stubs. The full suite with real KEEP jars remains tools/run-unit-tests.ps1.
+  Vert.x is pinned to the current 4.5 patch so hosted Dependency-Check stays on a
+  supported Central classpath. Production Vert.x and Netty still come from DRAPI.
 
   Usage:
     mvn -f extension/pom-hosted-unit.xml test
@@ -21,7 +23,7 @@
     <java.version>21</java.version>
     <keep.version>1.50.2</keep.version>
     <domino.jnx.version>1.53.3</domino.jnx.version>
-    <vertx.version>4.5.32</vertx.version>
+    <vertx.version>4.5.38</vertx.version>
     <maven.compiler.plugin.version>3.13.0</maven.compiler.plugin.version>
     <maven.surefire.plugin.version>3.2.5</maven.surefire.plugin.version>
     <junit.version>5.11.4</junit.version>

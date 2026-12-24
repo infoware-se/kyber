@@ -1,19 +1,11 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
 import com.hcl.domino.keep.exceptions.KeepExceptionWrongDataRequest;
-import java.io.StringReader;
-import java.io.StringWriter;
 import java.util.Locale;
 import java.util.Set;
-import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.transform.OutputKeys;
-import javax.xml.transform.TransformerFactory;
-import javax.xml.transform.dom.DOMSource;
-import javax.xml.transform.stream.StreamResult;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
-import org.xml.sax.InputSource;
 
 /**
  * Agent language/action kinds: LotusScript, Formula, Simple action, Java, Imported Java.
@@ -145,14 +137,7 @@ final class AgentKinds {
     }
     String wanted = name.trim();
     try {
-      DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-      factory.setNamespaceAware(true);
-      factory.setValidating(false);
-      factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
-      factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
-      factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
-      factory.setExpandEntityReferences(false);
-      Document doc = factory.newDocumentBuilder().parse(new InputSource(new StringReader(dxl)));
+      Document doc = DxlXml.parse(dxl);
       Element root = doc.getDocumentElement();
       if (root == null) {
         throw new KeepExceptionWrongDataRequest("invalid design DXL: missing root element");
@@ -181,13 +166,7 @@ final class AgentKinds {
         }
       }
 
-      var transformer = TransformerFactory.newInstance().newTransformer();
-      transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "no");
-      transformer.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
-      transformer.setOutputProperty(OutputKeys.INDENT, "no");
-      StringWriter sw = new StringWriter();
-      transformer.transform(new DOMSource(doc), new StreamResult(sw));
-      String out = sw.toString();
+      String out = DxlXml.toXml(doc);
       if (!out.toLowerCase(Locale.ROOT).contains("<!doctype")
           && dxl.toLowerCase(Locale.ROOT).contains("<!doctype")) {
         int xmlEnd = out.indexOf("?>");

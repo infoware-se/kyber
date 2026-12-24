@@ -1,7 +1,6 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
 import com.hcl.domino.keep.exceptions.KeepExceptionWrongDataRequest;
-import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -13,12 +12,10 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import javax.xml.parsers.DocumentBuilderFactory;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
-import org.xml.sax.InputSource;
 
 /**
  * Validate design-element DXL and extract the design name from a required root element (e.g. {@code
@@ -542,7 +539,10 @@ final class DesignDxl {
     StringBuilder text = new StringBuilder();
     text.append("<item name='$ClassIndexItem'><textlist>");
     for (String cls : classes) {
-      text.append("<text>WEB-INF/classes/").append(cls).append(".class</text>");
+      if (cls == null || !cls.matches("[A-Za-z0-9_./$]+")) {
+        continue;
+      }
+      text.append("<text>WEB-INF/classes/").append(xmlText(cls)).append(".class</text>");
     }
     text.append("</textlist></item>");
     return text.toString();
@@ -604,11 +604,17 @@ final class DesignDxl {
     if (!close.find()) {
       return dxl;
     }
-    String safeText =
-        text == null ? "" : text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    String safeText = xmlText(text);
     String item =
         "<item name='" + xmlAttr(itemName, "'") + "'><text>" + safeText + "</text></item>";
     return close.replaceFirst(Matcher.quoteReplacement(item + "</" + close.group(1) + ">"));
+  }
+
+  private static String xmlText(String value) {
+    if (value == null) {
+      return "";
+    }
+    return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
   }
 
   private static String xmlAttr(String value, String quote) {
@@ -623,14 +629,7 @@ final class DesignDxl {
     if (dxl == null || dxl.isBlank()) {
       throw new KeepExceptionWrongDataRequest("dxl body is required");
     }
-    DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-    factory.setNamespaceAware(true);
-    factory.setValidating(false);
-    factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
-    factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
-    factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
-    factory.setExpandEntityReferences(false);
-    Document doc = factory.newDocumentBuilder().parse(new InputSource(new StringReader(dxl)));
+    Document doc = DxlXml.parse(dxl);
     Element root = doc.getDocumentElement();
     if (root == null) {
       throw new KeepExceptionWrongDataRequest("invalid design DXL: missing root element");

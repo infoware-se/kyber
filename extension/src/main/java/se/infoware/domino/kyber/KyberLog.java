@@ -41,26 +41,34 @@ public final class KyberLog {
 
   public static void info(Logger log, String message) {
     if (log.isLoggable(Level.INFO)) {
-      log.info(message);
+      log.info(oneLine(message));
     }
   }
 
   public static void warn(Logger log, String message) {
     if (log.isLoggable(Level.WARNING)) {
-      log.warning(message);
+      log.warning(oneLine(message));
     }
   }
 
   public static void fine(Logger log, String message) {
     if (log.isLoggable(Level.FINE)) {
-      log.fine(message);
+      log.fine(oneLine(message));
     }
   }
 
   public static void warn(Logger log, String message, Throwable error) {
     if (log.isLoggable(Level.WARNING)) {
-      log.log(Level.WARNING, message, error);
+      log.log(Level.WARNING, oneLine(message), error);
     }
+  }
+
+  /** Keep a log line on one row so a request value cannot forge a second record. */
+  static String oneLine(String message) {
+    if (message == null) {
+      return "";
+    }
+    return message.replace('\r', ' ').replace('\n', ' ');
   }
 
   /** Root logger for one-off messages without a class logger. */
