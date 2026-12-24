@@ -2,7 +2,7 @@
 
 Comments, commit messages, and documentation are written in English.
 
-Coding rules live in [CODING_STANDARDS.md](CODING_STANDARDS.md). Agent-specific lab rules live in [AGENTS.md](AGENTS.md).
+Coding rules live in [CODING_STANDARDS.md](CODING_STANDARDS.md). Public product rules live in [PUBLIC_STANDARDS.md](PUBLIC_STANDARDS.md). Agent-specific lab rules live in [AGENTS.md](AGENTS.md).
 
 ## Development
 
@@ -31,7 +31,7 @@ $env:DRAPI_HOME = "C:\Domino\restapi"
 | Extended smoke | `.\tools\smoke-kyber-api.ps1 -Extended` | Nightly / pre-release (heal probes) |
 | Release gate | `.\tools\release-gate.ps1` | Before tag + GitHub Release JAR |
 
-Unit tests run without a live Domino server. Hosted unit compiles against KEEP stubs because the keep-* jars are not on Maven Central. Hosted Vert.x is pinned to the current 4.5 patch so that Central classpath stays scannable. Production Vert.x, Netty, and KEEP come from DRAPI; the Kyber JAR does not bundle them. Full unit uses those jars from `DRAPI_HOME`. Live smoke needs DRAPI and a Kyber-enabled NSF. On this lab, pass `-SkipCertificateCheck` to smoke and to the lab suite.
+Unit tests run without a live Domino server. Hosted unit compiles against KEEP stubs because the keep-* jars are not on Maven Central. That hosted suite is the CI unit gate. Hosted Vert.x is pinned to the current 4.5 patch so that Central classpath stays scannable. Production Vert.x, Netty, and KEEP come from DRAPI; the Kyber JAR does not bundle them. The lab host also runs the same tests against the real keep-* jars from `DRAPI_HOME`. Live smoke needs DRAPI and a Kyber-enabled NSF. On this lab, pass `-SkipCertificateCheck` to smoke and to the lab suite.
 
 Dependency-Check reads `NVD_API_KEY` from the environment when it is set. Without a key the NVD update is slower and can hit rate limits. `-SkipUpdate` scans the local database after a successful update. Reports stay under `extension/target/`.
 
@@ -50,20 +50,21 @@ $env:DRAPI_HOME = "C:\Domino\restapi"
 
 ## Changes on `main`
 
-`main` requires a pull request and green **verify**, **unit-hosted**, **Analyze (java-kotlin)**, and **Analyze (actions)**. Approving reviews are not required. `enforce_admins` is on, so those rules apply to admin pushes as well.
+`main` requires a pull request and green **verify**, **unit-hosted**, **dependency-check**, **spotbugs**, **Analyze (java-kotlin)**, and **Analyze (actions)**. Approving reviews are not required. `enforce_admins` is on, so those rules apply to admin pushes as well.
 
 1. Keep the change focused.
 2. Run `.\build.ps1` in `extension` when you can.
 3. Keep `extension/pom.xml` version in sync with the version tables in `README.md` and `extension/README.md`, and with `info.version` in `openapi/openapi.kyber.json` (`.\tools\check-version-sync.ps1` / CI `verify`).
 4. On a lab host with `DRAPI_HOME`: run `.\tools\release-gate.ps1`, then tag `vX.Y.Z`, write release notes, and `gh release create` with the gate’s `infoware-kyber-X.Y.Z.jar`.
 
-**CI:** `verify` runs version sync and Google Java Format on GitHub-hosted Ubuntu. `unit-hosted` runs the Domino-free suite. `dependency-check` scans the hosted Maven graph and uploads the reports. `spotbugs` runs Find Security Bugs on the hosted KEEP-stub compile. CodeQL default setup scans `java-kotlin` and `actions`. Optional **unit** stays off while the repository is public; a self-hosted Domino runner would expose that host. Smoke is not in Actions. Before merge on a lab host, run `.\tools\run-lab-suite.ps1 -SkipCertificateCheck`.
+**CI:** this repository stays public. `verify` runs version sync and Google Java Format on GitHub-hosted Ubuntu. `unit-hosted` runs the Domino-free suite. `dependency-check` scans the hosted Maven graph and uploads the reports. `spotbugs` runs Find Security Bugs on the hosted KEEP-stub compile. CodeQL default setup scans `java-kotlin` and `actions`. Optional **unit** stays off; a self-hosted Domino runner would expose that host. Smoke is not in Actions. Before merge on a lab host, run `.\tools\run-lab-suite.ps1 -SkipCertificateCheck`. The public product rules are in [PUBLIC_STANDARDS.md](PUBLIC_STANDARDS.md).
 
 ## Related
 
 - MCP adapter: [Aldhani](https://github.com/infoware-se/aldhani) — tools, allowlist, write policy (not design routes)
 - Deploy / ops: [Yavin](https://github.com/infoware-se/yavin) — host pins, install, post-deploy smoke (not design routes)
 - Coding standards: [CODING_STANDARDS.md](CODING_STANDARDS.md)
+- Public product standard: [PUBLIC_STANDARDS.md](PUBLIC_STANDARDS.md)
 - Agent instructions: [AGENTS.md](AGENTS.md)
 - Security reports: [SECURITY.md](SECURITY.md)
 - Family boundary: [README — Boundary with Aldhani and Yavin](README.md#boundary-with-aldhani-and-yavin)

@@ -1,10 +1,11 @@
 # Agent instructions
 
-Read [CODING_STANDARDS.md](CODING_STANDARDS.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) before changing Kyber. The coding standard uses the Infoware headings: Java style, Effective Java, design, secure coding, OWASP, quality gate, and Domino.
+Read [CODING_STANDARDS.md](CODING_STANDARDS.md), [PUBLIC_STANDARDS.md](PUBLIC_STANDARDS.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) before changing Kyber. The coding standard uses the Infoware headings: Java style, Effective Java, design, secure coding, OWASP, quality gate, and Domino. The public product standard covers license, secrets, hosted CI, supply chain, and release integrity.
 
 ## Scope
 
 - This repo is the Kyber KEEP extension and its docs, tests, and smoke tools.
+- The repository stays public. CI stays on GitHub-hosted runners. Do not register a self-hosted Domino runner.
 - Aldhani is the MCP adapter. Yavin deploys hosts. Do not move those jobs into this repo.
 - Leave changes uncommitted unless the user asks to commit, sync, or ship.
 
@@ -21,6 +22,6 @@ Read [CODING_STANDARDS.md](CODING_STANDARDS.md), [CONTRIBUTING.md](CONTRIBUTING.
 ## Proof
 
 - A DXL or API fix needs a unit test when the behaviour is Domino-free, then live proof on a throwaway NSF.
-- Hosted unit is `.\tools\run-hosted-unit.ps1`. Dependency-Check is `.\tools\run-dependency-check.ps1`. Hosted SpotBugs is `.\tools\run-spotbugs.ps1 -Hosted`. The lab KEEP scan is `.\tools\run-spotbugs.ps1` and needs `DRAPI_HOME`. On a lab host, `.\tools\run-lab-suite.ps1 -SkipCertificateCheck` runs version sync, Java format, Dependency-Check, full unit, SpotBugs, and must-pass smoke.
+- Hosted unit is `.\tools\run-hosted-unit.ps1`. Dependency-Check is `.\tools\run-dependency-check.ps1`. Hosted SpotBugs is `.\tools\run-spotbugs.ps1 -Hosted`. Those three jobs, plus `verify` and CodeQL, are the public CI gate. The lab KEEP scan is `.\tools\run-spotbugs.ps1` and needs `DRAPI_HOME`. On a lab host, `.\tools\run-lab-suite.ps1 -SkipCertificateCheck` runs version sync, Java format, Dependency-Check, full unit, SpotBugs, and must-pass smoke.
 - Must-pass smoke is `.\tools\smoke-kyber-api.ps1`. Extended smoke adds `-Extended -SkipCertificateCheck` on this lab.
 - File remaining confirmed gaps as GitHub issues.
