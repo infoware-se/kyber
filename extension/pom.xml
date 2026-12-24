@@ -23,7 +23,7 @@
         <keep.version>1.50.2</keep.version>
         <domino.jnx.version>1.53.3</domino.jnx.version>
         <maven.compiler.plugin.version>3.16.0</maven.compiler.plugin.version>
-        <maven.surefire.plugin.version>3.2.5</maven.surefire.plugin.version>
+        <maven.surefire.plugin.version>3.7.0</maven.surefire.plugin.version>
         <junit.version>6.1.3</junit.version>
         <jacoco.version>0.8.16</jacoco.version>
         <cyclonedx.version>2.9.3</cyclonedx.version>
