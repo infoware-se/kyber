@@ -1,6 +1,6 @@
 # CERT Java rules that apply to Kyber
 
-Kyber is a KEEP extension. These SEI CERT Oracle Coding Standard for Java rules are the ones that match the current code. The lab host scans the full KEEP build with SpotBugs and Find Security Bugs (`tools/run-spotbugs.ps1`). Hosted CI cannot load the keep-* jars, so that scanner stays off GitHub Actions while the repository is public.
+Kyber is a KEEP extension. These SEI CERT Oracle Coding Standard for Java rules are the ones that match the current code. CI scans the hosted KEEP-stub compile with SpotBugs and Find Security Bugs (`tools/run-spotbugs.ps1 -Hosted`). The lab host also scans the full KEEP build (`tools/run-spotbugs.ps1`).
 
 | Rule | Why it applies | How Kyber meets it |
 | --- | --- | --- |

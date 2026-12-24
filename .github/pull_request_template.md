@@ -7,6 +7,7 @@
 - [ ] `.\tools\check-java-format.ps1` passes
 - [ ] `.\tools\run-hosted-unit.ps1` passes
 - [ ] `.\tools\run-dependency-check.ps1` passes
+- [ ] `.\tools\run-spotbugs.ps1 -Hosted` passes
 - [ ] On a lab host: `.\tools\run-lab-suite.ps1 -SkipCertificateCheck` (version sync, Java format, Dependency-Check, full unit, SpotBugs, must-pass smoke)
 - [ ] `extension\build.ps1` passes locally when the change touches Java or the API
 - [ ] For a release: `.\tools\release-gate.ps1` (or `-SkipSmoke`) before tag / JAR upload

@@ -14,4 +14,8 @@
     <Class name="se.infoware.domino.kyber.dbrequests.design.DesignDxl"/>
     <Method name="classIndexItem"/>
   </Match>
+  <!-- Hosted CI compiles Kyber against KEEP stubs. Scan Kyber classes, not the stubs. -->
+  <Match>
+    <Package name="~com\.hcl\.domino\.keep.*"/>
+  </Match>
 </FindBugsFilter>

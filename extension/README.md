@@ -575,7 +575,8 @@ cd extension
 ..\tools\run-hosted-unit.ps1             # Domino-free suite (CI unit-hosted)
 ..\tools\run-dependency-check.ps1        # OWASP Dependency-Check on the hosted Maven graph
 ..\tools\run-unit-tests.ps1              # full unit with DRAPI_HOME
-..\tools\run-spotbugs.ps1                # SpotBugs + Find Security Bugs; needs DRAPI_HOME
+..\tools\run-spotbugs.ps1 -Hosted        # SpotBugs + Find Security Bugs on KEEP stubs (CI)
+..\tools\run-spotbugs.ps1                # same fail-list on the full KEEP build; needs DRAPI_HOME
 ..\tools\run-lab-suite.ps1 -SkipCertificateCheck  # version sync + Java format + Dependency-Check + full unit + SpotBugs + must-pass smoke
 ..\tools\smoke-kyber-api.ps1             # must-pass live smoke
 ..\tools\smoke-kyber-api.ps1 -Extended   # + Local/ heal (nightly / pre-release)

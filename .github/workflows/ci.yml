@@ -13,6 +13,7 @@ permissions:
 # verify = version sync + Google Java Format; unit-hosted = Domino-free suite via pom-hosted-unit.xml
 # (JNX + Vert.x Central, KEEP compile stubs).
 # dependency-check = OWASP Dependency-Check on that hosted Maven graph.
+# spotbugs = SpotBugs + Find Security Bugs on the hosted KEEP-stub compile.
 # unit = optional self-hosted full suite when vars.KYBER_SELF_HOSTED_UNIT=true.
 # Leave that variable unset while the repository is public.
 # Smoke stays on the Kyber lab host (tools/run-lab-suite.ps1, tools/release-gate.ps1).
@@ -76,6 +77,26 @@ jobs:
         with:
           name: dependency-check
           path: extension/target/dependency-check-report.*
+          if-no-files-found: ignore
+
+  spotbugs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: SpotBugs + Find Security Bugs (hosted KEEP stubs)
+        shell: pwsh
+        run: ./tools/run-spotbugs.ps1 -Hosted
+      - name: Upload SpotBugs report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: spotbugs
+          path: extension/target/spotbugsXml.xml
           if-no-files-found: ignore
 
   unit:

@@ -29,10 +29,11 @@ Reference: [Google Java Style Guide](https://google.github.io/styleguide/javagui
 - Use the existing KEEP exception types. Do not swallow a failure that the caller must see.
 - Log through `KyberLog` under `se.infoware.domino.kyber`.
 - Keep dependencies versioned in `pom.xml`.
+- CI `spotbugs` runs SpotBugs 4.10.5.0 with Find Security Bugs 1.14.0 on the hosted KEEP-stub compile (`tools/run-spotbugs.ps1 -Hosted`).
 
 **Goal**
 
-- Run SpotBugs in CI when the full KEEP build can run there. The lab host already runs it.
+- Keep that scanner pin current. The lab host still scans the full KEEP build.
 
 Reference: *Effective Java*, Joshua Bloch
 
@@ -59,11 +60,11 @@ Reference: *Effective Java*, Joshua Bloch
 - Handle missing notes as the existing 404/400 mapping.
 - CERT Java rules that apply to this KEEP extension are listed in [docs/cert-java-rules.md](docs/cert-java-rules.md).
 - Design DXL is parsed and serialized through `DxlXml`.
-- On a lab host, `tools/run-spotbugs.ps1` runs SpotBugs 4.10.5.0 with Find Security Bugs 1.14.0 against the full KEEP build.
+- CI `spotbugs` runs `tools/run-spotbugs.ps1 -Hosted`. On a lab host, `tools/run-spotbugs.ps1` also scans the full KEEP build.
 
 **Goal**
 
-- Run that SpotBugs scan in CI when CI can load the DRAPI jars.
+- Keep the CERT scanner pin current.
 
 References: [Oracle Secure Coding Guidelines for Java SE](https://www.oracle.com/java/technologies/javase/seccodeguide.html), [SEI CERT Oracle Coding Standard for Java](https://wiki.sei.cmu.edu/confluence/display/java/SEI+CERT+Oracle+Coding+Standard+for+Java)
 
@@ -90,7 +91,7 @@ Reference: [OWASP](https://owasp.org/)
 
 **Now**
 
-- CI `verify` checks version sync and Google Java Format. CI `unit-hosted` runs the Domino-free suite with compile-time KEEP stubs. CI `dependency-check` scans the hosted Maven graph. CodeQL scans `java-kotlin` and `actions`.
+- CI `verify` checks version sync and Google Java Format. CI `unit-hosted` runs the Domino-free suite with compile-time KEEP stubs. CI `dependency-check` scans the hosted Maven graph. CI `spotbugs` runs Find Security Bugs on that stub compile. CodeQL scans `java-kotlin` and `actions`.
 - `main` requires a pull request and green `verify`, `unit-hosted`, `Analyze (java-kotlin)`, and `Analyze (actions)`. Approving reviews are not required. `enforce_admins` is on.
 - Full unit tests need `DRAPI_HOME` and the real KEEP jars.
 - On a lab host, `tools/run-lab-suite.ps1` runs version sync, Java format, Dependency-Check, full unit tests, SpotBugs, and must-pass smoke. Live behaviour is proved with `tools/smoke-kyber-api.ps1`. Release uses `tools/release-gate.ps1`.
