@@ -35,14 +35,12 @@ Comments, commit messages, and documentation are English.
 
 - CI runs on GitHub-hosted runners. A self-hosted Domino runner stays off.
 - `main` requires a pull request and green `verify`, `unit-hosted`, `dependency-check`, `spotbugs`, `Analyze (java-kotlin)`, and `Analyze (actions)`. Approving reviews are not required. `enforce_admins` is on.
-- The CI workflow token is `contents: read`.
+- The repository default workflow token is read-only. CI sets `contents: read`. GitHub Actions are pinned to commit SHAs.
 - Hosted unit, Dependency-Check, and SpotBugs are the public merge tests. The lab host still runs KEEP compile, the KEEP SpotBugs scan, live smoke, and the release gate.
+- OpenSSF Scorecard runs on `main` and on a weekly schedule. Scorecard is not a merge gate.
 
 **Goal**
 
-- Pin every GitHub Action to a commit SHA ([#49](https://github.com/infoware-se/kyber/issues/49)).
-- Set the repository default workflow token to read-only ([#49](https://github.com/infoware-se/kyber/issues/49)).
-- Add OpenSSF Scorecard on GitHub-hosted CI ([#54](https://github.com/infoware-se/kyber/issues/54)).
 - Require an approving review and `CODEOWNERS` when Infoware has a second reviewer for this repository ([#55](https://github.com/infoware-se/kyber/issues/55)).
 
 ## 4. Supply chain
@@ -52,38 +50,37 @@ Comments, commit messages, and documentation are English.
 - Maven dependencies are versioned in `extension/pom.xml` and `extension/pom-hosted-unit.xml`.
 - CI `dependency-check` scans the hosted Maven graph and fails on CVSS 7 or higher.
 - Google Java Format is pinned by version and SHA-256 in `tools/check-java-format.ps1`.
-- Dependabot security updates are on. Dependabot version updates currently cover GitHub Actions.
+- Dependabot security updates are on. Dependabot version updates cover GitHub Actions and Maven in `extension/pom.xml`. KEEP and JNX stay ignored so those versions follow DRAPI. CI `verify` keeps shared versions in `pom-hosted-unit.xml` aligned with `pom.xml`.
 
 **Goal**
 
-- Add Dependabot version updates for Maven ([#50](https://github.com/infoware-se/kyber/issues/50)).
 - Keep scanner and formatter pins current.
 
 ## 5. Tests and analysis
 
 **Now**
 
-- CI `unit-hosted` runs the Domino-free unit suite. That suite is the same unit tests as the lab KEEP build.
+- CI `unit-hosted` runs the Domino-free unit suite. That suite is the same unit tests as the lab KEEP build. JaCoCo fails the hosted suite when line coverage is below 30%.
 - CI `spotbugs` runs Find Security Bugs on the hosted KEEP-stub compile. CodeQL scans `java-kotlin` and `actions`.
 - A confirmed DXL gap gets a fixer, a catalog row, and a unit test.
+- Hosted unit fuzzes `DxlXml` parse and serialize, including Designer `DOCTYPE` and external entities.
 
 **Goal**
 
-- JaCoCo, SonarQube, and a numeric coverage bar become merge requirements after Infoware runs those tools on this repo ([#52](https://github.com/infoware-se/kyber/issues/52)).
-- Fuzz `DxlXml` parse and serialize on GitHub-hosted CI ([#53](https://github.com/infoware-se/kyber/issues/53)).
+- SonarQube becomes a merge requirement after Infoware runs that tool on this repo ([#52](https://github.com/infoware-se/kyber/issues/52)).
 
 ## 6. Release
 
 **Now**
 
-- A release uses `tools/release-gate.ps1`, a `vX.Y.Z` tag, and a GitHub Release with `infoware-kyber-X.Y.Z.jar`.
+- A release uses `tools/release-gate.ps1`, a `vX.Y.Z` tag, and a GitHub Release with `infoware-kyber-X.Y.Z.jar`, the SHA-256 file, and the CycloneDX SBOM.
+- The release note includes the JAR SHA-256.
+- After the release is published, GitHub artifact attestation signs the JAR.
 - Version numbers stay in sync across `extension/pom.xml`, the READMEs, and OpenAPI.
 - Yavin deploys that JAR onto hosts. This repository does not install onto live servers.
 
 **Goal**
 
-- Publish the release JAR SHA-256 in the release note ([#51](https://github.com/infoware-se/kyber/issues/51)).
-- Attach an SBOM to the GitHub Release ([#51](https://github.com/infoware-se/kyber/issues/51)).
-- Sign the release JAR ([#51](https://github.com/infoware-se/kyber/issues/51)).
+- Keep the release attestation workflow and SBOM plugin current.
 
 Reference: [OpenSSF Scorecard](https://scorecard.dev/), [OpenSSF Best Practices](https://www.bestpractices.dev/)

@@ -4,3 +4,11 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  - package-ecosystem: maven
+    directory: /extension
+    schedule:
+      interval: monthly
+    ignore:
+      # KEEP and JNX versions follow the DRAPI host, not Maven Central drift.
+      - dependency-name: "com.hcl.domino.keep:*"
+      - dependency-name: "com.hcl.domino:domino-jnx-api-r145"

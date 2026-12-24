@@ -92,7 +92,8 @@ Reference: [OWASP](https://owasp.org/)
 **Now**
 
 - This repository stays public. CI runs on GitHub-hosted runners. A self-hosted Domino runner stays off.
-- CI `verify` checks version sync and Google Java Format. CI `unit-hosted` runs the Domino-free suite with compile-time KEEP stubs. That suite is the same unit tests as the lab KEEP build. CI `dependency-check` scans the hosted Maven graph. CI `spotbugs` runs Find Security Bugs on that stub compile. CodeQL scans `java-kotlin` and `actions`.
+- GitHub Actions are pinned to commit SHAs. The repository default workflow token is read-only.
+- CI `verify` checks version sync and Google Java Format. CI `unit-hosted` runs the Domino-free suite with compile-time KEEP stubs. That suite is the same unit tests as the lab KEEP build. JaCoCo fails hosted unit when line coverage is below 30%. CI `dependency-check` scans the hosted Maven graph. CI `spotbugs` runs Find Security Bugs on that stub compile. CodeQL scans `java-kotlin` and `actions`. OpenSSF Scorecard runs on `main`.
 - `main` requires a pull request and green `verify`, `unit-hosted`, `dependency-check`, `spotbugs`, `Analyze (java-kotlin)`, and `Analyze (actions)`. Approving reviews are not required. `enforce_admins` is on.
 - `DRAPI_HOME` is required for the KEEP compile, the lab KEEP SpotBugs scan, live smoke, and the release gate.
 - On a lab host, `tools/run-lab-suite.ps1` runs version sync, Java format, Dependency-Check, full unit tests, SpotBugs, and must-pass smoke. Live behaviour is proved with `tools/smoke-kyber-api.ps1`. Release uses `tools/release-gate.ps1`.
@@ -101,7 +102,7 @@ Reference: [OWASP](https://owasp.org/)
 
 **Goal**
 
-- SonarQube, JaCoCo, and a numeric coverage bar become merge requirements after Infoware runs those tools on this repo ([#52](https://github.com/infoware-se/kyber/issues/52)). Public-product goals are listed in [PUBLIC_STANDARDS.md](PUBLIC_STANDARDS.md).
+- SonarQube becomes a merge requirement after Infoware runs that tool on this repo ([#52](https://github.com/infoware-se/kyber/issues/52)). Public-product goals are listed in [PUBLIC_STANDARDS.md](PUBLIC_STANDARDS.md).
 
 ## 7. HCL Domino — how code fits the platform
 

@@ -9,6 +9,8 @@ extension/*.dll
 
 # Local release-gate JAR copies (upload via gh release; do not commit)
 /infoware-kyber-*.jar
+/infoware-kyber-*.jar.sha256
+/infoware-kyber-*.cdx.json
 
 # Design exports stay on disk. They are not part of the repo.
 /domino/

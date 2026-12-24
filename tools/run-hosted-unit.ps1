@@ -4,8 +4,8 @@
 
 .DESCRIPTION
   Uses extension/pom-hosted-unit.xml: JUnit, JNX API, and Vert.x from Maven Central,
-  plus compile-time KEEP stubs. Full suite with real KEEP jars remains
-  tools/run-unit-tests.ps1.
+  plus compile-time KEEP stubs. JaCoCo fails when hosted line coverage is below 30%.
+  Full suite with real KEEP jars remains tools/run-unit-tests.ps1.
 #>
 param(
   [string]$Test = ""
