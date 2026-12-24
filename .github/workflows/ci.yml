@@ -12,6 +12,7 @@ permissions:
 # Full jar build needs HCL DRAPI keep-* JARs on a Domino host.
 # verify = version sync + Google Java Format; unit-hosted = Domino-free suite via pom-hosted-unit.xml
 # (JNX + Vert.x Central, KEEP compile stubs).
+# dependency-check = OWASP Dependency-Check on that hosted Maven graph.
 # unit = optional self-hosted full suite when vars.KYBER_SELF_HOSTED_UNIT=true.
 # Leave that variable unset while the repository is public.
 # Smoke stays on the Kyber lab host (tools/run-lab-suite.ps1, tools/release-gate.ps1).
@@ -45,6 +46,37 @@ jobs:
       - name: Hosted Domino-free unit tests (no KEEP JARs)
         shell: pwsh
         run: ./tools/run-hosted-unit.ps1
+
+  dependency-check:
+    runs-on: ubuntu-latest
+    # First NVD update without an API key can take more than 30 minutes.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Cache NVD database
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: dependency-check-nvd-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            dependency-check-nvd-${{ runner.os }}-
+      - name: OWASP Dependency-Check (hosted Maven graph)
+        shell: pwsh
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: ./tools/run-dependency-check.ps1
+      - name: Upload Dependency-Check reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-check
+          path: extension/target/dependency-check-report.*
+          if-no-files-found: ignore
 
   unit:
     if: ${{ vars.KYBER_SELF_HOSTED_UNIT == 'true' }}

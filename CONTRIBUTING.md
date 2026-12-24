@@ -23,15 +23,21 @@ $env:DRAPI_HOME = "C:\Domino\restapi"
 | Version sync | `.\tools\check-version-sync.ps1` | CI `verify`; before release |
 | Java format | `.\tools\check-java-format.ps1` | CI `verify`; `-Replace` writes Google Java Format |
 | Hosted unit | `.\tools\run-hosted-unit.ps1` | CI `unit-hosted` on every change (JNX + Vert.x Central, KEEP compile stubs) |
+| Dependency-Check | `.\tools\run-dependency-check.ps1` | CI `dependency-check`; hosted Maven graph; fails on CVSS 7+ |
 | Unit | `.\tools\run-unit-tests.ps1` | Local full suite with real keep-* jars |
+| SpotBugs | `.\tools\run-spotbugs.ps1` | Lab host with `DRAPI_HOME`; Find Security Bugs on the KEEP build |
 | Must-pass smoke | `.\tools\smoke-kyber-api.ps1` | Before merge / after install |
-| Lab suite | `.\tools\run-lab-suite.ps1` | Lab host: version sync, Java format, full unit, must-pass smoke |
+| Lab suite | `.\tools\run-lab-suite.ps1` | Lab host: version sync, Java format, Dependency-Check, full unit, SpotBugs, must-pass smoke |
 | Extended smoke | `.\tools\smoke-kyber-api.ps1 -Extended` | Nightly / pre-release (heal probes) |
 | Release gate | `.\tools\release-gate.ps1` | Before tag + GitHub Release JAR |
 
-Unit tests run without a live Domino server. Hosted unit compiles against KEEP stubs because the keep-* jars are not on Maven Central. Full unit uses those jars from `DRAPI_HOME`. Live smoke needs DRAPI and a Kyber-enabled NSF. On this lab, pass `-SkipCertificateCheck` to smoke and to the lab suite.
+Unit tests run without a live Domino server. Hosted unit compiles against KEEP stubs because the keep-* jars are not on Maven Central. Hosted Vert.x is pinned to the current 4.5 patch so that Central classpath stays scannable. Production Vert.x, Netty, and KEEP come from DRAPI; the Kyber JAR does not bundle them. Full unit uses those jars from `DRAPI_HOME`. Live smoke needs DRAPI and a Kyber-enabled NSF. On this lab, pass `-SkipCertificateCheck` to smoke and to the lab suite.
 
-**Release gate** (`tools/release-gate.ps1`) is Kyber API quality only: version sync, Java format, no untracked `defaults/` resources, `mvn package`, copy `infoware-kyber-<version>.jar`, then Extended smoke. It does **not** call [Aldhani](https://github.com/infoware-se/aldhani) or [Yavin](https://github.com/infoware-se/yavin). Host install and post-deploy “what’s loaded?” smoke belong in Yavin.
+Dependency-Check reads `NVD_API_KEY` from the environment when it is set. Without a key the NVD update is slower and can hit rate limits. `-SkipUpdate` scans the local database after a successful update. Reports stay under `extension/target/`.
+
+SpotBugs needs the real keep-* jars from `DRAPI_HOME`. It stays off GitHub-hosted CI while those jars are unavailable and the repository is public. CERT rules that apply here are in [docs/cert-java-rules.md](docs/cert-java-rules.md).
+
+**Release gate** (`tools/release-gate.ps1`) is Kyber API quality only: version sync, Java format, Dependency-Check, SpotBugs, no untracked `defaults/` resources, `mvn package`, copy `infoware-kyber-<version>.jar`, then Extended smoke. It does **not** call [Aldhani](https://github.com/infoware-se/aldhani) or [Yavin](https://github.com/infoware-se/yavin). Host install and post-deploy “what’s loaded?” smoke belong in Yavin.
 
 ```powershell
 $env:DRAPI_HOME = "C:\Domino\restapi"
@@ -51,7 +57,7 @@ $env:DRAPI_HOME = "C:\Domino\restapi"
 3. Keep `extension/pom.xml` version in sync with the version tables in `README.md` and `extension/README.md`, and with `info.version` in `openapi/openapi.kyber.json` (`.\tools\check-version-sync.ps1` / CI `verify`).
 4. On a lab host with `DRAPI_HOME`: run `.\tools\release-gate.ps1`, then tag `vX.Y.Z`, write release notes, and `gh release create` with the gate’s `infoware-kyber-X.Y.Z.jar`.
 
-**CI:** `verify` runs version sync and Google Java Format on GitHub-hosted Ubuntu. `unit-hosted` runs the Domino-free suite. CodeQL default setup scans `java-kotlin` and `actions`. Optional **unit** stays off while the repository is public; a self-hosted Domino runner would expose that host. Smoke is not in Actions. Before merge on a lab host, run `.\tools\run-lab-suite.ps1 -SkipCertificateCheck`.
+**CI:** `verify` runs version sync and Google Java Format on GitHub-hosted Ubuntu. `unit-hosted` runs the Domino-free suite. `dependency-check` scans the hosted Maven graph and uploads the reports. CodeQL default setup scans `java-kotlin` and `actions`. Optional **unit** stays off while the repository is public; a self-hosted Domino runner would expose that host. Smoke is not in Actions. Before merge on a lab host, run `.\tools\run-lab-suite.ps1 -SkipCertificateCheck`.
 
 ## Related
 

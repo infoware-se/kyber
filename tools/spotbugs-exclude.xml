@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Accepted FindSecBugs reports. About and Using are built from fixed blocks;
+  the text is escaped before it is written into the DXL string.
+-->
+<FindBugsFilter>
+  <Match>
+    <Bug pattern="POTENTIAL_XML_INJECTION"/>
+    <Class name="se.infoware.domino.kyber.dbrequests.design.DefaultsDatabaseHelp"/>
+  </Match>
+  <!-- Class names come from class-file UTF-8, must match a Java internal-name charset, and are escaped with xmlText. -->
+  <Match>
+    <Bug pattern="POTENTIAL_XML_INJECTION"/>
+    <Class name="se.infoware.domino.kyber.dbrequests.design.DesignDxl"/>
+    <Method name="classIndexItem"/>
+  </Match>
+</FindBugsFilter>

@@ -8,7 +8,6 @@ import com.hcl.domino.dxl.DxlImporter;
 import com.hcl.domino.keep.exceptions.KeepExceptionServer;
 import com.hcl.domino.keep.exceptions.KeepExceptionWrongDataRequest;
 import io.vertx.core.json.JsonObject;
-import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,11 +16,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.logging.Logger;
-import javax.xml.parsers.DocumentBuilderFactory;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
-import org.xml.sax.InputSource;
 import se.infoware.domino.kyber.KyberLog;
 
 /**
@@ -605,15 +602,7 @@ final class SameTitleDupFix {
     if (dxl == null || dxl.isBlank()) {
       return out;
     }
-    DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-    factory.setNamespaceAware(true);
-    factory.setValidating(false);
-    factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
-    factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
-    factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
-    factory.setExpandEntityReferences(false);
-    org.w3c.dom.Document xml =
-        factory.newDocumentBuilder().parse(new InputSource(new StringReader(dxl)));
+    org.w3c.dom.Document xml = DxlXml.parse(dxl);
     Element root = xml.getDocumentElement();
     if (root == null) {
       return out;

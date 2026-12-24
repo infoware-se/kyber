@@ -138,6 +138,23 @@ class DesignDxlTest {
   }
 
   @Test
+  void classIndexDropsAClassNameThatIsNotAJavaInternalName() {
+    String inner = classItem("$ClassData0", "xsp/<script>");
+    String dxl =
+        """
+        <note>
+        %s
+        <item name='$ClassIndexItem'><textlist/></item>
+        </note>
+        """
+            .formatted(inner);
+    String out = DesignDxl.withClassIndex(dxl);
+    assertFalse(out.contains("<script"));
+    assertFalse(out.contains("xsp/<"));
+    assertTrue(out.contains("$ClassIndexItem"));
+  }
+
+  @Test
   void starterXPageClassFilesRebuildTheIndexInItemOrder() throws Exception {
     String dxl =
         new String(

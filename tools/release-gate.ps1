@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Pre-release gate for Kyber: versions, Java format, clean defaults tree, unit/package, Extended smoke.
+  Pre-release gate for Kyber: versions, Java format, Dependency-Check, SpotBugs, clean defaults tree, unit/package, Extended smoke.
 
 .DESCRIPTION
   Kyber product quality only (/api/kyber-v1). Does not call Aldhani (MCP) or Yavin (deploy).
@@ -48,6 +48,9 @@ if ($LASTEXITCODE -ne 0) { throw "check-version-sync.ps1 failed" }
 & (Join-Path $PSScriptRoot "check-java-format.ps1")
 if ($LASTEXITCODE -ne 0) { throw "check-java-format.ps1 failed" }
 
+& (Join-Path $PSScriptRoot "run-dependency-check.ps1")
+if ($LASTEXITCODE -ne 0) { throw "run-dependency-check.ps1 failed" }
+
 $pomLine = Select-String -Path (Join-Path $RepoRoot "extension\pom.xml") -Pattern '<version>([^<]+)</version>' |
   Select-Object -First 1
 $version = $pomLine.Matches.Groups[1].Value
@@ -84,6 +87,9 @@ $jarSrc = Join-Path $RepoRoot "extension\target\infoware-kyber.jar"
 if (-not (Test-Path $jarSrc)) {
   throw "Missing $jarSrc after build"
 }
+
+& (Join-Path $PSScriptRoot "run-spotbugs.ps1") -SkipCompile
+if ($LASTEXITCODE -ne 0) { throw "run-spotbugs.ps1 failed" }
 $jarOut = Join-Path $RepoRoot "infoware-kyber-$version.jar"
 Copy-Item $jarSrc $jarOut -Force
 Write-Host "Release JAR: $jarOut" -ForegroundColor Green
