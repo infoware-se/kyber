@@ -5,7 +5,8 @@
 .DESCRIPTION
   Checks README.md, extension/README.md, and OpenAPI info.version against the
   first <version> in extension/pom.xml. Also checks that shared versions in
-  pom-hosted-unit.xml match pom.xml. Used by CI verify and tools/release-gate.ps1.
+  pom-hosted-unit.xml match pom.xml. Run tools/sync-hosted-pom.ps1 to copy those
+  versions. Used by CI verify and tools/release-gate.ps1.
   Kyber-only — does not call Aldhani or Yavin.
 #>
 $ErrorActionPreference = "Stop"

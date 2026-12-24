@@ -21,6 +21,7 @@ $env:DRAPI_HOME = "C:\Domino\restapi"
 | Layer | Command | When |
 | --- | --- | --- |
 | Version sync | `.\tools\check-version-sync.ps1` | CI `verify`; before release |
+| Hosted POM sync | `.\tools\sync-hosted-pom.ps1` | After a Maven Dependabot bump of `extension/pom.xml` |
 | Java format | `.\tools\check-java-format.ps1` | CI `verify`; `-Replace` writes Google Java Format |
 | Hosted unit | `.\tools\run-hosted-unit.ps1` | CI `unit-hosted` on every change (JNX + Vert.x Central, KEEP compile stubs, JaCoCo 30% line bar) |
 | Dependency-Check | `.\tools\run-dependency-check.ps1` | CI `dependency-check`; hosted Maven graph; fails on CVSS 7+ |
@@ -57,7 +58,7 @@ $env:DRAPI_HOME = "C:\Domino\restapi"
 3. Keep `extension/pom.xml` version in sync with the version tables in `README.md` and `extension/README.md`, and with `info.version` in `openapi/openapi.kyber.json` (`.\tools\check-version-sync.ps1` / CI `verify`).
 4. On a lab host with `DRAPI_HOME`: run `.\tools\release-gate.ps1`, then tag `vX.Y.Z`, write release notes that include the JAR SHA-256, and `gh release create` with the gate’s `infoware-kyber-X.Y.Z.jar`, `.sha256`, and `.cdx.json`. GitHub artifact attestation then signs the published JAR.
 
-**CI:** this repository stays public. `verify` runs version sync and Google Java Format on GitHub-hosted Ubuntu. `unit-hosted` runs the Domino-free suite. `dependency-check` scans the hosted Maven graph and uploads the reports. `spotbugs` runs Find Security Bugs on the hosted KEEP-stub compile. CodeQL default setup scans `java-kotlin` and `actions`. OpenSSF Scorecard runs on `main`. GitHub Actions are pinned to commit SHAs. Optional **unit** stays off; a self-hosted Domino runner would expose that host. Smoke is not in Actions. Before merge on a lab host, run `.\tools\run-lab-suite.ps1 -SkipCertificateCheck`. The public product rules are in [PUBLIC_STANDARDS.md](PUBLIC_STANDARDS.md).
+**CI:** this repository stays public. `verify` runs version sync and Google Java Format on GitHub-hosted Ubuntu. `unit-hosted` runs the Domino-free suite. `dependency-check` scans the hosted Maven graph and uploads the reports. `spotbugs` runs Find Security Bugs on the hosted KEEP-stub compile. CodeQL advanced setup scans `java-kotlin` and `actions`, including Dependabot pull requests. OpenSSF Scorecard runs on `main`. GitHub Actions are pinned to commit SHAs. Optional **unit** stays off; a self-hosted Domino runner would expose that host. Smoke is not in Actions. Before merge on a lab host, run `.\tools\run-lab-suite.ps1 -SkipCertificateCheck`. The public product rules are in [PUBLIC_STANDARDS.md](PUBLIC_STANDARDS.md).
 
 ## Related
 
