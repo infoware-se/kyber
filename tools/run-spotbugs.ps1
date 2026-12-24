@@ -1,18 +1,23 @@
 <#
 .SYNOPSIS
-  Run SpotBugs with Find Security Bugs on the full KEEP build.
+  Run SpotBugs with Find Security Bugs on Kyber classes.
 
 .DESCRIPTION
-  Needs DRAPI_HOME so Kyber can compile against the real keep-* jars.
   Pins spotbugs-maven-plugin 4.10.5.0 and findsecbugs-plugin 1.14.0.
-  Hosted CI cannot run this scan while the keep-* jars stay off Maven Central.
+  Default: compile against the real keep-* jars from DRAPI_HOME.
+  -Hosted: compile against KEEP stubs in pom-hosted-unit.xml so GitHub-hosted
+  CI can run the same security fail-list without proprietary jars.
   Fails when a remaining security finding is in the fail list below.
 
 .PARAMETER SkipCompile
   Reuse classes already compiled under extension/target/classes.
+
+.PARAMETER Hosted
+  Use the hosted KEEP-stub compile. Does not need DRAPI_HOME.
 #>
 param(
-  [switch]$SkipCompile
+  [switch]$SkipCompile,
+  [switch]$Hosted
 )
 
 $ErrorActionPreference = "Stop"
@@ -20,6 +25,7 @@ $RepoRoot = Split-Path $PSScriptRoot -Parent
 $ExtensionRoot = Join-Path $RepoRoot "extension"
 $ToolsMaven = Join-Path $RepoRoot ".tools\apache-maven-3.9.9\bin\mvn.cmd"
 $Exclude = Join-Path $PSScriptRoot "spotbugs-exclude.xml"
+$HostedPom = Join-Path $ExtensionRoot "pom-hosted-unit.xml"
 $Plugin = "com.github.spotbugs:spotbugs-maven-plugin:4.10.5.0"
 $FindSecBugs = "com.h3xstream.findsecbugs:findsecbugs-plugin:1.14.0"
 $FailTypes = @(
@@ -75,8 +81,12 @@ function Resolve-Mvn {
   return $null
 }
 
-if (-not $env:DRAPI_HOME -or -not (Test-Path $env:DRAPI_HOME)) {
-  throw "Set DRAPI_HOME to a Domino REST install (keep-* JARs). Example: `$env:DRAPI_HOME = 'C:\Domino\restapi'"
+if ($Hosted) {
+  if (-not (Test-Path $HostedPom)) {
+    throw "Missing $HostedPom"
+  }
+} elseif (-not $env:DRAPI_HOME -or -not (Test-Path $env:DRAPI_HOME)) {
+  throw "Set DRAPI_HOME to a Domino REST install (keep-* JARs), or pass -Hosted. Example: `$env:DRAPI_HOME = 'C:\Domino\restapi'"
 }
 
 $javaHome = Resolve-JavaHome
@@ -94,8 +104,13 @@ Write-Host "Maven: $mvn"
 Push-Location $ExtensionRoot
 try {
   if (-not $SkipCompile) {
-    Write-Host "=== Compile full KEEP build ===" -ForegroundColor Cyan
-    & $mvn -q -DskipTests compile
+    if ($Hosted) {
+      Write-Host "=== Compile hosted KEEP-stub build ===" -ForegroundColor Cyan
+      & $mvn -q -f $HostedPom -DskipTests compile
+    } else {
+      Write-Host "=== Compile full KEEP build ===" -ForegroundColor Cyan
+      & $mvn -q -DskipTests compile
+    }
     if ($LASTEXITCODE -ne 0) {
       throw "mvn compile failed (exit $LASTEXITCODE)"
     }
@@ -119,7 +134,19 @@ try {
   Write-Host "=== SpotBugs + Find Security Bugs ===" -ForegroundColor Cyan
   $pluginArg = "-Dspotbugs.pluginList=$pluginJar"
   $excludeArg = "-Dspotbugs.excludeFilterFile=$Exclude"
-  & $mvn -q $pluginArg $excludeArg "$Plugin`:spotbugs" "-Dspotbugs.effort=Max" "-Dspotbugs.threshold=Low" "-Dspotbugs.xmlOutput=true"
+  $spotbugsArgs = @(
+    "-q",
+    $pluginArg,
+    $excludeArg,
+    "$Plugin`:spotbugs",
+    "-Dspotbugs.effort=Max",
+    "-Dspotbugs.threshold=Low",
+    "-Dspotbugs.xmlOutput=true"
+  )
+  if ($Hosted) {
+    $spotbugsArgs = @("-f", $HostedPom) + $spotbugsArgs
+  }
+  & $mvn @spotbugsArgs
   if ($LASTEXITCODE -ne 0) {
     throw "SpotBugs failed (exit $LASTEXITCODE)"
   }
