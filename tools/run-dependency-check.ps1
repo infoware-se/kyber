@@ -10,7 +10,7 @@
 
   Fails the build when a finding has a CVSS score of 7 or higher.
   Reads an NVD API key from NVD_API_KEY when that variable is set.
-  Reports land under extension/target/dependency-check-report.*.
+  Reports land under extension/target-hosted/dependency-check-report.*.
 
 .PARAMETER SkipUpdate
   Scan against the local NVD database without downloading updates.

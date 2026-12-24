@@ -10,7 +10,8 @@
   Fails when a remaining security finding is in the fail list below.
 
 .PARAMETER SkipCompile
-  Reuse classes already compiled under extension/target/classes.
+  Reuse classes already compiled under extension/target/classes, or
+  extension/target-hosted/classes with -Hosted.
 
 .PARAMETER Hosted
   Use the hosted KEEP-stub compile. Does not need DRAPI_HOME.
@@ -108,10 +109,10 @@ try {
   if (-not $SkipCompile) {
     if ($Hosted) {
       Write-Host "=== Compile hosted KEEP-stub build ===" -ForegroundColor Cyan
-      & $mvn -q -f $HostedPom -DskipTests compile
+      & $mvn -q -f $HostedPom -DskipTests clean compile
     } else {
       Write-Host "=== Compile full KEEP build ===" -ForegroundColor Cyan
-      & $mvn -q -DskipTests compile
+      & $mvn -q -DskipTests clean compile
     }
     if ($LASTEXITCODE -ne 0) {
       throw "mvn compile failed (exit $LASTEXITCODE)"
@@ -156,7 +157,8 @@ try {
   Pop-Location
 }
 
-$xmlPath = Join-Path $ExtensionRoot "target\spotbugsXml.xml"
+$targetDir = if ($Hosted) { "target-hosted" } else { "target" }
+$xmlPath = Join-Path $ExtensionRoot "$targetDir\spotbugsXml.xml"
 if (-not (Test-Path $xmlPath)) {
   throw "Missing $xmlPath"
 }
@@ -171,7 +173,7 @@ if ($failing.Count -gt 0) {
     if ($src -is [array]) { $src = $src[0] }
     Write-Host ("{0} {1}:{2}" -f $_.type, $src.sourcepath, $src.start)
   }
-  throw "SpotBugs security findings remain. See extension/target/spotbugsXml.xml"
+  throw "SpotBugs security findings remain. See extension/$targetDir/spotbugsXml.xml"
 }
 
 Write-Host "SpotBugs OK" -ForegroundColor Green

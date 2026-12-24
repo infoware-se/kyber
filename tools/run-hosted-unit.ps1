@@ -74,9 +74,9 @@ Write-Host "POM: $Pom"
 Push-Location $ExtensionRoot
 try {
   if ($Test) {
-    & $mvn -f $Pom -q "-Dtest=$Test" test
+    & $mvn -f $Pom -q clean "-Dtest=$Test" test
   } else {
-    & $mvn -f $Pom -q test
+    & $mvn -f $Pom -q clean test
   }
   if ($LASTEXITCODE -ne 0) {
     throw "hosted-unit mvn test failed (exit $LASTEXITCODE)"

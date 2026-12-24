@@ -1292,6 +1292,20 @@ function Invoke-ProductSurfaceSmoke {
   Ok "GET /designnotes"
   $code = Invoke-Design GET (Design-Url "designnotes/NoSuchDesignNote") -OutFile $out
   Assert-NotFound "GET /designnotes missing" $code (Get-ResponseText)
+  $designNoteFile = Join-Path $env:TEMP "smoke-designnote.xml"
+  [IO.File]::WriteAllText($designNoteFile, "<note class='form' name='SmokeDesignNote'><item name='`$TITLE'><text>SmokeDesignNote</text></item></note>")
+  $code = Invoke-Design POST (Design-Url "designnotes" "name=SmokeDesignNote") `
+    -BodyFile $designNoteFile -ContentType "text/xml" -OutFile $out
+  if ($code -eq "409") {
+    $code = Invoke-Design DELETE (Design-Url "designnotes/SmokeDesignNote") -OutFile $out
+    Assert-Code "DELETE /designnotes leftover" $code @("200")
+    $code = Invoke-Design POST (Design-Url "designnotes" "name=SmokeDesignNote") `
+      -BodyFile $designNoteFile -ContentType "text/xml" -OutFile $out
+  }
+  Assert-Code "POST /designnotes" $code @("200", "201")
+  $code = Invoke-Design DELETE (Design-Url "designnotes/SmokeDesignNote") -OutFile $out
+  Assert-Code "DELETE /designnotes" $code @("200")
+  Ok "POST/DELETE /designnotes"
 
   $code = Invoke-Design GET (Design-Url "agents") -OutFile $out
   Assert-Code "GET /agents for trigger" $code @("200")
@@ -1364,7 +1378,10 @@ function Invoke-ProductSurfaceSmoke {
 
   $catNsf = "kyber-category.nsf"
   $code = Invoke-Design POST (Design-UrlOn $catNsf "database" "dbTitle=Kyber%20Category") -OutFile $out
-  if ($code -in @("200", "201", "409")) {
+  if ($code -eq "409") {
+    Fail "POST /database $catNsf already exists. Remove that leftover throwaway NSF and rerun."
+  }
+  if ($code -in @("200", "201")) {
     $code = Invoke-Design PUT (Design-UrlOn $catNsf "database/category" "enabled=false") -OutFile $out
     Assert-Code "PUT /database/category enabled=false" $code @("200")
     $code = Invoke-Design PUT (Design-UrlOn $catNsf "database/category" "enabled=true") -OutFile $out
@@ -1385,6 +1402,9 @@ function Invoke-ProductSurfaceSmoke {
       "templateNsfPath=$([uri]::EscapeDataString($NsfPath))&dbTitle=Kyber%20FromTemplate"
     )
   ) -OutFile $out
+  if ($code -eq "409") {
+    Fail "POST /database/fromTemplate $tplNsf already exists. Remove that leftover throwaway NSF and rerun."
+  }
   if ($code -in @("200", "201")) {
     $created = Get-ResponseText | ConvertFrom-Json
     if (-not $created.created) { Fail "fromTemplate did not set created" }
@@ -1411,9 +1431,6 @@ function Invoke-ProductSurfaceSmoke {
     $code = Invoke-Design DELETE (Design-UrlOn $tplNsf "database") -OutFile $out
     if ($code -ne "200") { Fail "DELETE $tplNsf -> HTTP $code $(Get-ResponseText)" }
     Ok "cleaned $tplNsf"
-  } elseif ($code -eq "409") {
-    Ok "POST /database/fromTemplate left $tplNsf in place"
-    Invoke-Design DELETE (Design-UrlOn $tplNsf "database") -OutFile $out | Out-Null
   } elseif ($code -eq "403") {
     Ok "POST /database/fromTemplate needs Create databases & templates"
   } else {
@@ -1423,6 +1440,20 @@ function Invoke-ProductSurfaceSmoke {
 
 if (-not $NsfPath) {
   $NsfPath = "kybertest.nsf"
+}
+
+function Get-NsfLeaf([string]$Path) {
+  $normalized = ($Path -replace '\\', '/').Trim().TrimEnd('/')
+  if ($normalized.Contains('/')) {
+    return $normalized.Substring($normalized.LastIndexOf('/') + 1)
+  }
+  return $normalized
+}
+
+$smokeLeaf = (Get-NsfLeaf $NsfPath).ToLowerInvariant()
+$blockedSmokeNsf = @('ias.nsf', 'ias_servers.nsf', 'keepconfig.nsf', 'names.nsf')
+if ($blockedSmokeNsf -contains $smokeLeaf) {
+  Fail "Smoke refuses $NsfPath. Use a throwaway NSF such as kybertest.nsf."
 }
 
 if (-not $EnvFile) {
@@ -1443,11 +1474,18 @@ $user = $env:REST_ADMIN_USER; if (-not $user) { $user = Get-EnvFileValue $EnvFil
 $pass = $env:REST_ADMIN_PASSWORD; if (-not $pass) { $pass = Get-EnvFileValue $EnvFile "REST_ADMIN_PASSWORD" }
 if (-not $user -or -not $pass) { Fail "REST admin credentials missing" }
 
-@{ username = $user; password = $pass } | ConvertTo-Json -Compress |
-  Set-Content -Encoding ascii "$env:TEMP\keep-auth-smoke.json"
+$legacyAuth = Join-Path $env:TEMP "keep-auth-smoke.json"
+if (Test-Path $legacyAuth) { Remove-Item $legacyAuth -Force }
+$authFile = Join-Path $env:TEMP ("keep-auth-smoke-" + [guid]::NewGuid().ToString() + ".json")
 $authSsl = if ($SkipCertificateCheck) { "-sk" } else { "-s" }
-$token = ((curl.exe $authSsl -X POST "$base/api/v1/auth" -H "Content-Type: application/json" `
-  --data-binary "@$env:TEMP\keep-auth-smoke.json") | ConvertFrom-Json).bearer
+try {
+  @{ username = $user; password = $pass } | ConvertTo-Json -Compress |
+    Set-Content -Encoding ascii $authFile
+  $token = ((curl.exe $authSsl -X POST "$base/api/v1/auth" -H "Content-Type: application/json" `
+    --data-binary "@$authFile") | ConvertFrom-Json).bearer
+} finally {
+  if (Test-Path $authFile) { Remove-Item $authFile -Force }
+}
 if (-not $token) { Fail "auth failed" }
 Ok "authenticated"
 Write-Host "NSF: $NsfPath"
@@ -1952,7 +1990,10 @@ Ok "GET /export keysOnly includes launchsettings and dbicon"
 
 $cloneNsf = "kyber-dbicon-clone.nsf"
 $code = Invoke-Design POST (Design-UrlOn $cloneNsf "database" "dbTitle=Kyber%20DbIcon%20Clone") -OutFile $out
-if ($code -in @("200", "201", "409")) {
+if ($code -eq "409") {
+  Fail "POST /database $cloneNsf already exists. Remove that leftover throwaway NSF and rerun."
+}
+if ($code -in @("200", "201")) {
   $code = Invoke-Design GET (Design-UrlOn $cloneNsf "dbicon") -OutFile $out
   if ($code -ne "200") { Fail "GET /dbicon on $cloneNsf -> HTTP $code $(Get-ResponseText)" }
   $cloneIcon = Get-ResponseText | ConvertFrom-Json
@@ -1987,7 +2028,10 @@ if ($code -in @("200", "201", "409")) {
   if ($cloneDbicons[0].clone -eq $true) { Fail "GET /export marked the singleton `$DBIcon as clone" }
   $chunkDst = "kyber-dbicon-chunk.nsf"
   $code = Invoke-Design POST (Design-UrlOn $chunkDst "database" "dbTitle=Kyber%20DbIcon%20Chunk") -OutFile $out
-  if ($code -notin @("200", "201", "409")) { Fail "POST /database $chunkDst -> HTTP $code $(Get-ResponseText)" }
+  if ($code -eq "409") {
+    Fail "POST /database $chunkDst already exists. Remove that leftover throwaway NSF and rerun."
+  }
+  if ($code -notin @("200", "201")) { Fail "POST /database $chunkDst -> HTTP $code $(Get-ResponseText)" }
   $dbIdx = @()
   for ($i = 0; $i -lt @($cloneExport.elements).Count; $i++) {
     if ($cloneExport.elements[$i].type -eq "dbicon") { $dbIdx += $i }
@@ -3105,7 +3149,10 @@ Ok "DELETE /database refuses KeepConfig.nsf"
 
 $deleteNsf = "kyber-delete.nsf"
 $code = Invoke-Design POST (Design-UrlOn $deleteNsf "database" "dbTitle=Kyber%20Delete") -OutFile $out
-if ($code -in @("200", "201", "409")) {
+if ($code -eq "409") {
+  Fail "POST /database $deleteNsf already exists. Remove that leftover throwaway NSF and rerun."
+}
+if ($code -in @("200", "201")) {
   $code = Invoke-Design DELETE (Design-UrlOn $deleteNsf "database") -OutFile $out
   if ($code -ne "200") { Fail "DELETE /database $deleteNsf -> HTTP $code $(Get-ResponseText)" }
   $deletedDb = Get-Content $out -Raw | ConvertFrom-Json
