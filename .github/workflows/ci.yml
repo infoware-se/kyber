@@ -9,13 +9,14 @@ on:
 permissions:
   contents: read
 
+# This repository stays public. CI runs on GitHub-hosted runners.
 # Full jar build needs HCL DRAPI keep-* JARs on a Domino host.
 # verify = version sync + Google Java Format; unit-hosted = Domino-free suite via pom-hosted-unit.xml
 # (JNX + Vert.x Central, KEEP compile stubs).
 # dependency-check = OWASP Dependency-Check on that hosted Maven graph.
 # spotbugs = SpotBugs + Find Security Bugs on the hosted KEEP-stub compile.
 # unit = optional self-hosted full suite when vars.KYBER_SELF_HOSTED_UNIT=true.
-# Leave that variable unset while the repository is public.
+# Leave that variable unset. A self-hosted Domino runner is unsafe on a public repository.
 # Smoke stays on the Kyber lab host (tools/run-lab-suite.ps1, tools/release-gate.ps1).
 # This workflow does not call Aldhani or Yavin.
 

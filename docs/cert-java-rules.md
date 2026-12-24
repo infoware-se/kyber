@@ -18,6 +18,6 @@ Kyber is a KEEP extension. These SEI CERT Oracle Coding Standard for Java rules 
 | SEC00-J / ENV06-J | No custom class loaders or security-manager grants | KEEP owns the runtime |
 | JNI00-J | No JNI in this extension | Not used |
 
-Find Security Bugs maps several of these rules onto bytecode checks. The lab scan fails on XXE, XML injection, path traversal, command/SQL/LDAP/XPath/script injection, Java deserialization, CRLF log injection, and regular-expression denial of service.
+Find Security Bugs maps several of these rules onto bytecode checks. The CI scan and the lab scan fail on XXE, XML injection, path traversal, command/SQL/LDAP/XPath/script injection, Java deserialization, CRLF log injection, and regular-expression denial of service.
 
 DXL tag walks that used to rely on nested regexes now go through `DxlScan`. Formula DNT and empty-paragraph strips are linear scans.

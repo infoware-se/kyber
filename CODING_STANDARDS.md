@@ -1,6 +1,6 @@
 # Kyber coding standards
 
-These rules apply to human and AI-written changes in this repository. They follow the Infoware Java Development Standard headings below. Each heading says what applies in Kyber now, and what is a later goal.
+These rules apply to human and AI-written changes in this repository. They follow the Infoware Java Development Standard headings below. Each heading says what applies in Kyber now, and what is a later goal. Public product rules live in [PUBLIC_STANDARDS.md](PUBLIC_STANDARDS.md).
 
 Comments, commit messages, and documentation are English.
 
@@ -91,16 +91,17 @@ Reference: [OWASP](https://owasp.org/)
 
 **Now**
 
-- CI `verify` checks version sync and Google Java Format. CI `unit-hosted` runs the Domino-free suite with compile-time KEEP stubs. CI `dependency-check` scans the hosted Maven graph. CI `spotbugs` runs Find Security Bugs on that stub compile. CodeQL scans `java-kotlin` and `actions`.
-- `main` requires a pull request and green `verify`, `unit-hosted`, `Analyze (java-kotlin)`, and `Analyze (actions)`. Approving reviews are not required. `enforce_admins` is on.
-- Full unit tests need `DRAPI_HOME` and the real KEEP jars.
+- This repository stays public. CI runs on GitHub-hosted runners. A self-hosted Domino runner stays off.
+- CI `verify` checks version sync and Google Java Format. CI `unit-hosted` runs the Domino-free suite with compile-time KEEP stubs. That suite is the same unit tests as the lab KEEP build. CI `dependency-check` scans the hosted Maven graph. CI `spotbugs` runs Find Security Bugs on that stub compile. CodeQL scans `java-kotlin` and `actions`.
+- `main` requires a pull request and green `verify`, `unit-hosted`, `dependency-check`, `spotbugs`, `Analyze (java-kotlin)`, and `Analyze (actions)`. Approving reviews are not required. `enforce_admins` is on.
+- `DRAPI_HOME` is required for the KEEP compile, the lab KEEP SpotBugs scan, live smoke, and the release gate.
 - On a lab host, `tools/run-lab-suite.ps1` runs version sync, Java format, Dependency-Check, full unit tests, SpotBugs, and must-pass smoke. Live behaviour is proved with `tools/smoke-kyber-api.ps1`. Release uses `tools/release-gate.ps1`.
 - A confirmed DXL gap gets a fixer, a catalog row in `docs/dxl-roundtrip-fixes.md`, and a unit test.
 - Remaining product gaps go to GitHub issues.
 
 **Goal**
 
-- SonarQube, JaCoCo, and a numeric coverage bar become merge requirements after Infoware runs those tools on this repo.
+- SonarQube, JaCoCo, and a numeric coverage bar become merge requirements after Infoware runs those tools on this repo ([#52](https://github.com/infoware-se/kyber/issues/52)). Public-product goals are listed in [PUBLIC_STANDARDS.md](PUBLIC_STANDARDS.md).
 
 ## 7. HCL Domino — how code fits the platform
 

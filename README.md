@@ -25,11 +25,12 @@ Kyber runs as a JAR inside HCL Domino REST API (KEEP / DRAPI). It is an Infoware
 | **Deploy** | [Yavin](https://github.com/infoware-se/yavin) |
 | **Contributing** | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | **Coding standards** | [CODING_STANDARDS.md](CODING_STANDARDS.md) |
+| **Public product** | [PUBLIC_STANDARDS.md](PUBLIC_STANDARDS.md) |
 | **Security** | [SECURITY.md](SECURITY.md) |
 
 ## Language
 
-Comments, commit messages, and documentation are written in English. Coding rules are in [CODING_STANDARDS.md](CODING_STANDARDS.md).
+Comments, commit messages, and documentation are written in English. Coding rules are in [CODING_STANDARDS.md](CODING_STANDARDS.md). Public product rules are in [PUBLIC_STANDARDS.md](PUBLIC_STANDARDS.md).
 
 ## Kyber enabled
 
