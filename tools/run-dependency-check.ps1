@@ -26,7 +26,20 @@ $ExtensionRoot = Join-Path $RepoRoot "extension"
 $Pom = Join-Path $ExtensionRoot "pom-hosted-unit.xml"
 $ToolsMaven = Join-Path $RepoRoot ".tools\apache-maven-3.9.9\bin\mvn.cmd"
 $Plugin = "org.owasp:dependency-check-maven:13.1.0"
-$DataDir = Join-Path $env:USERPROFILE ".m2\repository\org\owasp\dependency-check-data"
+function Resolve-UserHome {
+  if ($env:USERPROFILE) {
+    return $env:USERPROFILE
+  }
+  if ($env:HOME) {
+    return $env:HOME
+  }
+  if ($HOME) {
+    return $HOME
+  }
+  throw "Cannot resolve the user home directory for the Maven repository."
+}
+
+$DataDir = [System.IO.Path]::Combine((Resolve-UserHome), ".m2", "repository", "org", "owasp", "dependency-check-data")
 $DbFile = Get-ChildItem $DataDir -Recurse -Filter "odc.mv.db" -ErrorAction SilentlyContinue |
   Select-Object -First 1
 
@@ -102,9 +115,22 @@ try {
     Write-Host "Skipping NVD update (-SkipUpdate)"
   } else {
     Write-Host "=== Update NVD database ===" -ForegroundColor Cyan
-    & $mvn -f $Pom @nvdArgs "$Plugin`:update-only"
-    if ($LASTEXITCODE -ne 0) {
-      throw "dependency-check NVD update failed (exit $LASTEXITCODE)"
+    $updated = $false
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+      & $mvn -f $Pom @nvdArgs "$Plugin`:update-only"
+      if ($LASTEXITCODE -eq 0) {
+        $updated = $true
+        break
+      }
+      if ($attempt -ge 5) {
+        throw "dependency-check NVD update failed (exit $LASTEXITCODE)"
+      }
+      $delay = 15 * $attempt
+      Write-Host "NVD update failed (attempt $attempt). Retrying in ${delay}s"
+      Start-Sleep -Seconds $delay
+    }
+    if (-not $updated) {
+      throw "dependency-check NVD update failed"
     }
   }
 

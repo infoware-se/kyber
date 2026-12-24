@@ -64,7 +64,24 @@ if (-not $java) {
 New-Item -ItemType Directory -Force -Path $CacheDir | Out-Null
 if (-not (Test-Path $JarPath)) {
   Write-Host "Downloading $JarName"
-  Invoke-WebRequest -Uri $JarUrl -OutFile $JarPath
+  $attempt = 0
+  while ($true) {
+    $attempt++
+    try {
+      Invoke-WebRequest -Uri $JarUrl -OutFile $JarPath
+      break
+    } catch {
+      if (Test-Path $JarPath) {
+        Remove-Item $JarPath -Force
+      }
+      if ($attempt -ge 5) {
+        throw
+      }
+      $delay = 10 * $attempt
+      Write-Host "Download failed (attempt $attempt): $($_.Exception.Message). Retrying in ${delay}s"
+      Start-Sleep -Seconds $delay
+    }
+  }
 }
 $hash = (Get-FileHash -Algorithm SHA256 -Path $JarPath).Hash.ToLowerInvariant()
 if ($hash -ne $Sha256) {

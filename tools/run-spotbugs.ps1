@@ -104,7 +104,13 @@ try {
   if ($LASTEXITCODE -ne 0) {
     throw "Could not download $FindSecBugs"
   }
-  $pluginJar = Join-Path $env:USERPROFILE ".m2\repository\com\h3xstream\findsecbugs\findsecbugs-plugin\1.14.0\findsecbugs-plugin-1.14.0.jar"
+  $userHome = $env:USERPROFILE
+  if (-not $userHome) { $userHome = $env:HOME }
+  if (-not $userHome) { $userHome = $HOME }
+  if (-not $userHome) {
+    throw "Cannot resolve the user home directory for the Maven repository."
+  }
+  $pluginJar = [System.IO.Path]::Combine($userHome, ".m2", "repository", "com", "h3xstream", "findsecbugs", "findsecbugs-plugin", "1.14.0", "findsecbugs-plugin-1.14.0.jar")
   if (-not (Test-Path $pluginJar)) {
     throw "Missing $pluginJar"
   }
