@@ -10,7 +10,7 @@ Kyber runs as a JAR inside HCL Domino REST API (KEEP / DRAPI). It is an Infoware
 
 | | |
 |--|--|
-| **Version** | 0.26.38 |
+| **Version** | 0.26.39 |
 | **API** | `/api/kyber-v1` |
 | **JAR** | `infoware-kyber.jar` |
 | **Catalog** | OpenAPI version id `kyber` (the Admin UI card) |
@@ -270,6 +270,14 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 ## Improvements
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
+
+**Shipped in 0.26.39**
+
+1. Image-typed helpers refuse `$DBIcon`. The workspace icon stays on `/dbicon`.
+2. `POST /copy` opens the target NSF with Designer or higher.
+3. Extra `$DBIcon` clones export and import as type `dbicon`. A later `PUT /import` chunk that carries only that clone needs `clone=true`. A lone unmarked `type=dbicon` still updates the singleton.
+4. Design DXL is parsed and serialized through `DxlXml`. Secure processing stays on, and Designer `DOCTYPE` stays allowed.
+5. DXL normalize, frameset nest, hide fingerprint, and same-title root-tag walks use a linear tag scan.
 
 **Shipped in 0.26.38**
 
