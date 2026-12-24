@@ -41,7 +41,7 @@ Comments, commit messages, and documentation are English.
 
 **Goal**
 
-- Require an approving review and `CODEOWNERS` when Infoware has a second reviewer for this repository ([#55](https://github.com/infoware-se/kyber/issues/55)).
+- Keep the pull-request requirement, the hosted merge checks, and `enforce_admins` on. Approving reviews and `CODEOWNERS` stay off for this repository.
 
 ## 4. Supply chain
 
