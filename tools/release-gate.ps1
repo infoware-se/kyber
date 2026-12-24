@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Pre-release gate for Kyber: versions, Java format, Dependency-Check, SpotBugs, clean defaults tree, unit/package, Extended smoke.
+  Pre-release gate for Kyber: versions, Java format, Dependency-Check, SpotBugs, clean defaults tree, unit/package, SHA-256, SBOM, Extended smoke.
 
 .DESCRIPTION
   Kyber product quality only (/api/kyber-v1). Does not call Aldhani (MCP) or Yavin (deploy).
@@ -93,6 +93,8 @@ if ($LASTEXITCODE -ne 0) { throw "run-spotbugs.ps1 failed" }
 $jarOut = Join-Path $RepoRoot "infoware-kyber-$version.jar"
 Copy-Item $jarSrc $jarOut -Force
 Write-Host "Release JAR: $jarOut" -ForegroundColor Green
+& (Join-Path $PSScriptRoot "write-release-artifacts.ps1") -Version $version -JarPath $jarOut
+if ($LASTEXITCODE -ne 0) { throw "write-release-artifacts.ps1 failed" }
 
 if (-not $SkipSmoke) {
   Write-Host "=== Extended API smoke (Kyber only) ===" -ForegroundColor Cyan
@@ -106,6 +108,9 @@ if (-not $SkipSmoke) {
 Write-Host ""
 Write-Host "RELEASE GATE PASSED — Kyber $version" -ForegroundColor Green
 Write-Host "  JAR:  $jarOut"
-Write-Host "  Next: git tag v$version && gh release create v$version --title `"Kyber $version`" $jarOut"
+Write-Host "  SHA:  infoware-kyber-$version.jar.sha256"
+Write-Host "  SBOM: infoware-kyber-$version.cdx.json"
+Write-Host "  Next: git tag v$version && gh release create v$version --title `"Kyber $version`" $jarOut infoware-kyber-$version.jar.sha256 infoware-kyber-$version.cdx.json"
+Write-Host "  Put the SHA-256 from the .sha256 file in the release note."
 Write-Host "  Deploy of that release onto hosts is Yavin's job, not this gate."
 exit 0

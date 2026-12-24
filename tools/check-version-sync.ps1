@@ -4,7 +4,8 @@
 
 .DESCRIPTION
   Checks README.md, extension/README.md, and OpenAPI info.version against the
-  first <version> in extension/pom.xml. Used by CI verify and tools/release-gate.ps1.
+  first <version> in extension/pom.xml. Also checks that shared versions in
+  pom-hosted-unit.xml match pom.xml. Used by CI verify and tools/release-gate.ps1.
   Kyber-only — does not call Aldhani or Yavin.
 #>
 $ErrorActionPreference = "Stop"
@@ -44,6 +45,24 @@ if (Test-Path $hostedPom) {
   $hostedVer = Select-String -Path $hostedPom -Pattern '<version>([^<]+)</version>' | Select-Object -First 1
   if (-not $hostedVer -or $hostedVer.Matches.Groups[1].Value -ne $pom) {
     throw "extension/pom-hosted-unit.xml version must match extension/pom.xml ($pom)"
+  }
+  foreach ($prop in @(
+      "java.version",
+      "keep.version",
+      "domino.jnx.version",
+      "maven.compiler.plugin.version",
+      "maven.surefire.plugin.version",
+      "junit.version",
+      "jacoco.version"
+    )) {
+    $prod = Select-String -Path $PomPath -Pattern "<$prop>([^<]+)</$prop>" | Select-Object -First 1
+    $hosted = Select-String -Path $hostedPom -Pattern "<$prop>([^<]+)</$prop>" | Select-Object -First 1
+    if (-not $prod -or -not $hosted) {
+      throw "Missing <$prop> in extension/pom.xml or extension/pom-hosted-unit.xml"
+    }
+    if ($prod.Matches.Groups[1].Value -ne $hosted.Matches.Groups[1].Value) {
+      throw "extension/pom-hosted-unit.xml <$prop> must match extension/pom.xml ($($prod.Matches.Groups[1].Value))"
+    }
   }
 }
 

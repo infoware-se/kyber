@@ -22,7 +22,7 @@ $env:DRAPI_HOME = "C:\Domino\restapi"
 | --- | --- | --- |
 | Version sync | `.\tools\check-version-sync.ps1` | CI `verify`; before release |
 | Java format | `.\tools\check-java-format.ps1` | CI `verify`; `-Replace` writes Google Java Format |
-| Hosted unit | `.\tools\run-hosted-unit.ps1` | CI `unit-hosted` on every change (JNX + Vert.x Central, KEEP compile stubs) |
+| Hosted unit | `.\tools\run-hosted-unit.ps1` | CI `unit-hosted` on every change (JNX + Vert.x Central, KEEP compile stubs, JaCoCo 30% line bar) |
 | Dependency-Check | `.\tools\run-dependency-check.ps1` | CI `dependency-check`; hosted Maven graph; fails on CVSS 7+ |
 | Unit | `.\tools\run-unit-tests.ps1` | Local full suite with real keep-* jars |
 | SpotBugs | `.\tools\run-spotbugs.ps1` | CI `spotbugs` with `-Hosted`; lab host with `DRAPI_HOME` also scans the KEEP build |
@@ -37,7 +37,7 @@ Dependency-Check reads `NVD_API_KEY` from the environment when it is set. Withou
 
 CI SpotBugs compiles against KEEP stubs, so it does not need `DRAPI_HOME`. The lab host still scans the full KEEP build. CERT rules that apply here are in [docs/cert-java-rules.md](docs/cert-java-rules.md).
 
-**Release gate** (`tools/release-gate.ps1`) is Kyber API quality only: version sync, Java format, Dependency-Check, SpotBugs, no untracked `defaults/` resources, `mvn package`, copy `infoware-kyber-<version>.jar`, then Extended smoke. It does **not** call [Aldhani](https://github.com/infoware-se/aldhani) or [Yavin](https://github.com/infoware-se/yavin). Host install and post-deploy “what’s loaded?” smoke belong in Yavin.
+**Release gate** (`tools/release-gate.ps1`) is Kyber API quality only: version sync, Java format, Dependency-Check, SpotBugs, no untracked `defaults/` resources, `mvn package`, copy `infoware-kyber-<version>.jar`, write the SHA-256 and CycloneDX SBOM, then Extended smoke. It does **not** call [Aldhani](https://github.com/infoware-se/aldhani) or [Yavin](https://github.com/infoware-se/yavin). Host install and post-deploy “what’s loaded?” smoke belong in Yavin.
 
 ```powershell
 $env:DRAPI_HOME = "C:\Domino\restapi"
@@ -55,9 +55,9 @@ $env:DRAPI_HOME = "C:\Domino\restapi"
 1. Keep the change focused.
 2. Run `.\build.ps1` in `extension` when you can.
 3. Keep `extension/pom.xml` version in sync with the version tables in `README.md` and `extension/README.md`, and with `info.version` in `openapi/openapi.kyber.json` (`.\tools\check-version-sync.ps1` / CI `verify`).
-4. On a lab host with `DRAPI_HOME`: run `.\tools\release-gate.ps1`, then tag `vX.Y.Z`, write release notes, and `gh release create` with the gate’s `infoware-kyber-X.Y.Z.jar`.
+4. On a lab host with `DRAPI_HOME`: run `.\tools\release-gate.ps1`, then tag `vX.Y.Z`, write release notes that include the JAR SHA-256, and `gh release create` with the gate’s `infoware-kyber-X.Y.Z.jar`, `.sha256`, and `.cdx.json`. GitHub artifact attestation then signs the published JAR.
 
-**CI:** this repository stays public. `verify` runs version sync and Google Java Format on GitHub-hosted Ubuntu. `unit-hosted` runs the Domino-free suite. `dependency-check` scans the hosted Maven graph and uploads the reports. `spotbugs` runs Find Security Bugs on the hosted KEEP-stub compile. CodeQL default setup scans `java-kotlin` and `actions`. Optional **unit** stays off; a self-hosted Domino runner would expose that host. Smoke is not in Actions. Before merge on a lab host, run `.\tools\run-lab-suite.ps1 -SkipCertificateCheck`. The public product rules are in [PUBLIC_STANDARDS.md](PUBLIC_STANDARDS.md).
+**CI:** this repository stays public. `verify` runs version sync and Google Java Format on GitHub-hosted Ubuntu. `unit-hosted` runs the Domino-free suite. `dependency-check` scans the hosted Maven graph and uploads the reports. `spotbugs` runs Find Security Bugs on the hosted KEEP-stub compile. CodeQL default setup scans `java-kotlin` and `actions`. OpenSSF Scorecard runs on `main`. GitHub Actions are pinned to commit SHAs. Optional **unit** stays off; a self-hosted Domino runner would expose that host. Smoke is not in Actions. Before merge on a lab host, run `.\tools\run-lab-suite.ps1 -SkipCertificateCheck`. The public product rules are in [PUBLIC_STANDARDS.md](PUBLIC_STANDARDS.md).
 
 ## Related
 

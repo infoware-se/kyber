@@ -1,0 +1,42 @@
+# Sign the published Kyber JAR with GitHub artifact attestation.
+# The lab host builds the JAR. This workflow attests the release asset.
+name: Release attestation
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  attestations: write
+  id-token: write
+
+jobs:
+  attest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download release JAR, SHA-256, and SBOM
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          gh release download "$TAG" --pattern "infoware-kyber-${version}.jar" --pattern "infoware-kyber-${version}.jar.sha256" --pattern "infoware-kyber-${version}.cdx.json"
+          expected="$(awk '{print $1}' "infoware-kyber-${version}.jar.sha256")"
+          actual="$(sha256sum "infoware-kyber-${version}.jar" | awk '{print $1}')"
+          if [ "$expected" != "$actual" ]; then
+            echo "SHA-256 mismatch: expected $expected got $actual"
+            exit 1
+          fi
+          echo "JAR_PATH=infoware-kyber-${version}.jar" >> "$GITHUB_ENV"
+          echo "SBOM_PATH=infoware-kyber-${version}.cdx.json" >> "$GITHUB_ENV"
+      - name: Attest release JAR
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ env.JAR_PATH }}
+          sbom-path: ${{ env.SBOM_PATH }}
