@@ -11,7 +11,7 @@ Kyber runs as a JAR inside HCL Domino REST API (KEEP / DRAPI). It is an Infoware
 
 | | |
 |--|--|
-| **Version** | 0.26.40 |
+| **Version** | 0.26.41 |
 | **API** | `/api/kyber-v1` |
 | **JAR** | `infoware-kyber.jar` |
 | **Catalog** | OpenAPI version id `kyber` (the Admin UI card) |
@@ -272,6 +272,13 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 ## Improvements
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
+
+**Shipped in 0.26.41**
+
+1. The release gate stops when the build fails, even if an older JAR is still on disk. Production `build.ps1` runs a clean package, refuses KEEP stub classes, and does not rewrite `keep.version`.
+2. Hosted CI writes to `extension/target-hosted/`, so stub classes stay out of the production tree.
+3. Smoke deletes the REST auth temp file after login and refuses live NSF paths such as `ias.nsf`.
+4. `DELETE /designnotes/{name}` requires the Delete documents ACL, the same check as the other design deletes.
 
 **Shipped in 0.26.40**
 
