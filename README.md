@@ -11,7 +11,7 @@ Kyber runs as a JAR inside HCL Domino REST API (KEEP / DRAPI). It is an Infoware
 
 | | |
 |--|--|
-| **Version** | 0.26.39 |
+| **Version** | 0.26.40 |
 | **API** | `/api/kyber-v1` |
 | **JAR** | `infoware-kyber.jar` |
 | **Catalog** | OpenAPI version id `kyber` (the Admin UI card) |
@@ -107,7 +107,7 @@ The Domino server stays up. Installing Kyber restarts the `restapi` task only.
 
 ### Install a release
 
-1. Download `infoware-kyber-<version>.jar` from the [releases](https://github.com/infoware-se/kyber/releases). The version in the table above is the current one.
+1. Download `infoware-kyber-<version>.jar` from the [releases](https://github.com/infoware-se/kyber/releases). The version in the table above is the current one. Check the JAR against the SHA-256 in the release note.
 2. Copy it to `%DRAPI_HOME%\libs\infoware-kyber.jar`.
 3. In that same folder, remove any older `infoware-kyber*.jar`, and any leftover `keep-design-*.jar` or `iws-design-*.jar`.
 4. From the Domino console:
@@ -272,6 +272,10 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 ## Improvements
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
+
+**Shipped in 0.26.40**
+
+1. `DxlXml` parse keeps SAX errors fatal and stays quiet on warnings, so malformed DXL no longer prints parser noise.
 
 **Shipped in 0.26.39**
 
