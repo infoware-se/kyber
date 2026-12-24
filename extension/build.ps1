@@ -234,9 +234,7 @@ Or set DRAPI_HOME:
     $pomPath = Join-Path $ExtensionRoot "pom.xml"
     $pom = Get-Content $pomPath -Raw
     if ($pom -match '<keep\.version>([^<]+)</keep\.version>' -and $Matches[1] -ne $found.Version) {
-        Write-Host "Updating pom.xml keep.version: $($Matches[1]) -> $($found.Version)" -ForegroundColor Yellow
-        $pom = $pom -replace '<keep\.version>[^<]+</keep\.version>', "<keep.version>$($found.Version)</keep.version>"
-        Set-Content -Path $pomPath -Value $pom -NoNewline
+        throw "pom.xml keep.version is $($Matches[1]) but DRAPI has $($found.Version). Update keep.version in a separate change."
     }
 
     Install-AllKeepJarsFromDir $mvn $found.Dir
@@ -245,16 +243,22 @@ Or set DRAPI_HOME:
 Push-Location $ExtensionRoot
 try {
     Write-Host "`nBuilding Kyber infoware-kyber.jar..."
-    & $mvn package -q
-    if ($LASTEXITCODE -ne 0) { throw "mvn package failed (exit $LASTEXITCODE)" }
+    & $mvn clean package -q
+    if ($LASTEXITCODE -ne 0) { throw "mvn clean package failed (exit $LASTEXITCODE)" }
 
-    $jar = Get-ChildItem -Path "target" -Filter "infoware-kyber*.jar" -File |
-        Where-Object { $_.Name -notmatch "sources|javadoc" } |
-        Sort-Object LastWriteTime -Descending |
-        Select-Object -First 1
-
-    if (-not $jar) {
+    $jarPath = Join-Path $ExtensionRoot "target\infoware-kyber.jar"
+    if (-not (Test-Path $jarPath)) {
         throw "Build finished but no infoware-kyber.jar in target/"
+    }
+    $jar = Get-Item $jarPath
+
+    $jarExe = Join-Path $env:JAVA_HOME "bin\jar.exe"
+    if (-not (Test-Path $jarExe)) { $jarExe = "jar" }
+    $jarEntries = @(& $jarExe tf $jar.FullName)
+    if ($LASTEXITCODE -ne 0) { throw "jar tf failed for $($jar.FullName)" }
+    $stubClasses = @($jarEntries | Where-Object { $_ -match '^com/hcl/domino/keep/.+\.class$' })
+    if ($stubClasses.Count -gt 0) {
+        throw "Production JAR contains KEEP stub classes: $($stubClasses -join ', ')"
     }
 
     Write-Host ""

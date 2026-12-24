@@ -1,5 +1,6 @@
 # Build
 extension/target/
+extension/target-hosted/
 .tools/
 tools/.cache/
 extension/lib/

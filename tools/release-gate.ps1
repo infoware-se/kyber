@@ -66,6 +66,7 @@ if (-not $SkipInstall) {
   $buildArgs["InstallToDrapi"] = $true
 }
 # Maven may write benign Fatal Error lines to stderr; with Stop that becomes NativeCommandError.
+$buildStarted = Get-Date
 $prevEap = $ErrorActionPreference
 $ErrorActionPreference = "Continue"
 try {
@@ -74,18 +75,24 @@ try {
   $ErrorActionPreference = $prevEap
 }
 if ($LASTEXITCODE -ne 0) {
-  # Fallback: PowerShell sometimes surfaces Maven stderr as a native error while exit is 0.
-  # Re-check jar presence.
-  $jarCheck = Join-Path $RepoRoot "extension\target\infoware-kyber.jar"
-  if (-not (Test-Path $jarCheck)) {
-    throw "extension\build.ps1 failed and no target\infoware-kyber.jar"
-  }
-  Write-Host "build.ps1 reported failure but JAR exists — continuing" -ForegroundColor Yellow
+  throw "extension\build.ps1 failed (exit $LASTEXITCODE)"
 }
 
 $jarSrc = Join-Path $RepoRoot "extension\target\infoware-kyber.jar"
 if (-not (Test-Path $jarSrc)) {
   throw "Missing $jarSrc after build"
+}
+$jarItem = Get-Item $jarSrc
+if ($jarItem.LastWriteTime -lt $buildStarted.AddSeconds(-2)) {
+  throw "Release JAR is older than this build: $jarSrc"
+}
+
+$porcelainAfter = & git status --porcelain
+if ($LASTEXITCODE -ne 0) { throw "git status failed after build" }
+$dirtyAfter = @($porcelainAfter | Where-Object { $_ -match '^(M|A|D|R|C|U|\sM|\sD)' -or ($_ -match '^..' -and $_ -notmatch '^\?\?') })
+if ($dirtyAfter.Count -gt 0) {
+  Write-Host ($dirtyAfter -join "`n") -ForegroundColor Red
+  throw "Working tree changed during release-gate build"
 }
 
 & (Join-Path $PSScriptRoot "run-spotbugs.ps1") -SkipCompile
@@ -106,7 +113,11 @@ if (-not $SkipSmoke) {
 }
 
 Write-Host ""
-Write-Host "RELEASE GATE PASSED — Kyber $version" -ForegroundColor Green
+if ($SkipSmoke) {
+  Write-Host "RELEASE GATE BUILD-ONLY — Kyber $version (smoke skipped)" -ForegroundColor Yellow
+} else {
+  Write-Host "RELEASE GATE PASSED — Kyber $version" -ForegroundColor Green
+}
 Write-Host "  JAR:  $jarOut"
 Write-Host "  SHA:  infoware-kyber-$version.jar.sha256"
 Write-Host "  SBOM: infoware-kyber-$version.cdx.json"
