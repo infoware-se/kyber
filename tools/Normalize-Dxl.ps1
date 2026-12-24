@@ -11,6 +11,302 @@
 #   omit signatures/UNIDs (see CompareDBs NTF docs).
 # Plus Kyber RT-specific Domino rewrite noise (empty pardef injection, alias=name, …).
 
+function Get-DxlTagEnd([string]$Text, [int]$Lt) {
+  if ($Lt -lt 0 -or $Lt -ge $Text.Length -or $Text[$Lt] -ne '<') { return -1 }
+  $quote = [char]0
+  for ($i = $Lt + 1; $i -lt $Text.Length; $i++) {
+    $c = $Text[$i]
+    if ($quote -ne [char]0) {
+      if ($c -eq $quote) { $quote = [char]0 }
+      continue
+    }
+    if ($c -eq "'" -or $c -eq '"') { $quote = $c; continue }
+    if ($c -eq '>') { return $i }
+  }
+  return -1
+}
+
+function Get-DxlTagName([string]$Tag) {
+  if ([string]::IsNullOrEmpty($Tag) -or $Tag.Length -lt 2 -or $Tag[0] -ne '<') { return "" }
+  $i = 1
+  if ($Tag[$i] -eq '/') { $i++ }
+  $start = $i
+  while ($i -lt $Tag.Length) {
+    $c = $Tag[$i]
+    if ($c -eq '>' -or $c -eq '/' -or [char]::IsWhiteSpace($c)) { break }
+    $i++
+  }
+  return $Tag.Substring($start, $i - $start)
+}
+
+function Test-DxlCloseTag([string]$Tag) { return $Tag.StartsWith('</') }
+function Test-DxlSpecialTag([string]$Tag) {
+  return $Tag.Length -gt 1 -and ($Tag[1] -eq '?' -or $Tag[1] -eq '!')
+}
+function Test-DxlSelfClosing([string]$Tag) {
+  if ($Tag.Length -lt 3) { return $false }
+  $i = $Tag.Length - 2
+  while ($i -gt 0 -and [char]::IsWhiteSpace($Tag[$i])) { $i-- }
+  return $Tag[$i] -eq '/'
+}
+
+function Convert-DxlTags([string]$Text, [scriptblock]$Rewrite) {
+  if ([string]::IsNullOrEmpty($Text)) { return $Text }
+  $sb = New-Object System.Text.StringBuilder $Text.Length
+  $pos = 0
+  while ($pos -lt $Text.Length) {
+    $lt = $Text.IndexOf('<', $pos)
+    if ($lt -lt 0) { [void]$sb.Append($Text.Substring($pos)); break }
+    [void]$sb.Append($Text.Substring($pos, $lt - $pos))
+    $gt = Get-DxlTagEnd $Text $lt
+    if ($gt -lt 0) { [void]$sb.Append($Text.Substring($lt)); break }
+    [void]$sb.Append((& $Rewrite $Text.Substring($lt, $gt - $lt + 1)))
+    $pos = $gt + 1
+  }
+  return $sb.ToString()
+}
+
+function Remove-DxlQuotedAttrs([string]$Tag, [string[]]$Names) {
+  if ((Test-DxlCloseTag $Tag) -or (Test-DxlSpecialTag $Tag)) { return $Tag }
+  $name = Get-DxlTagName $Tag
+  if ($name -notmatch '^[A-Za-z][A-Za-z0-9]*$') { return $Tag }
+  $want = @{}
+  foreach ($n in $Names) { $want[$n.ToLowerInvariant()] = $true }
+  $sb = New-Object System.Text.StringBuilder $Tag.Length
+  [void]$sb.Append('<')
+  $i = 1
+  while ($i -lt $Tag.Length -and -not [char]::IsWhiteSpace($Tag[$i]) -and $Tag[$i] -ne '>' -and $Tag[$i] -ne '/') {
+    [void]$sb.Append($Tag[$i]); $i++
+  }
+  while ($i -lt $Tag.Length) {
+    $wsStart = $i
+    while ($i -lt $Tag.Length -and [char]::IsWhiteSpace($Tag[$i])) { $i++ }
+    if ($i -ge $Tag.Length -or $Tag[$i] -eq '>' -or ($Tag[$i] -eq '/' -and ($i + 1) -lt $Tag.Length -and $Tag[$i + 1] -eq '>')) {
+      [void]$sb.Append($Tag.Substring($wsStart))
+      return $sb.ToString()
+    }
+    $nameStart = $i
+    while ($i -lt $Tag.Length -and $Tag[$i] -ne '=' -and -not [char]::IsWhiteSpace($Tag[$i]) -and $Tag[$i] -ne '>' -and $Tag[$i] -ne '/') { $i++ }
+    $attr = $Tag.Substring($nameStart, $i - $nameStart)
+    $afterName = $i
+    while ($i -lt $Tag.Length -and [char]::IsWhiteSpace($Tag[$i])) { $i++ }
+    $quoted = $false
+    $attrEnd = $afterName
+    if ($i -lt $Tag.Length -and $Tag[$i] -eq '=') {
+      $afterEq = $i + 1
+      while ($afterEq -lt $Tag.Length -and [char]::IsWhiteSpace($Tag[$afterEq])) { $afterEq++ }
+      if ($afterEq -lt $Tag.Length -and ($Tag[$afterEq] -eq "'" -or $Tag[$afterEq] -eq '"')) {
+        $q = $Tag[$afterEq]
+        $valueEnd = $afterEq + 1
+        while ($valueEnd -lt $Tag.Length -and $Tag[$valueEnd] -ne $q) { $valueEnd++ }
+        if ($valueEnd -lt $Tag.Length) { $quoted = $true; $attrEnd = $valueEnd + 1 }
+      }
+    }
+    if ($quoted -and $want.ContainsKey($attr.ToLowerInvariant())) {
+      $i = $attrEnd
+    } else {
+      $end = if ($quoted) { $attrEnd } else { $afterName }
+      [void]$sb.Append($Tag.Substring($wsStart, $end - $wsStart))
+      $i = $end
+    }
+  }
+  return $sb.ToString()
+}
+
+function Remove-DxlVolatileAttrs([string]$Text, [string[]]$Names) {
+  return Convert-DxlTags $Text { param($tag) Remove-DxlQuotedAttrs $tag $Names }
+}
+
+function Remove-DxlSectionTitlePardef([string]$Text) {
+  return Convert-DxlTags $Text {
+    param($tag)
+    if ((Test-DxlCloseTag $tag) -or (Test-DxlSpecialTag $tag)) { return $tag }
+    if ((Get-DxlTagName $tag) -ine 'sectiontitle') { return $tag }
+    return Remove-DxlQuotedAttrs $tag @('pardef')
+  }
+}
+
+function Convert-DxlEmptyElementPairs([string]$Text) {
+  if ([string]::IsNullOrEmpty($Text)) { return $Text }
+  $sb = New-Object System.Text.StringBuilder $Text.Length
+  $pos = 0
+  while ($pos -lt $Text.Length) {
+    $lt = $Text.IndexOf('<', $pos)
+    if ($lt -lt 0) { [void]$sb.Append($Text.Substring($pos)); break }
+    [void]$sb.Append($Text.Substring($pos, $lt - $pos))
+    $gt = Get-DxlTagEnd $Text $lt
+    if ($gt -lt 0) { [void]$sb.Append($Text.Substring($lt)); break }
+    $open = $Text.Substring($lt, $gt - $lt + 1)
+    $name = Get-DxlTagName $open
+    if ((Test-DxlCloseTag $open) -or (Test-DxlSpecialTag $open) -or (Test-DxlSelfClosing $open) -or ($name -notmatch '^[A-Za-z][A-Za-z0-9]*$')) {
+      [void]$sb.Append($open)
+      $pos = $gt + 1
+      continue
+    }
+    $after = $gt + 1
+    while ($after -lt $Text.Length -and [char]::IsWhiteSpace($Text[$after])) { $after++ }
+    if ($after -lt $Text.Length -and $Text[$after] -eq '<') {
+      $closeGt = Get-DxlTagEnd $Text $after
+      if ($closeGt -gt 0) {
+        $close = $Text.Substring($after, $closeGt - $after + 1)
+        if ((Test-DxlCloseTag $close) -and ((Get-DxlTagName $close) -ieq $name)) {
+          $interior = $open.Substring(1 + $name.Length, $open.Length - 2 - $name.Length)
+          [void]$sb.Append('<' + $name + $interior + '/>')
+          $pos = $closeGt + 1
+          continue
+        }
+      }
+    }
+    [void]$sb.Append($open)
+    $pos = $gt + 1
+  }
+  return $sb.ToString()
+}
+
+function Remove-DxlFormulaDntRem([string]$Text) {
+  if ([string]::IsNullOrEmpty($Text)) { return $Text }
+  $sb = New-Object System.Text.StringBuilder $Text.Length
+  $pos = 0
+  while ($pos -lt $Text.Length) {
+    $rem = $Text.IndexOf('REM', $pos, [StringComparison]::OrdinalIgnoreCase)
+    if ($rem -lt 0) { [void]$sb.Append($Text.Substring($pos)); break }
+    [void]$sb.Append($Text.Substring($pos, $rem - $pos))
+    $i = $rem + 3
+    while ($i -lt $Text.Length -and [char]::IsWhiteSpace($Text[$i])) { $i++ }
+    if ($i -ge $Text.Length -or $Text[$i] -ne '{') {
+      [void]$sb.Append($Text.Substring($rem, 3)); $pos = $rem + 3; continue
+    }
+    $end = Get-DxlFormulaDntEnd $Text $i
+    if ($end -lt 0) {
+      [void]$sb.Append($Text.Substring($rem, 3)); $pos = $rem + 3; continue
+    }
+    $pos = $end
+  }
+  return $sb.ToString()
+}
+
+function Test-DxlWordChar([char]$C) {
+  return [char]::IsLetterOrDigit($C) -or $C -eq '_'
+}
+
+function Get-DxlFormulaDntEnd([string]$Text, [int]$OpenBrace) {
+  $saw = $false
+  $i = $OpenBrace + 1
+  while ($i -lt $Text.Length) {
+    $c = $Text[$i]
+    if ($c -eq '<') {
+      $gt = Get-DxlTagEnd $Text $i
+      if ($gt -lt 0) { return -1 }
+      $i = $gt + 1
+      continue
+    }
+    if ($c -eq '}') {
+      $after = $i + 1
+      while ($after -lt $Text.Length -and [char]::IsWhiteSpace($Text[$after])) { $after++ }
+      if ($saw -and $after -lt $Text.Length -and $Text[$after] -eq ';') {
+        $after++
+        while ($after -lt $Text.Length -and [char]::IsWhiteSpace($Text[$after])) { $after++ }
+        return $after
+      }
+      return -1
+    }
+    if (-not $saw -and ($i + 3) -le $Text.Length -and $Text.Substring($i, 3) -ieq 'DNT') {
+      $beforeOk = ($i -eq 0) -or -not (Test-DxlWordChar $Text[$i - 1])
+      $afterOk = (($i + 3) -eq $Text.Length) -or -not (Test-DxlWordChar $Text[$i + 3])
+      if ($beforeOk -and $afterOk) { $saw = $true; $i += 3; continue }
+    }
+    $i++
+  }
+  return -1
+}
+
+function Remove-DxlFormulaLeadingRemLines([string]$Text) {
+  if ([string]::IsNullOrEmpty($Text)) { return $Text }
+  $sb = New-Object System.Text.StringBuilder $Text.Length
+  $pos = 0
+  while ($pos -lt $Text.Length) {
+    $formula = $Text.IndexOf('<formula>', $pos, [StringComparison]::OrdinalIgnoreCase)
+    if ($formula -lt 0) { [void]$sb.Append($Text.Substring($pos)); break }
+    $after = $formula + 9
+    [void]$sb.Append($Text.Substring($pos, $after - $pos))
+    $i = $after
+    while ($i -lt $Text.Length) {
+      $line = $i
+      while ($line -lt $Text.Length -and ($Text[$line] -eq ' ' -or $Text[$line] -eq "`t")) { $line++ }
+      if (($line + 3) -gt $Text.Length -or $Text.Substring($line, 3) -ine 'REM') { break }
+      $afterRem = $line + 3
+      if ($afterRem -lt $Text.Length -and (Test-DxlWordChar $Text[$afterRem])) { break }
+      $nl = $Text.IndexOf("`n", $afterRem)
+      if ($nl -lt 0) { break }
+      $i = $nl + 1
+    }
+    $pos = $i
+  }
+  return $sb.ToString()
+}
+
+function Remove-DxlEmptyPars([string]$Text) {
+  if ([string]::IsNullOrEmpty($Text)) { return $Text }
+  $sb = New-Object System.Text.StringBuilder $Text.Length
+  $pos = 0
+  while ($pos -lt $Text.Length) {
+    $lt = $Text.IndexOf('<par', $pos, [StringComparison]::OrdinalIgnoreCase)
+    if ($lt -lt 0) { [void]$sb.Append($Text.Substring($pos)); break }
+    if (($lt + 4) -lt $Text.Length -and [char]::IsLetterOrDigit($Text[$lt + 4])) {
+      [void]$sb.Append($Text.Substring($pos, $lt + 4 - $pos)); $pos = $lt + 4; continue
+    }
+    [void]$sb.Append($Text.Substring($pos, $lt - $pos))
+    $gt = Get-DxlTagEnd $Text $lt
+    if ($gt -lt 0) { [void]$sb.Append($Text.Substring($lt)); break }
+    $open = $Text.Substring($lt, $gt - $lt + 1)
+    if (Test-DxlSelfClosing $open) {
+      [void]$sb.Append($open); $pos = $gt + 1; continue
+    }
+    $i = $gt + 1
+    while ($i -lt $Text.Length -and [char]::IsWhiteSpace($Text[$i])) { $i++ }
+    if (($i + 4) -le $Text.Length -and $Text.Substring($i, 4) -ieq '<run') {
+      $runGt = Get-DxlTagEnd $Text $i
+      if ($runGt -gt 0 -and -not (Test-DxlSelfClosing $Text.Substring($i, $runGt - $i + 1))) {
+        $afterRun = $runGt + 1
+        while ($afterRun -lt $Text.Length -and [char]::IsWhiteSpace($Text[$afterRun])) { $afterRun++ }
+        if (($afterRun + 6) -le $Text.Length -and $Text.Substring($afterRun, 6) -ieq '</run>') {
+          $i = $afterRun + 6
+          while ($i -lt $Text.Length -and [char]::IsWhiteSpace($Text[$i])) { $i++ }
+        }
+      }
+    }
+    if (($i + 6) -le $Text.Length -and $Text.Substring($i, 6) -ieq '</par>') {
+      $pos = $i + 6
+      continue
+    }
+    [void]$sb.Append($open)
+    $pos = $gt + 1
+  }
+  return $sb.ToString()
+}
+
+function Convert-DxlLotusScript([string]$Text) {
+  if ([string]::IsNullOrEmpty($Text)) { return $Text }
+  $sb = New-Object System.Text.StringBuilder $Text.Length
+  $pos = 0
+  while ($pos -lt $Text.Length) {
+    $lt = $Text.IndexOf('<lotusscript', $pos, [StringComparison]::OrdinalIgnoreCase)
+    if ($lt -lt 0) { [void]$sb.Append($Text.Substring($pos)); break }
+    [void]$sb.Append($Text.Substring($pos, $lt - $pos))
+    $gt = Get-DxlTagEnd $Text $lt
+    if ($gt -lt 0) { [void]$sb.Append($Text.Substring($lt)); break }
+    $open = $Text.Substring($lt, $gt - $lt + 1)
+    if (Test-DxlSelfClosing $open) { [void]$sb.Append($open); $pos = $gt + 1; continue }
+    $close = $Text.IndexOf('</lotusscript>', $gt + 1, [StringComparison]::OrdinalIgnoreCase)
+    if ($close -lt 0) { [void]$sb.Append($Text.Substring($lt)); break }
+    [void]$sb.Append($open)
+    [void]$sb.Append((Invoke-NormalizeLotusScriptBody $Text.Substring($gt + 1, $close - $gt - 1)))
+    [void]$sb.Append($Text.Substring($close, 14))
+    $pos = $close + 14
+  }
+  return $sb.ToString()
+}
+
 function Normalize-Dxl([string]$Dxl) {
   if ([string]::IsNullOrWhiteSpace($Dxl)) { return "" }
   $s = $Dxl
@@ -29,17 +325,8 @@ function Normalize-Dxl([string]$Dxl) {
       'rightmargin', 'repeat', 'controlbgcolor', 'headerbgcolor', 'marginbgcolor',
       'dbid', 'percentused', 'numberofdocuments', 'diskspace', 'odsversion',
       'maxid'
-    ) -join '|'
-  # TAG_INSIDE allows '>' inside quoted attrs (name='URL -> X'); *? = non-greedy
-  $tagInside = '(?:[^>''"]|"[^"]*"|''[^'']*'')*?'
-  for ($i = 0; $i -lt 32; $i++) {
-    $next = [regex]::Replace(
-      $s,
-      "(?is)(<[a-z][a-z0-9]*\b$tagInside)\s+(?:$volatileAttrs)=(['""])[^'""]*\2",
-      '$1')
-    if ($next -eq $s) { break }
-    $s = $next
-  }
+    )
+  $s = Remove-DxlVolatileAttrs $s $volatileAttrs
   # Domino injects table leftmargin='0' when source omitted it
   $s = [regex]::Replace($s, "\s+leftmargin=(['""])0(?:\.0+)?(?:in|px)?\1", '', 'IgnoreCase')
   # Domino injects table widthtype='fitmargins' (iwaredir RTL help / AutoLogin)
@@ -89,19 +376,13 @@ function Normalize-Dxl([string]$Dxl) {
   )
 
   # Whitespace inside tags + stable attribute order (Domino reorders attrs)
-  $sb = New-Object System.Text.StringBuilder ($s.Length)
-  $pos = 0
-  foreach ($m in [regex]::Matches($s, '<(?:[^>''"]|"[^"]*"|''[^'']*'')+>')) {
-    if ($m.Index -gt $pos) { [void]$sb.Append($s.Substring($pos, $m.Index - $pos)) }
-    $tag = (($m.Value -replace '[\t\r\n]+', ' ') -replace ' {2,}', ' ')
+  $s = Convert-DxlTags $s {
+    param($raw)
+    $tag = (($raw -replace '[\t\r\n]+', ' ') -replace ' {2,}', ' ')
     $tag = [regex]::Replace($tag, '\s+/>', '/>')
     $tag = [regex]::Replace($tag, '\s+>', '>')
-    $tag = Invoke-SortTagAttributes $tag
-    [void]$sb.Append($tag)
-    $pos = $m.Index + $m.Length
+    return Invoke-SortTagAttributes $tag
   }
-  if ($pos -lt $s.Length) { [void]$sb.Append($s.Substring($pos)) }
-  $s = $sb.ToString()
   $s = [regex]::Replace($s, '>\s+<', '><')
   $s = [regex]::Replace($s, '\s+(</)', '$1')
 
@@ -122,9 +403,9 @@ function Normalize-Dxl([string]$Dxl) {
   # Domino drops REM {DNT}; — strip before trivial hidewhen so REM+UNID="" matches post-import.
   # Never use [^\n]* without requiring a newline after whitespace collapse.
   $s = [regex]::Replace($s, '(?is)<nonxmlchar\b[^>]*(?:/>|>\s*</nonxmlchar>)', '')
-  $s = [regex]::Replace($s, '(?i)REM\s*\{(?:[^}<]|<[^>]*>)*\bDNT\b(?:[^}<]|<[^>]*>)*\}\s*;\s*', '')
+  $s = Remove-DxlFormulaDntRem $s
   $s = [regex]::Replace($s, '(?is)(?:T\};?)+(?=</formula>)', '')
-  $s = [regex]::Replace($s, '(?is)(?<=<formula>)(?:[ \t]*REM\b[^\n]*\n)+', '')
+  $s = Remove-DxlFormulaLeadingRemLines $s
   $s = [regex]::Replace($s, '(?is)(<formula\b[^>]*>)\s+', '$1')
   $s = [regex]::Replace($s, '(?is)\s+(</formula>)', '$1')
   # Empty / trivial UNID="" hidewhen before empty-pardef collapse so shells match bare pardefs
@@ -140,11 +421,7 @@ function Normalize-Dxl([string]$Dxl) {
   $s = [regex]::Replace($s, '(?is)<doclink\b[^>]*>', '')
   $s = [regex]::Replace($s, '(?is)</doclink>', '')
   # Domino remaps sectiontitle pardef= to a different style id
-  for ($i = 0; $i -lt 8; $i++) {
-    $next = [regex]::Replace($s, "(?i)(<sectiontitle\b(?:[^>""']|""[^""]*""|'[^']*')*?)\s+pardef=(['""])[^'""]*\2", '$1')
-    if ($next -eq $s) { break }
-    $s = $next
-  }
+  $s = Remove-DxlSectionTitlePardef $s
 
   # Collapse empty <pardef id='N'/> (Domino injects these) BEFORE id remap so numbering stays stable
   $s = Invoke-CollapseEmptyPardefs $s
@@ -260,7 +537,7 @@ function Normalize-Dxl([string]$Dxl) {
 
   # Empty paragraph / run shells Domino drops or injects
   $s = [regex]::Replace($s, '(?is)<par\b[^>]*/\s*>', '')
-  $s = [regex]::Replace($s, '(?is)<par\b[^>]*>\s*(?:<run\b[^>]*>\s*</run>)?\s*</par>', '')
+  $s = Remove-DxlEmptyPars $s
   $s = [regex]::Replace($s, '(?is)<run\b[^>]*>\s*</run>', '')
   # Empty opaque rawitemdata items (non-_O) Domino reorders
   $s = [regex]::Replace($s, '(?is)<item\b[^>]*>\s*<rawitemdata\s*/>\s*</item>', '')
@@ -278,7 +555,7 @@ function Normalize-Dxl([string]$Dxl) {
       '')
 
   # Empty open/close ↔ self-close (actionbarstyle height='…'></…> vs …/>)
-  $s = [regex]::Replace($s, '(?is)<([a-z][a-z0-9]*)(\b(?:[^>"'']|"[^"]*"|''[^'']*'')*)>\s*</\1>', '<$1$2/>')
+  $s = Convert-DxlEmptyElementPairs $s
   # Domino drops empty <globals/> after empty declarations lotusscript is stripped
   $s = [regex]::Replace($s, '(?i)<globals\s*/>', '')
   $s = [regex]::Replace($s, '(?is)<globals\b[^>]*>\s*</globals>', '')
@@ -288,7 +565,7 @@ function Normalize-Dxl([string]$Dxl) {
     '(?is)<endtime\b[^>]*>\s*<datetime\b[^>]*>\s*T000000(?:,0+)?\s*</datetime>\s*</endtime>',
     '')
   # Domino folds LotusScript identifier case; keep "…" string literals
-  $s = Invoke-FoldLotusScriptIdentifiers $s
+  $s = Convert-DxlLotusScript $s
 
   # Soft-identity RT rewrites aliases (AliasCollisionFix / HideVariantFix) — drop for identity
   $s = [regex]::Replace($s, "\s+alias=(['""])[^'""]*\1", '')
@@ -297,13 +574,6 @@ function Normalize-Dxl([string]$Dxl) {
   $s = Invoke-SortAclEntries $s
   $s = ($s -replace "`r`n", "`n") -replace "`r", "`n"
   return $s.Trim()
-}
-
-function Invoke-FoldLotusScriptIdentifiers([string]$Text) {
-  return [regex]::Replace($Text, '(?is)(<lotusscript\b(?:[^>"'']|"[^"]*"|''[^'']*'')*>)(.*?)(</lotusscript>)', {
-    param($m)
-    return $m.Groups[1].Value + (Invoke-NormalizeLotusScriptBody $m.Groups[2].Value) + $m.Groups[3].Value
-  })
 }
 
 function Invoke-NormalizeLotusScriptBody([string]$Body) {

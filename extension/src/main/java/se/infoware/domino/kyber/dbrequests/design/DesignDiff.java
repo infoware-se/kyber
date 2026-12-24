@@ -63,37 +63,79 @@ final class DesignDiff {
    * (sign bit, fromtemplate, signatures/UNIDs). Keep in sync with {@code tools/Normalize-Dxl.ps1}.
    */
   /**
-   * Inside a tag, allow {@code >} in quoted attr values (e.g. {@code name='URL -> X'}). Bare {@code
-   * [^>]} stops early and leaves {@code replicaid=}/{@code version=} in place.
-   */
-  private static final String TAG_INSIDE = "(?:[^>\"']|\"[^\"]*\"|'[^']*')*";
-
-  /**
    * Volatile XML attrs only — must stay inside a tag ({@code <...>} ). A bare {@code
    * \\s+replicaid=} would also eat Lotus formula text like {@code ReplicaID=""}.
    */
   /** Identity / signer attrs only — public {@code /diff} must still see design semantics. */
-  private static final Pattern VOLATILE_ATTR_IDENTITY =
-      Pattern.compile(
-          "(?is)(<[a-z][a-z0-9]*\\b"
-              + TAG_INSIDE
-              + "?)\\s+(?:noteid|unid|replicaid|sequence|updatedby|"
-              + "wassignedby|lastmodified|lastaccessed|created|modified|revision|"
-              + "designerversion|fromtemplate|templatemodifiedtime|database|adminserver|"
-              + "path|formatnoteid|codepath|maintenanceversion|version|sign|summary)="
-              + "(['\"])[^'\"]*\\2");
+  private static final Set<String> VOLATILE_ATTR_IDENTITY =
+      Set.of(
+          "noteid",
+          "unid",
+          "replicaid",
+          "sequence",
+          "updatedby",
+          "wassignedby",
+          "lastmodified",
+          "lastaccessed",
+          "created",
+          "modified",
+          "revision",
+          "designerversion",
+          "fromtemplate",
+          "templatemodifiedtime",
+          "database",
+          "adminserver",
+          "path",
+          "formatnoteid",
+          "codepath",
+          "maintenanceversion",
+          "version",
+          "sign",
+          "summary");
 
-  private static final Pattern VOLATILE_ATTR =
-      Pattern.compile(
-          "(?is)(<[a-z][a-z0-9]*\\b"
-              + TAG_INSIDE
-              + "?)\\s+(?:noteid|unid|replicaid|sequence|updatedby|"
-              + "wassignedby|lastmodified|lastaccessed|created|modified|revision|"
-              + "designerversion|fromtemplate|templatemodifiedtime|database|adminserver|"
-              + "noquery|path|formatnoteid|codepath|maintenanceversion|version|sign|summary|"
-              + "conflictaction|prevtype|nexttype|afterparcount|aftercontainercount|"
-              + "afterbegincount|rightmargin|repeat|controlbgcolor|headerbgcolor|marginbgcolor|"
-              + "dbid|percentused|numberofdocuments|diskspace|odsversion|maxid)=(['\"])[^'\"]*\\2");
+  private static final Set<String> VOLATILE_ATTR =
+      Set.of(
+          "noteid",
+          "unid",
+          "replicaid",
+          "sequence",
+          "updatedby",
+          "wassignedby",
+          "lastmodified",
+          "lastaccessed",
+          "created",
+          "modified",
+          "revision",
+          "designerversion",
+          "fromtemplate",
+          "templatemodifiedtime",
+          "database",
+          "adminserver",
+          "noquery",
+          "path",
+          "formatnoteid",
+          "codepath",
+          "maintenanceversion",
+          "version",
+          "sign",
+          "summary",
+          "conflictaction",
+          "prevtype",
+          "nexttype",
+          "afterparcount",
+          "aftercontainercount",
+          "afterbegincount",
+          "rightmargin",
+          "repeat",
+          "controlbgcolor",
+          "headerbgcolor",
+          "marginbgcolor",
+          "dbid",
+          "percentused",
+          "numberofdocuments",
+          "diskspace",
+          "odsversion",
+          "maxid");
 
   /** Designer session noise only — not {@code $Flags}/{@code $Readers}/{@code $LANGUAGE}. */
   private static final Pattern VOLATILE_ITEM_IDENTITY =
@@ -274,8 +316,6 @@ final class DesignDiff {
       Pattern.compile("(?is)<item\\s+name=(['\"])\\$[^'\"]*_O\\1[^>]*(?:/>|>.*?</item>)");
 
   private static final Pattern EMPTY_PAR_SELF = Pattern.compile("(?is)<par\\b[^>]*/\\s*>");
-  private static final Pattern EMPTY_PAR =
-      Pattern.compile("(?is)<par\\b[^>]*>\\s*(?:<run\\b[^>]*>\\s*</run>)?\\s*</par>");
   private static final Pattern EMPTY_RUN = Pattern.compile("(?is)<run\\b[^>]*>\\s*</run>");
 
   /** RTL forms: Domino wraps bare punctuation in {@code <run readingorder='righttoleft'>}. */
@@ -293,7 +333,6 @@ final class DesignDiff {
       Pattern.compile("(?i)<pardef\\s+id=(['\"])([^'\"]+)\\1\\s*>\\s*</pardef>");
   private static final Pattern XML_DECL =
       Pattern.compile("<\\?xml[^?]*\\?>", Pattern.CASE_INSENSITIVE);
-  private static final Pattern ANY_TAG = Pattern.compile("<(?:[^>\"']|\"[^\"]*\"|'[^']*')+>");
   private static final Pattern GT_WS_LT = Pattern.compile(">\\s+<");
   private static final Pattern WS_BEFORE_CLOSE = Pattern.compile("\\s+(</)");
   private static final Pattern BINARY_PAYLOAD =
@@ -349,8 +388,6 @@ final class DesignDiff {
    * <nonxmlchar/>} or {@code End DNT} wording). Must not use {@code [^\\n]*} after whitespace
    * collapse — that would eat the rest of a single-line DXL document.
    */
-  private static final Pattern FORMULA_DNT_REM =
-      Pattern.compile("(?i)REM\\s*\\{(?:[^}<]|<[^>]*>)*\\bDNT\\b(?:[^}<]|<[^>]*>)*\\}\\s*;\\s*");
 
   /** Control-char placeholders Domino injects into formulas / rich text. */
   private static final Pattern NONXMLCHAR =
@@ -361,10 +398,8 @@ final class DesignDiff {
       Pattern.compile("(?is)(?:T\\};?)+(?=</formula>)");
 
   /** Leading REM-only lines inside formulas (requires newline — safe after collapse). */
-  private static final Pattern FORMULA_LEADING_REM_LINES =
-      Pattern.compile("(?is)(?<=<formula>)(?:[ \\t]*REM\\b[^\\n]*\\n)+");
-
   private static final Pattern FORMULA_LEADING_WS = Pattern.compile("(?is)(<formula\\b[^>]*>)\\s+");
+
   private static final Pattern FORMULA_TRAILING_WS = Pattern.compile("(?is)\\s+(</formula>)");
   private static final Pattern EMPTY_FRAMESET =
       Pattern.compile("(?is)<frameset(\\b[^>]*)>\\s*</frameset>");
@@ -373,12 +408,6 @@ final class DesignDiff {
    * Domino often rewrites empty chrome tags as open/close vs self-close ({@code <actionbarstyle
    * height='…'></actionbarstyle>} ↔ {@code <actionbarstyle height='…'/>}).
    */
-  private static final Pattern EMPTY_ELEMENT_PAIR =
-      Pattern.compile("(?is)<([a-z][a-z0-9]*)(\\b" + TAG_INSIDE + ")>\\s*</\\1>");
-
-  /** LotusScript bodies — Domino folds identifier case; keep string literals intact. */
-  private static final Pattern LOTUSSCRIPT_BODY =
-      Pattern.compile("(?is)(<lotusscript\\b" + TAG_INSIDE + ">)(.*?)(</lotusscript>)");
 
   /** Domino drops the trailing colon on {@code GoTo label:} / {@code GoSub label:}. */
   private static final Pattern LS_GOTO_LABEL_COLON =
@@ -439,10 +468,6 @@ final class DesignDiff {
    * Domino remaps {@code sectiontitle pardef=} to a different style id after RT — drop the ref
    * (Directory Assistance).
    */
-  private static final Pattern SECTIONTITLE_PARDEF =
-      Pattern.compile(
-          "(?i)(<sectiontitle\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*?)\\s+pardef=(['\"])[^'\"]*\\2");
-
   private static final Pattern COLOR_GRAY = Pattern.compile("color=(['\"])(?:gray|#80807[fF])\\1");
 
   /** Domino remaps designer pale-cyan button text {@code #d0fff7} → {@code #e0ffff}. */
@@ -643,15 +668,8 @@ final class DesignDiff {
     }
     String s = XML_DECL.matcher(dxl).replaceAll("");
     s = DOCTYPE.matcher(s).replaceAll("");
-    Pattern attrPeel = mode == NormalizeMode.VOLATILE ? VOLATILE_ATTR_IDENTITY : VOLATILE_ATTR;
-    // Multiple volatile attrs per tag — peel one per pass.
-    for (int i = 0; i < 32; i++) {
-      String next = attrPeel.matcher(s).replaceAll("$1");
-      if (next.equals(s)) {
-        break;
-      }
-      s = next;
-    }
+    Set<String> attrPeel = mode == NormalizeMode.VOLATILE ? VOLATILE_ATTR_IDENTITY : VOLATILE_ATTR;
+    s = DxlScan.peelQuotedAttrs(s, attrPeel);
     for (String tag : VOLATILE_TAGS) {
       s = Pattern.compile("(?is)<" + tag + "\\b[^>]*>.*?</" + tag + ">").matcher(s).replaceAll("");
       s = Pattern.compile("(?is)<" + tag + "\\b[^>]*/\\s*>").matcher(s).replaceAll("");
@@ -687,9 +705,9 @@ final class DesignDiff {
     // Domino drops REM {DNT}; before formula body — strip first so trivial hidewhen
     // (e.g. REM+UNID="") matches the post-import UNID="" / empty shell.
     s = NONXMLCHAR.matcher(s).replaceAll("");
-    s = FORMULA_DNT_REM.matcher(s).replaceAll("");
+    s = stripFormulaDntRem(s);
     s = FORMULA_TRAILING_T_BRACE.matcher(s).replaceAll("");
-    s = FORMULA_LEADING_REM_LINES.matcher(s).replaceAll("");
+    s = stripFormulaLeadingRemLines(s);
     s = FORMULA_LEADING_WS.matcher(s).replaceAll("$1");
     s = FORMULA_TRAILING_WS.matcher(s).replaceAll("$1");
     s = EMPTY_HIDEWHEN_CODE.matcher(s).replaceAll("");
@@ -701,13 +719,7 @@ final class DesignDiff {
     s = TABLECELL_CLOSE.matcher(s).replaceAll("");
     s = DOCLINK_OPEN.matcher(s).replaceAll("");
     s = DOCLINK_CLOSE.matcher(s).replaceAll("");
-    for (int i = 0; i < 8; i++) {
-      String next = SECTIONTITLE_PARDEF.matcher(s).replaceAll("$1");
-      if (next.equals(s)) {
-        break;
-      }
-      s = next;
-    }
+    s = DxlScan.peelSectionTitlePardef(s);
     s = collapseEmptyPardefs(s);
     s = remapParIds(s);
     s = FONT_SIZE_9PT.matcher(s).replaceAll("$1");
@@ -760,7 +772,7 @@ final class DesignDiff {
     s = BREAK_TAG.matcher(s).replaceAll("");
     s = unwrapReadingOrderOnlyRuns(s);
     s = EMPTY_PAR_SELF.matcher(s).replaceAll("");
-    s = EMPTY_PAR.matcher(s).replaceAll("");
+    s = stripEmptyPars(s);
     s = EMPTY_RUN.matcher(s).replaceAll("");
     s = EMPTY_RAWITEM_ITEM.matcher(s).replaceAll("");
     s = EMPTY_JAVASCRIPT_CODE.matcher(s).replaceAll("");
@@ -770,7 +782,7 @@ final class DesignDiff {
     s = EMPTY_POPUPTEXT.matcher(s).replaceAll("");
     s = WEB_JAVA_IN_JAVASCRIPT.matcher(s).replaceAll("");
     // After empty-body strippers: unify empty open/close vs self-close (actionbarstyle etc).
-    s = EMPTY_ELEMENT_PAIR.matcher(s).replaceAll("<$1$2/>");
+    s = DxlScan.collapseEmptyElementPairs(s);
     // Domino drops empty <globals/> once empty declarations lotusscript is gone.
     s = EMPTY_GLOBALS_SELF.matcher(s).replaceAll("");
     s = EMPTY_GLOBALS_PAIR.matcher(s).replaceAll("");
@@ -958,18 +970,7 @@ final class DesignDiff {
    * Appendstyle ≡ AppendStyle while preserving string literal case.
    */
   private static String foldLotusScriptIdentifiers(String dxl) {
-    Matcher m = LOTUSSCRIPT_BODY.matcher(dxl);
-    StringBuilder out = new StringBuilder(dxl.length());
-    int pos = 0;
-    while (m.find()) {
-      out.append(dxl, pos, m.start());
-      out.append(m.group(1));
-      out.append(normalizeLotusScriptBody(m.group(2)));
-      out.append(m.group(3));
-      pos = m.end();
-    }
-    out.append(dxl, pos, dxl.length());
-    return out.toString();
+    return DxlScan.foldLotusScript(dxl, DesignDiff::normalizeLotusScriptBody);
   }
 
   private static String normalizeLotusScriptBody(String body) {
@@ -1128,19 +1129,14 @@ final class DesignDiff {
   }
 
   private static String normalizeTagWhitespace(String dxl) {
-    StringBuilder out = new StringBuilder(dxl.length());
-    java.util.regex.Matcher m = ANY_TAG.matcher(dxl);
-    int pos = 0;
-    while (m.find()) {
-      out.append(dxl, pos, m.start());
-      String tag = m.group().replaceAll("[\\t\\r\\n]+", " ").replaceAll(" {2,}", " ");
-      tag = SELF_CLOSE_SPACE.matcher(tag).replaceAll("/>");
-      tag = tag.replaceAll("\\s+>", ">");
-      out.append(sortTagAttributes(tag));
-      pos = m.end();
-    }
-    out.append(dxl, pos, dxl.length());
-    return out.toString();
+    return DxlScan.normalizeTags(
+        dxl,
+        raw -> {
+          String tag = raw.replaceAll("[\\t\\r\\n]+", " ").replaceAll(" {2,}", " ");
+          tag = SELF_CLOSE_SPACE.matcher(tag).replaceAll("/>");
+          tag = tag.replaceAll("\\s+>", ">");
+          return sortTagAttributes(tag);
+        });
   }
 
   private static String sortTagAttributes(String tag) {
@@ -1483,5 +1479,169 @@ final class DesignDiff {
       this.dxl = dxl == null ? "" : dxl;
       this.source = source;
     }
+  }
+
+  static String stripFormulaDntRem(String dxl) {
+    if (dxl == null || dxl.isEmpty()) {
+      return dxl;
+    }
+    StringBuilder out = new StringBuilder(dxl.length());
+    int pos = 0;
+    while (pos < dxl.length()) {
+      int rem = DxlScan.indexOfIgnoreCase(dxl, "REM", pos);
+      if (rem < 0) {
+        out.append(dxl, pos, dxl.length());
+        break;
+      }
+      out.append(dxl, pos, rem);
+      int i = DxlScan.skipWs(dxl, rem + 3);
+      if (i >= dxl.length() || dxl.charAt(i) != '{') {
+        out.append(dxl, rem, rem + 3);
+        pos = rem + 3;
+        continue;
+      }
+      int end = formulaDntEnd(dxl, i);
+      if (end < 0) {
+        out.append(dxl, rem, rem + 3);
+        pos = rem + 3;
+        continue;
+      }
+      pos = end;
+    }
+    return out.toString();
+  }
+
+  private static int formulaDntEnd(String dxl, int openBrace) {
+    boolean sawDnt = false;
+    int i = openBrace + 1;
+    while (i < dxl.length()) {
+      char c = dxl.charAt(i);
+      if (c == '<') {
+        int gt = DxlScan.tagEnd(dxl, i);
+        if (gt < 0) {
+          return -1;
+        }
+        i = gt + 1;
+        continue;
+      }
+      if (c == '}') {
+        int after = DxlScan.skipWs(dxl, i + 1);
+        if (sawDnt && after < dxl.length() && dxl.charAt(after) == ';') {
+          return DxlScan.skipWs(dxl, after + 1);
+        }
+        return -1;
+      }
+      if (!sawDnt && isDntWord(dxl, i)) {
+        sawDnt = true;
+        i += 3;
+        continue;
+      }
+      i++;
+    }
+    return -1;
+  }
+
+  private static boolean isDntWord(String dxl, int i) {
+    if (i + 3 > dxl.length() || !dxl.regionMatches(true, i, "DNT", 0, 3)) {
+      return false;
+    }
+    if (i > 0 && isWordChar(dxl.charAt(i - 1))) {
+      return false;
+    }
+    return i + 3 == dxl.length() || !isWordChar(dxl.charAt(i + 3));
+  }
+
+  private static boolean isWordChar(char c) {
+    return Character.isLetterOrDigit(c) || c == '_';
+  }
+
+  static String stripFormulaLeadingRemLines(String dxl) {
+    if (dxl == null || dxl.isEmpty()) {
+      return dxl;
+    }
+    StringBuilder out = new StringBuilder(dxl.length());
+    int pos = 0;
+    while (pos < dxl.length()) {
+      int formula = DxlScan.indexOfIgnoreCase(dxl, "<formula>", pos);
+      if (formula < 0) {
+        out.append(dxl, pos, dxl.length());
+        break;
+      }
+      int after = formula + "<formula>".length();
+      out.append(dxl, pos, after);
+      int i = after;
+      while (i < dxl.length()) {
+        int line = i;
+        while (line < dxl.length() && (dxl.charAt(line) == ' ' || dxl.charAt(line) == '\t')) {
+          line++;
+        }
+        if (line + 3 > dxl.length() || !dxl.regionMatches(true, line, "REM", 0, 3)) {
+          break;
+        }
+        int afterRem = line + 3;
+        if (afterRem < dxl.length() && isWordChar(dxl.charAt(afterRem))) {
+          break;
+        }
+        int nl = dxl.indexOf('\n', afterRem);
+        if (nl < 0) {
+          break;
+        }
+        i = nl + 1;
+      }
+      pos = i;
+    }
+    return out.toString();
+  }
+
+  static String stripEmptyPars(String dxl) {
+    if (dxl == null || dxl.isEmpty()) {
+      return dxl;
+    }
+    StringBuilder out = new StringBuilder(dxl.length());
+    int pos = 0;
+    while (pos < dxl.length()) {
+      int lt = DxlScan.indexOfIgnoreCase(dxl, "<par", pos);
+      if (lt < 0) {
+        out.append(dxl, pos, dxl.length());
+        break;
+      }
+      if (lt + 4 < dxl.length()) {
+        char next = dxl.charAt(lt + 4);
+        if (Character.isLetterOrDigit(next)) {
+          out.append(dxl, pos, lt + 4);
+          pos = lt + 4;
+          continue;
+        }
+      }
+      out.append(dxl, pos, lt);
+      int gt = DxlScan.tagEnd(dxl, lt);
+      if (gt < 0 || DxlScan.selfClosing(dxl.substring(lt, gt + 1))) {
+        out.append(dxl, lt, gt < 0 ? dxl.length() : gt + 1);
+        if (gt < 0) {
+          break;
+        }
+        pos = gt + 1;
+        continue;
+      }
+      int i = DxlScan.skipWs(dxl, gt + 1);
+      if (i + 4 <= dxl.length()
+          && dxl.regionMatches(true, i, "<run", 0, 4)
+          && (i + 4 == dxl.length() || !Character.isLetterOrDigit(dxl.charAt(i + 4)))) {
+        int runGt = DxlScan.tagEnd(dxl, i);
+        if (runGt > 0 && !DxlScan.selfClosing(dxl.substring(i, runGt + 1))) {
+          int afterRun = DxlScan.skipWs(dxl, runGt + 1);
+          if (afterRun + 6 <= dxl.length() && dxl.regionMatches(true, afterRun, "</run>", 0, 6)) {
+            i = DxlScan.skipWs(dxl, afterRun + 6);
+          }
+        }
+      }
+      if (i + 6 <= dxl.length() && dxl.regionMatches(true, i, "</par>", 0, 6)) {
+        pos = i + 6;
+        continue;
+      }
+      out.append(dxl, lt, gt + 1);
+      pos = gt + 1;
+    }
+    return out.toString();
   }
 }

@@ -3,8 +3,6 @@ package se.infoware.domino.kyber.dbrequests.design;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Designer client hide fingerprint. DXL {@code hide=} uses {@code notes}/{@code web}/{@code
@@ -12,21 +10,13 @@ import java.util.regex.Pattern;
  */
 final class HideClient {
 
-  private static final Pattern HIDE_ATTR =
-      Pattern.compile(
-          "(?is)<([a-z0-9]+)\\b((?:[^>\"']|\"[^\"]*\"|'[^']*')*?)\\bhide\\s*=\\s*(['\"])([^'\"]*)\\3");
-
   private HideClient() {}
 
   static String hideKey(String dxl) {
     if (dxl == null || dxl.isBlank()) {
       return "";
     }
-    Matcher m = HIDE_ATTR.matcher(dxl);
-    if (!m.find()) {
-      return "";
-    }
-    return normalizeHide(m.group(4));
+    return normalizeHide(DxlScan.hideValue(dxl));
   }
 
   /**

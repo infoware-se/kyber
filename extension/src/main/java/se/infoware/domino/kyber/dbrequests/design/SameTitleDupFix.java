@@ -915,14 +915,14 @@ final class SameTitleDupFix {
     if (dxl == null || dxl.isBlank() || attr == null || attr.isBlank()) {
       return null;
     }
-    java.util.regex.Matcher root = ROOT_TAG.matcher(dxl);
-    if (!root.find()) {
+    String root = DxlScan.firstOpenTag(dxl);
+    if (root == null) {
       return null;
     }
     java.util.regex.Matcher found =
         java.util.regex.Pattern.compile(
                 "(?i)\\b" + java.util.regex.Pattern.quote(attr) + "=(['\"])(.*?)\\1")
-            .matcher(root.group(2));
+            .matcher(root);
     if (!found.find()) {
       return null;
     }
@@ -934,11 +934,14 @@ final class SameTitleDupFix {
     if (dxl == null || dxl.isBlank() || attr == null || attr.isBlank()) {
       return dxl;
     }
-    java.util.regex.Matcher root = ROOT_TAG.matcher(dxl);
-    if (!root.find()) {
+    int lt = DxlScan.firstOpenTagStart(dxl);
+    if (lt < 0) {
       return dxl;
     }
-    String attrs = root.group(2);
+    int gt = DxlScan.tagEnd(dxl, lt);
+    String open = dxl.substring(lt, gt + 1);
+    String name = DxlScan.tagName(open);
+    String attrs = open.substring(1 + name.length(), open.length() - 1);
     java.util.regex.Matcher found =
         java.util.regex.Pattern.compile(
                 "(?i)(?:^|\\s)" + java.util.regex.Pattern.quote(attr) + "=(['\"])(.*?)\\1")
@@ -961,12 +964,7 @@ final class SameTitleDupFix {
     } else {
       updated = attrs + " " + attr + "='" + value.replace("'", "&apos;") + "'";
     }
-    return dxl.substring(0, root.start())
-        + "<"
-        + root.group(1)
-        + updated
-        + ">"
-        + dxl.substring(root.end());
+    return dxl.substring(0, lt) + "<" + name + updated + ">" + dxl.substring(gt + 1);
   }
 
   static String reorderItemsLike(String liveDxl, String sourceDxl) {
@@ -1065,11 +1063,6 @@ final class SameTitleDupFix {
   }
 
   record RestoredItem(String name, String kind, Object value) {}
-
-  /** Root tag matcher that keeps {@code >} inside quoted attribute values. */
-  private static final java.util.regex.Pattern ROOT_TAG =
-      java.util.regex.Pattern.compile(
-          "(?is)<([A-Za-z][\\w:.-]*)\\b((?:[^>'\\\"]|'[^']*'|\\\"[^\\\"]*\\\")*)>");
 
   private static final Set<String> SKIP_RESTORE_ITEMS =
       Set.of(

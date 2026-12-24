@@ -32,27 +32,10 @@ import se.infoware.domino.kyber.KyberLog;
  */
 final class FramesetDxlFix {
 
-  /** Allow {@code >} inside quoted attrs, e.g. {@code name='$fsLaunch>=190'}. */
-  private static final String TAG_INSIDE = "(?:[^>\"']|\"[^\"]*\"|'[^']*')*";
-
-  private static final Pattern FRAMESET_OPEN =
-      Pattern.compile(
-          "<frameset\\b(" + TAG_INSIDE + ")>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
-  private static final Pattern EMPTY_FRAMESET =
-      Pattern.compile(
-          "<frameset\\b(" + TAG_INSIDE + "?)\\s*(?:/>|>\\s*</frameset>)",
-          Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
   private static final Pattern COLUMNS =
       Pattern.compile("\\bcolumns\\s*=\\s*['\"]([^'\"]*)['\"]", Pattern.CASE_INSENSITIVE);
   private static final Pattern ROWS =
       Pattern.compile("\\brows\\s*=\\s*['\"]([^'\"]*)['\"]", Pattern.CASE_INSENSITIVE);
-  private static final Pattern NEST_TOKEN =
-      Pattern.compile(
-          "(?is)</frameset\\s*>|<frameset\\b(?:"
-              + TAG_INSIDE
-              + ")(/?)>|</frame\\s*>|<frame\\b(?:"
-              + TAG_INSIDE
-              + ")(/?)>");
 
   private static final Logger LOG = KyberLog.of(FramesetDxlFix.class);
 
@@ -66,31 +49,71 @@ final class FramesetDxlFix {
     if (dxl == null || dxl.isBlank()) {
       return dxl;
     }
-    Matcher m = EMPTY_FRAMESET.matcher(dxl);
     StringBuilder out = new StringBuilder(dxl.length() + 64);
-    while (m.find()) {
-      String attrs = m.group(1) == null ? "" : m.group(1).trim();
-      if (attrs.endsWith("/")) {
-        attrs = attrs.substring(0, attrs.length() - 1).trim();
+    int pos = 0;
+    while (pos < dxl.length()) {
+      int lt = DxlScan.indexOfIgnoreCase(dxl, "<frameset", pos);
+      if (lt < 0) {
+        out.append(dxl, pos, dxl.length());
+        break;
       }
+      if (lt + 9 < dxl.length() && Character.isLetterOrDigit(dxl.charAt(lt + 9))) {
+        out.append(dxl, pos, lt + 9);
+        pos = lt + 9;
+        continue;
+      }
+      int gt = DxlScan.tagEnd(dxl, lt);
+      if (gt < 0) {
+        out.append(dxl, pos, dxl.length());
+        break;
+      }
+      String open = dxl.substring(lt, gt + 1);
+      String attrs = framesetAttrs(open);
+      int after = gt + 1;
+      boolean empty = DxlScan.selfClosing(open);
+      if (!empty) {
+        int close = DxlScan.skipWs(dxl, after);
+        if (close + 10 <= dxl.length() && dxl.regionMatches(true, close, "</frameset", 0, 10)) {
+          int closeGt = DxlScan.tagEnd(dxl, close);
+          if (closeGt > 0) {
+            empty = true;
+            after = closeGt + 1;
+          }
+        }
+      }
+      if (!empty) {
+        out.append(dxl, pos, gt + 1);
+        pos = gt + 1;
+        continue;
+      }
+      out.append(dxl, pos, lt);
       int n = cellCountFromAttrs(attrs);
       if (n < 1) {
         n = 1;
       }
-      StringBuilder repl = new StringBuilder();
-      repl.append("<frameset");
+      out.append("<frameset");
       if (!attrs.isEmpty()) {
-        repl.append(' ').append(attrs);
+        out.append(' ').append(attrs);
       }
-      repl.append('>');
+      out.append('>');
       for (int i = 0; i < n; i++) {
-        repl.append("<frame/>");
+        out.append("<frame/>");
       }
-      repl.append("</frameset>");
-      m.appendReplacement(out, Matcher.quoteReplacement(repl.toString()));
+      out.append("</frameset>");
+      pos = after;
     }
-    m.appendTail(out);
     return out.toString();
+  }
+
+  private static String framesetAttrs(String open) {
+    String name = DxlScan.tagName(open);
+    int start = 1 + name.length();
+    int end = open.length() - 1;
+    String attrs = open.substring(start, end).trim();
+    if (attrs.endsWith("/")) {
+      attrs = attrs.substring(0, attrs.length() - 1).trim();
+    }
+    return attrs;
   }
 
   private static int cellCountFromAttrs(String attrs) {
@@ -469,18 +492,32 @@ final class FramesetDxlFix {
       return "";
     }
     StringBuilder out = new StringBuilder();
-    Matcher m = NEST_TOKEN.matcher(dxl);
-    while (m.find()) {
-      String token = m.group();
-      if (token.regionMatches(true, 0, "</frameset", 0, 10)) {
-        out.append('}');
-      } else if (token.regionMatches(true, 0, "<frameset", 0, 9)) {
-        out.append(token.trim().endsWith("/>") ? "E" : "{");
-      } else if (token.regionMatches(true, 0, "</frame", 0, 7)) {
-        out.append(']');
-      } else {
-        out.append(token.trim().endsWith("/>") ? "f" : "[");
+    int pos = 0;
+    while (pos < dxl.length()) {
+      int lt = dxl.indexOf('<', pos);
+      if (lt < 0) {
+        break;
       }
+      int gt = DxlScan.tagEnd(dxl, lt);
+      if (gt < 0) {
+        break;
+      }
+      String tag = dxl.substring(lt, gt + 1);
+      String name = DxlScan.tagName(tag);
+      if ("frameset".equalsIgnoreCase(name)) {
+        if (DxlScan.isCloseTag(tag)) {
+          out.append('}');
+        } else {
+          out.append(DxlScan.selfClosing(tag) ? "E" : "{");
+        }
+      } else if ("frame".equalsIgnoreCase(name)) {
+        if (DxlScan.isCloseTag(tag)) {
+          out.append(']');
+        } else {
+          out.append(DxlScan.selfClosing(tag) ? "f" : "[");
+        }
+      }
+      pos = gt + 1;
     }
     return out.toString();
   }
@@ -510,18 +547,31 @@ final class FramesetDxlFix {
   /** Parse every {@code <frameset ...>} open tag's columns or rows list, root first. */
   static List<SizeList> sizeListsFromDxl(String dxl) {
     List<SizeList> out = new ArrayList<>();
-    Matcher open = FRAMESET_OPEN.matcher(dxl);
-    while (open.find()) {
-      String attrs = open.group(1);
+    int pos = 0;
+    while (pos < dxl.length()) {
+      int lt = DxlScan.indexOfIgnoreCase(dxl, "<frameset", pos);
+      if (lt < 0) {
+        break;
+      }
+      if (lt + 9 < dxl.length() && Character.isLetterOrDigit(dxl.charAt(lt + 9))) {
+        pos = lt + 9;
+        continue;
+      }
+      int gt = DxlScan.tagEnd(dxl, lt);
+      if (gt < 0) {
+        break;
+      }
+      String attrs = framesetAttrs(dxl.substring(lt, gt + 1));
       Matcher cols = COLUMNS.matcher(attrs);
       if (cols.find()) {
         out.add(new SizeList(parseSizes(cols.group(1)), true));
-        continue;
+      } else {
+        Matcher rows = ROWS.matcher(attrs);
+        if (rows.find()) {
+          out.add(new SizeList(parseSizes(rows.group(1)), false));
+        }
       }
-      Matcher rows = ROWS.matcher(attrs);
-      if (rows.find()) {
-        out.add(new SizeList(parseSizes(rows.group(1)), false));
-      }
+      pos = gt + 1;
     }
     return out;
   }
