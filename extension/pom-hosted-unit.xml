@@ -15,7 +15,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>se.infoware.domino</groupId>
   <artifactId>infoware-kyber-hosted-unit</artifactId>
-  <version>0.26.38</version>
+  <version>0.26.39</version>
   <packaging>jar</packaging>
   <name>Kyber hosted-unit (Domino-free tests without KEEP jars)</name>
 
