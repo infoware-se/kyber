@@ -85,6 +85,8 @@ if ($Hosted) {
   if (-not (Test-Path $HostedPom)) {
     throw "Missing $HostedPom"
   }
+  & (Join-Path $PSScriptRoot "sync-hosted-pom.ps1")
+  if ($LASTEXITCODE -ne 0) { throw "sync-hosted-pom.ps1 failed" }
 } elseif (-not $env:DRAPI_HOME -or -not (Test-Path $env:DRAPI_HOME)) {
   throw "Set DRAPI_HOME to a Domino REST install (keep-* JARs), or pass -Hosted. Example: `$env:DRAPI_HOME = 'C:\Domino\restapi'"
 }

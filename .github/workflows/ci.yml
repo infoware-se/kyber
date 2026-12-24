@@ -32,7 +32,11 @@ jobs:
           java-version: "21"
       - name: Version sync (pom / READMEs / OpenAPI)
         shell: pwsh
-        run: ./tools/check-version-sync.ps1
+        run: |
+          # Dependabot updates extension/pom.xml only. Copy shared versions
+          # into the hosted POM workspace so CI stays aligned after that bump.
+          ./tools/sync-hosted-pom.ps1
+          ./tools/check-version-sync.ps1
       - name: Google Java Format
         shell: pwsh
         run: ./tools/check-java-format.ps1

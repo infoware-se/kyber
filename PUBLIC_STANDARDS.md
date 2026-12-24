@@ -50,7 +50,7 @@ Comments, commit messages, and documentation are English.
 - Maven dependencies are versioned in `extension/pom.xml` and `extension/pom-hosted-unit.xml`.
 - CI `dependency-check` scans the hosted Maven graph and fails on CVSS 7 or higher.
 - Google Java Format is pinned by version and SHA-256 in `tools/check-java-format.ps1`.
-- Dependabot security updates are on. Dependabot version updates cover GitHub Actions and Maven in `extension/pom.xml`. KEEP and JNX stay ignored so those versions follow DRAPI. CI `verify` keeps shared versions in `pom-hosted-unit.xml` aligned with `pom.xml`.
+- Dependabot security updates are on. Dependabot version updates cover GitHub Actions and Maven in `extension/pom.xml`. KEEP and JNX stay ignored so those versions follow DRAPI. CI copies shared Maven versions from `pom.xml` into `pom-hosted-unit.xml`. After a Maven bump, commit that hosted POM sync.
 
 **Goal**
 
@@ -61,7 +61,7 @@ Comments, commit messages, and documentation are English.
 **Now**
 
 - CI `unit-hosted` runs the Domino-free unit suite. That suite is the same unit tests as the lab KEEP build. JaCoCo fails the hosted suite when line coverage is below 30%.
-- CI `spotbugs` runs Find Security Bugs on the hosted KEEP-stub compile. CodeQL scans `java-kotlin` and `actions`.
+- CI `spotbugs` runs Find Security Bugs on the hosted KEEP-stub compile. CodeQL advanced setup scans `java-kotlin` and `actions`.
 - A confirmed DXL gap gets a fixer, a catalog row, and a unit test.
 - Hosted unit fuzzes `DxlXml` parse and serialize, including Designer `DOCTYPE` and external entities.
 

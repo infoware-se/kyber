@@ -55,6 +55,9 @@ if (-not (Test-Path $Pom)) {
   throw "Missing $Pom"
 }
 
+& (Join-Path $PSScriptRoot "sync-hosted-pom.ps1")
+if ($LASTEXITCODE -ne 0) { throw "sync-hosted-pom.ps1 failed" }
+
 $javaHome = Resolve-JavaHome
 if ($javaHome) {
   $env:JAVA_HOME = $javaHome
