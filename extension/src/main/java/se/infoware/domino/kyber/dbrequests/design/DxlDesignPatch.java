@@ -43,12 +43,7 @@ final class DxlDesignPatch {
     importer.importDxl(DesignDxl.withClassIndex(DesignDxl.withoutReplicaId(dxl)), db);
     // exitOnFirstFatalError is false so Domino can continue; still fail the note when the
     // importer logged an error (otherwise callers only see "missing after import" at sign).
-    if (importer.importErrorWasLogged()) {
-      String log = importer.getResultLog();
-      throw new IOException(
-          log == null || log.isBlank() ? "DXL import logged an error" : log.trim());
-    }
-    return importer.getResultLog();
+    return requireCleanImportLog(importer, "DXL import logged an error");
   }
 
   /** Import DXL that may carry database-level properties (e.g. root {@code <database>}). */
@@ -62,7 +57,7 @@ final class DxlDesignPatch {
     configureCommon(importer, designOption(mode));
     importer.setReplaceDbProperties(true);
     importer.importDxl(DesignDxl.withoutReplicaId(dxl), db);
-    return importer.getResultLog();
+    return requireCleanImportLog(importer, "DXL import logged an error");
   }
 
   /** Updates database launch settings. Design notes, documents, and the ACL stay as they are. */
@@ -76,7 +71,7 @@ final class DxlDesignPatch {
     importer.setReplicaRequiredForReplaceOrUpdate(false);
     importer.setInputValidationOption(XMLValidationOption.NEVER);
     importer.importDxl(DesignDxl.withoutReplicaId(dxl), db);
-    return importer.getResultLog();
+    return requireCleanImportLog(importer, "DXL import logged an error");
   }
 
   /**
@@ -118,11 +113,7 @@ final class DxlDesignPatch {
     importer.setReplicaRequiredForReplaceOrUpdate(false);
     importer.setInputValidationOption(XMLValidationOption.NEVER);
     importer.importDxl(DesignDxl.wrapAclForImport(DesignDxl.withoutReplicaId(dxl)), db);
-    if (importer.importErrorWasLogged()) {
-      String log = importer.getResultLog();
-      throw new IOException(
-          log == null || log.isBlank() ? "ACL DXL import logged an error" : log.trim());
-    }
+    requireCleanImportLog(importer, "ACL DXL import logged an error");
     try {
       DesignAcl.replaceFromDxl(db, dxl);
     } catch (KeepExceptionWrongDataRequest e) {
@@ -132,6 +123,23 @@ final class DxlDesignPatch {
       throw new IOException("ACL replace failed: " + message, e);
     }
     return importer.getResultLog();
+  }
+
+  /**
+   * Fail the write when the native importer logged an error. {@code exitOnFirstFatalError} stays
+   * false so Domino can finish the log; callers still see that log instead of a success status.
+   */
+  static String requireCleanImportLog(DxlImporter importer, String fallback) throws IOException {
+    return requireCleanImportLog(
+        importer.importErrorWasLogged(), importer.getResultLog(), fallback);
+  }
+
+  static String requireCleanImportLog(boolean errorLogged, String log, String fallback)
+      throws IOException {
+    if (!errorLogged) {
+      return log;
+    }
+    throw new IOException(log == null || log.isBlank() ? fallback : log.trim());
   }
 
   private static DXLImportOption designOption(Mode mode) {
