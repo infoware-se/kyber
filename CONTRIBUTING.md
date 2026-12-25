@@ -52,7 +52,7 @@ $env:DRAPI_HOME = "C:\Domino\restapi"
 
 ## Changes on `main`
 
-`main` requires a pull request and green **verify**, **unit-hosted**, **dependency-check**, **spotbugs**, **Analyze (java-kotlin)**, and **Analyze (actions)**. Approving reviews are not required. `enforce_admins` is on, so those rules apply to admin pushes as well.
+`main` requires a pull request and green **verify**, **unit-hosted**, **dependency-check**, **spotbugs**, **sonar**, **Analyze (java-kotlin)**, and **Analyze (actions)**. Approving reviews are not required. `enforce_admins` is on, so those rules apply to admin pushes as well.
 
 1. Keep the change focused.
 2. Run `.\build.ps1` in `extension` when you can.
