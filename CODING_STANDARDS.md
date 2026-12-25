@@ -94,7 +94,7 @@ Reference: [OWASP](https://owasp.org/)
 - This repository stays public. CI runs on GitHub-hosted runners. A self-hosted Domino runner stays off.
 - GitHub Actions are pinned to commit SHAs. The repository default workflow token is read-only.
 - CI `verify` checks version sync and Google Java Format. CI `unit-hosted` runs the Domino-free suite with compile-time KEEP stubs. That suite is the same unit tests as the lab KEEP build. JaCoCo fails hosted unit when line coverage is below 30%. CI `dependency-check` scans the hosted Maven graph. CI `spotbugs` runs Find Security Bugs on that stub compile. CI `sonar` sends the hosted compile and JaCoCo report to SonarQube Cloud. CodeQL advanced setup scans `java-kotlin` and `actions`. OpenSSF Scorecard runs on `main`.
-- `main` requires a pull request and green `verify`, `unit-hosted`, `dependency-check`, `spotbugs`, `sonar`, `Analyze (java-kotlin)`, and `Analyze (actions)`. Approving reviews are not required. `enforce_admins` is on.
+- `main` requires a pull request and green `verify`, `unit-hosted`, `dependency-check`, `spotbugs`, `sonar`, `SonarCloud Code Analysis`, `Analyze (java-kotlin)`, and `Analyze (actions)`. Approving reviews are not required. `enforce_admins` is on.
 - `DRAPI_HOME` is required for the KEEP compile, the lab KEEP SpotBugs scan, live smoke, and the release gate.
 - On a lab host, `tools/run-lab-suite.ps1` runs version sync, Java format, Dependency-Check, full unit tests, SpotBugs, and must-pass smoke. Live behaviour is proved with `tools/smoke-kyber-api.ps1`. Release uses `tools/release-gate.ps1`.
 - A confirmed DXL gap gets a fixer, a catalog row in `docs/dxl-roundtrip-fixes.md`, and a unit test.
