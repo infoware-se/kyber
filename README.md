@@ -11,7 +11,7 @@ Kyber runs as a JAR inside HCL Domino REST API (KEEP / DRAPI). It is an Infoware
 
 | | |
 |--|--|
-| **Version** | 0.26.41 |
+| **Version** | 0.26.42 |
 | **API** | `/api/kyber-v1` |
 | **JAR** | `infoware-kyber.jar` |
 | **Catalog** | OpenAPI version id `kyber` (the Admin UI card) |
@@ -272,6 +272,12 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 ## Improvements
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
+
+**Shipped in 0.26.42**
+
+1. Launch-settings and database-properties writes fail when the DXL importer logs an error, the same way design-note import already does.
+2. OpenAPI `@MinimumAcl` tests lock every operation to the intended Reader, Designer, or Manager level.
+3. Ordinary design routes refuse `KeepConfig.nsf`. Create, import, fromTemplate, and `GET /databases` still open that bootstrap file.
 
 **Shipped in 0.26.41**
 
