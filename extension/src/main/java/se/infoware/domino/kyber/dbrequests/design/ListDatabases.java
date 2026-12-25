@@ -36,6 +36,11 @@ import java.util.TreeSet;
 @MinimumAcl(AclLevel.READER)
 public class ListDatabases extends KyberRequest {
 
+  @Override
+  boolean keepConfigBootstrap() {
+    return true;
+  }
+
   /** One {@code NotesDbDirectory.GetFirstDatabase} file type. */
   enum DirectoryFileType {
     DATABASE("database", 1247),

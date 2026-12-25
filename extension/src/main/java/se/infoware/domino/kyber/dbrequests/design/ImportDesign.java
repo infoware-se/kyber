@@ -61,6 +61,11 @@ public class ImportDesign extends KyberRequest {
   private static final Logger LOG = KyberLog.of(ImportDesign.class);
 
   @Override
+  boolean keepConfigBootstrap() {
+    return true;
+  }
+
+  @Override
   public void process(DbRequestParameters<JsonObject> request) throws Exception {
     String target =
         firstNonBlank(
@@ -69,6 +74,9 @@ public class ImportDesign extends KyberRequest {
       throw new KeepExceptionWrongDataRequest("nsfPath (target) is required");
     }
     target = target.trim();
+    if (isKeepConfig(target)) {
+      throw new KeepExceptionWrongDataRequest("Cannot import into KeepConfig.nsf");
+    }
 
     // Prefer dbTitle — KEEP request params often already contain "title" (bootstrap NSF title).
     String title =

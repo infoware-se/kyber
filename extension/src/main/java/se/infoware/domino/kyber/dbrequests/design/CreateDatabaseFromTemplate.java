@@ -19,6 +19,11 @@ import io.vertx.core.json.JsonObject;
 public class CreateDatabaseFromTemplate extends KyberRequest {
 
   @Override
+  boolean keepConfigBootstrap() {
+    return true;
+  }
+
+  @Override
   public void process(DbRequestParameters<JsonObject> request) throws Exception {
     String target =
         firstNonBlank(
