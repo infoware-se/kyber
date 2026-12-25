@@ -61,13 +61,13 @@ Comments, commit messages, and documentation are English.
 **Now**
 
 - CI `unit-hosted` runs the Domino-free unit suite. That suite is the same unit tests as the lab KEEP build. JaCoCo fails the hosted suite when line coverage is below 30%.
-- CI `spotbugs` runs Find Security Bugs on the hosted KEEP-stub compile. CodeQL advanced setup scans `java-kotlin` and `actions`.
+- CI `spotbugs` runs Find Security Bugs on the hosted KEEP-stub compile. CI `sonar` publishes the hosted compile and JaCoCo report to SonarQube Cloud. CodeQL advanced setup scans `java-kotlin` and `actions`.
 - A confirmed DXL gap gets a fixer, a catalog row, and a unit test.
 - Hosted unit fuzzes `DxlXml` parse and serialize, including Designer `DOCTYPE` and external entities.
 
 **Goal**
 
-- SonarQube becomes a merge requirement after Infoware runs that tool on this repo ([#52](https://github.com/infoware-se/kyber/issues/52)).
+- SonarQube Cloud becomes a merge requirement after the `sonar` check is green on `main` ([#52](https://github.com/infoware-se/kyber/issues/52)).
 
 ## 6. Release
 

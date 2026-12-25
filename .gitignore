@@ -1,6 +1,7 @@
 # Build
 extension/target/
 extension/target-hosted/
+.scannerwork/
 .tools/
 tools/.cache/
 extension/lib/
