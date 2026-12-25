@@ -34,7 +34,7 @@ Comments, commit messages, and documentation are English.
 **Now**
 
 - CI runs on GitHub-hosted runners. A self-hosted Domino runner stays off.
-- `main` requires a pull request and green `verify`, `unit-hosted`, `dependency-check`, `spotbugs`, `sonar`, `Analyze (java-kotlin)`, and `Analyze (actions)`. Approving reviews are not required. `enforce_admins` is on.
+- `main` requires a pull request and green `verify`, `unit-hosted`, `dependency-check`, `spotbugs`, `sonar`, `SonarCloud Code Analysis`, `Analyze (java-kotlin)`, and `Analyze (actions)`. Approving reviews are not required. `enforce_admins` is on.
 - The repository default workflow token is read-only. CI sets `contents: read`. GitHub Actions are pinned to commit SHAs.
 - Hosted unit, Dependency-Check, and SpotBugs are the public merge tests. The lab host still runs KEEP compile, the KEEP SpotBugs scan, live smoke, and the release gate.
 - OpenSSF Scorecard runs on `main` and on a weekly schedule. Scorecard is not a merge gate.
