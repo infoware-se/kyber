@@ -28,6 +28,11 @@ public class CreateDatabase extends KyberRequest {
   private static final Logger LOG = KyberLog.of(CreateDatabase.class);
 
   @Override
+  boolean keepConfigBootstrap() {
+    return true;
+  }
+
+  @Override
   public void process(DbRequestParameters<JsonObject> request) throws Exception {
     String target =
         firstNonBlank(

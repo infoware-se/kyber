@@ -53,7 +53,7 @@ All paths are under `/api/kyber-v1` and require `?nsfPath=`.
 
 Every call acts only on a database whose catalog category is **KyberEnabled**. In Designer that field is Database properties, on the Design tab, Categories. Setting it on a database that already exists needs **Designer** or higher in that database ACL.
 
-A database without that category responds **403** with the message **Not Kyber enabled**. `GET /databases` leaves it out.
+A database without that category responds **403** with the message **Not Kyber enabled**. `GET /databases` leaves it out. An ordinary design route refuses `KeepConfig.nsf`.
 
 `POST /database`, `POST /database/fromTemplate`, and a design import that creates a missing NSF, set the category on the new file. Those calls need the server privilege **Create databases & templates**. A blank field allows everyone. A name in the field may be a user, a server, or a group. Kyber gives the caller Manager on the new file and writes the category in the same step.
 

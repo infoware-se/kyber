@@ -8,6 +8,7 @@
 
   - a design call without a bearer token is 401
   - a design call against names.nsf (not KyberEnabled) is 403 Not Kyber enabled
+  - GET and DELETE of a design collection with nsfPath=KeepConfig.nsf are refused
   - missing form → not found
   - every named CRUD collection: list, empty-body create or keep, 409, get, put, list contains name.
     Get, put, and the list element include noteId and unid. Kinded types return that kind.
@@ -1529,6 +1530,18 @@ if ($code -ne "403" -or (Get-ResponseText) -notmatch "Not Kyber enabled") {
   Fail "GET /forms unmarked $unmarkedNsf -> HTTP $code $(Get-ResponseText) (expected 403 Not Kyber enabled)"
 }
 Ok "GET /forms unmarked $unmarkedNsf -> 403 Not Kyber enabled"
+
+# KeepConfig.nsf is the KEEP bootstrap file. Ordinary design routes must refuse it.
+$code = Invoke-Design GET (Design-UrlOn "KeepConfig.nsf" "forms") -OutFile $out
+if ($code -ne "400" -or (Get-ResponseText) -notmatch "KeepConfig") {
+  Fail "GET /forms KeepConfig -> HTTP $code $(Get-ResponseText)"
+}
+Ok "GET /forms KeepConfig -> 400"
+$code = Invoke-Design DELETE (Design-UrlOn "KeepConfig.nsf" "forms/KyberKeepConfigProbe") -OutFile $out
+if ($code -ne "400" -or (Get-ResponseText) -notmatch "KeepConfig") {
+  Fail "DELETE /forms KeepConfig -> HTTP $code $(Get-ResponseText)"
+}
+Ok "DELETE /forms KeepConfig -> 400"
 
 # --- Ensure NSF ---
 $smokeTitle = "Kyber Smoke Test"
@@ -3116,11 +3129,23 @@ $code = Invoke-Design GET "$base/api/kyber-v1/databases?nsfPath=$([uri]::EscapeD
 if ($code -ne "400") { Fail "GET /databases?fileType=box -> HTTP $code $(Get-ResponseText)" }
 Ok "GET /databases rejects fileType=box"
 
+$code = Invoke-Design GET "$base/api/kyber-v1/databases" -OutFile $out
+if ($code -ne "200") { Fail "GET /databases without nsfPath -> HTTP $code $(Get-ResponseText)" }
+Ok "GET /databases without nsfPath still lists"
+
 $code = Invoke-Design POST (Design-UrlOn "KeepConfig.nsf" "database") -OutFile $out
 if ($code -ne "400" -or (Get-ResponseText) -notmatch "KeepConfig") {
   Fail "POST /database KeepConfig -> HTTP $code $(Get-ResponseText)"
 }
 Ok "POST /database refuses KeepConfig.nsf"
+
+$keepConfigImport = Join-Path $env:TEMP "smoke-keepconfig-import.json"
+[IO.File]::WriteAllText($keepConfigImport, (@{ nsfPath = "KeepConfig.nsf"; elements = @() } | ConvertTo-Json -Compress -Depth 5))
+$code = Invoke-Design PUT (Design-UrlOn "KeepConfig.nsf" "import") -BodyFile $keepConfigImport -ContentType "application/json" -OutFile $out
+if ($code -ne "400" -or (Get-ResponseText) -notmatch "KeepConfig") {
+  Fail "PUT /import KeepConfig -> HTTP $code $(Get-ResponseText)"
+}
+Ok "PUT /import refuses KeepConfig.nsf"
 
 $tempNsf = "kyber-create.nsf"
 $code = Invoke-Design POST (Design-UrlOn $tempNsf "database" "dbTitle=Kyber%20Create") -OutFile $out
