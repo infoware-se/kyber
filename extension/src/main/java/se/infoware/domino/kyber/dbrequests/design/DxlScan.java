@@ -418,15 +418,27 @@ final class DxlScan {
             quoted = true;
             attrEnd = valueEnd + 1;
           }
+        } else {
+          int valueEnd = afterEq;
+          while (valueEnd < tag.length()
+              && !Character.isWhitespace(tag.charAt(valueEnd))
+              && !isQuote(tag.charAt(valueEnd))
+              && tag.charAt(valueEnd) != '>'
+              && tag.charAt(valueEnd) != '/') {
+            valueEnd++;
+          }
+          attrEnd = valueEnd;
         }
       }
       boolean drop = quoted && names.contains(attr.toLowerCase(Locale.ROOT));
-      if (!drop) {
-        out.append(tag, wsStart, quoted ? attrEnd : afterName);
-        i = quoted ? attrEnd : afterName;
-      } else {
-        i = attrEnd;
+      int keepEnd = attrEnd > afterName ? attrEnd : afterName;
+      if (keepEnd <= nameStart) {
+        keepEnd = Math.min(tag.length(), nameStart + 1);
       }
+      if (!drop) {
+        out.append(tag, wsStart, keepEnd);
+      }
+      i = keepEnd;
     }
     return out.toString();
   }

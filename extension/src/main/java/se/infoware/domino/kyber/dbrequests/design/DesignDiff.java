@@ -176,10 +176,9 @@ final class DesignDiff {
    * Domino injects Notes {@code v3}/{@code v4strict} hide tokens (alone or mixed into existing
    * {@code hide=} e.g. {@code hide='web'} → {@code hide='web v3'}).
    */
-  private static final Pattern HIDE_ATTR = Pattern.compile("(?i)\\s++hide=(['\"])([^'\"]*+)\\1");
-
   private static final Pattern EMPTY_JAVASCRIPT_CODE =
       Pattern.compile("(?is)<code\\b[^>]*>\\s*<javascript\\b[^>]*>\\s*</javascript>\\s*</code>");
+
   private static final Pattern EMPTY_JAVASCRIPT =
       Pattern.compile("(?is)<javascript\\b[^>]*>\\s*</javascript>");
 
@@ -242,9 +241,6 @@ final class DesignDiff {
       Pattern.compile("\\s+alias=(['\"])[^'\"]*\\1", Pattern.CASE_INSENSITIVE);
   private static final Pattern DOCTYPE =
       Pattern.compile("<!DOCTYPE[^>]*>", Pattern.CASE_INSENSITIVE);
-  private static final Pattern OPEN_TAG = Pattern.compile("(?is)<([a-z0-9]+)\\b([^>]*?)>");
-  private static final Pattern ALIAS_ATTR = Pattern.compile("(?i)\\balias=(['\"])([^'\"]*)\\1");
-  private static final Pattern NAME_ATTR = Pattern.compile("(?i)\\bname=(['\"])([^'\"]*)\\1");
   private static final Pattern NAME_ALIAS_TRIM =
       Pattern.compile("(?i)\\b(name|alias)=(['\"])([^'\"]*+)\\2");
   private static final Pattern SELF_CLOSE_SPACE = Pattern.compile("\\s+/>");
@@ -353,8 +349,6 @@ final class DesignDiff {
    * Domino drops {@code sign} from {@code $FILE} flags ({@code sign storedindoc} → {@code
    * storedindoc}).
    */
-  private static final Pattern FILE_FLAGS_ATTR =
-      Pattern.compile("(?i)\\s++flags=(['\"])([^'\"]*+)\\1");
 
   /** View {@code showinmenu} flips on some TMS/system views. */
   private static final Pattern SHOW_IN_MENU_ATTR =
@@ -520,10 +514,6 @@ final class DesignDiff {
    * agent {@code javaresource} JAR/class payloads (mtstore MsgExt/MsgTrack).
    */
   private static final String[] OPAQUE_TAGS = {"compositedata", "rawitemdata", "javaresource"};
-
-  private static final Pattern TAG_PARSE = Pattern.compile("^<([^\\s/>]++)([^>]*)>$");
-  private static final Pattern ATTR_PARSE =
-      Pattern.compile("([\\w:.-]++)\\s*+=\\s*+(['\"])([^'\"]*+)\\2");
 
   private DesignDiff() {}
 
@@ -835,29 +825,23 @@ final class DesignDiff {
     if (dxl == null || dxl.isEmpty()) {
       return dxl;
     }
-    Matcher m = FILE_FLAGS_ATTR.matcher(dxl);
-    StringBuffer sb = new StringBuffer(dxl.length());
-    while (m.find()) {
-      String q = m.group(1);
-      String[] raw = m.group(2).trim().split("\\s+");
-      StringBuilder kept = new StringBuilder();
-      for (String tok : raw) {
-        if (tok.isEmpty() || "sign".equalsIgnoreCase(tok)) {
-          continue;
-        }
-        if (kept.length() > 0) {
-          kept.append(' ');
-        }
-        kept.append(tok);
-      }
-      if (kept.length() == 0) {
-        m.appendReplacement(sb, "");
-      } else {
-        m.appendReplacement(sb, Matcher.quoteReplacement(" flags=" + q + kept + q));
-      }
-    }
-    m.appendTail(sb);
-    return sb.toString();
+    return rewriteQuotedAttr(
+        dxl,
+        "flags",
+        (quote, value, attrOffset) -> {
+          String[] raw = value.trim().split("\\s+");
+          StringBuilder kept = new StringBuilder();
+          for (String tok : raw) {
+            if (tok.isEmpty() || "sign".equalsIgnoreCase(tok)) {
+              continue;
+            }
+            if (kept.length() > 0) {
+              kept.append(' ');
+            }
+            kept.append(tok);
+          }
+          return kept.length() == 0 ? "" : " flags=" + quote + kept + quote;
+        });
   }
 
   /**
@@ -897,37 +881,31 @@ final class DesignDiff {
   }
 
   private static String stripHideTokens(String dxl, boolean dropMobileOnAgents) {
-    Matcher m = HIDE_ATTR.matcher(dxl);
-    StringBuffer sb = new StringBuffer(dxl.length());
-    while (m.find()) {
-      boolean onAgent = dropMobileOnAgents && isInsideOpenTag(dxl, m.start(), "agent");
-      String q = m.group(1);
-      String[] raw = m.group(2).trim().split("\\s+");
-      StringBuilder kept = new StringBuilder();
-      for (String tok : raw) {
-        if (tok.isEmpty()) {
-          continue;
-        }
-        String lower = tok.toLowerCase(Locale.ROOT);
-        if ("v3".equals(lower) || "v4".equals(lower) || "v4strict".equals(lower)) {
-          continue;
-        }
-        if (onAgent && "mobile".equals(lower)) {
-          continue;
-        }
-        if (kept.length() > 0) {
-          kept.append(' ');
-        }
-        kept.append(tok);
-      }
-      if (kept.length() == 0) {
-        m.appendReplacement(sb, "");
-      } else {
-        m.appendReplacement(sb, Matcher.quoteReplacement(" hide=" + q + kept + q));
-      }
-    }
-    m.appendTail(sb);
-    return sb.toString();
+    return rewriteQuotedAttr(
+        dxl,
+        "hide",
+        (quote, value, attrOffset) -> {
+          boolean onAgent = dropMobileOnAgents && isInsideOpenTag(dxl, attrOffset, "agent");
+          String[] raw = value.trim().split("\\s+");
+          StringBuilder kept = new StringBuilder();
+          for (String tok : raw) {
+            if (tok.isEmpty()) {
+              continue;
+            }
+            String lower = tok.toLowerCase(Locale.ROOT);
+            if ("v3".equals(lower) || "v4".equals(lower) || "v4strict".equals(lower)) {
+              continue;
+            }
+            if (onAgent && "mobile".equals(lower)) {
+              continue;
+            }
+            if (kept.length() > 0) {
+              kept.append(' ');
+            }
+            kept.append(tok);
+          }
+          return kept.length() == 0 ? "" : " hide=" + quote + kept + quote;
+        });
   }
 
   /** True when {@code attrOffset} sits inside an open {@code <tagName ...>} (not a close tag). */
@@ -1071,51 +1049,6 @@ final class DesignDiff {
     return s;
   }
 
-  /**
-   * Drop alias tokens equal to {@code name}; remove the attr when nothing remains (HideVariantFix /
-   * AliasCollisionFix rewrite aliases on RT).
-   */
-  private static String stripRedundantAliasEqName(String dxl) {
-    java.util.regex.Matcher m = OPEN_TAG.matcher(dxl);
-    StringBuilder out = new StringBuilder(dxl.length());
-    int pos = 0;
-    while (m.find()) {
-      out.append(dxl, pos, m.start());
-      String tag = m.group(1);
-      String attrs = m.group(2);
-      java.util.regex.Matcher am = ALIAS_ATTR.matcher(attrs);
-      java.util.regex.Matcher nm = NAME_ATTR.matcher(attrs);
-      if (am.find() && nm.find()) {
-        String q = am.group(1);
-        String name = nm.group(2).trim();
-        String nameLower = name.toLowerCase(Locale.ROOT);
-        List<String> kept = new ArrayList<>();
-        for (String token : am.group(2).split("\\|")) {
-          String t = token.trim();
-          if (!t.isEmpty() && !t.toLowerCase(Locale.ROOT).equals(nameLower)) {
-            kept.add(t);
-          }
-        }
-        if (kept.isEmpty()) {
-          attrs = attrs.replaceAll("(?i)\\s++alias=(['\"])[^'\"]*+\\1", "");
-        } else {
-          String joined = String.join("|", kept);
-          attrs =
-              ALIAS_ATTR
-                  .matcher(attrs)
-                  .replaceFirst("alias=" + q + Matcher.quoteReplacement(joined) + q);
-        }
-        out.append('<').append(tag).append(attrs).append('>');
-        pos = m.end();
-        continue;
-      }
-      out.append(m.group());
-      pos = m.end();
-    }
-    out.append(dxl, pos, dxl.length());
-    return out.toString();
-  }
-
   private static String normalizeTagWhitespace(String dxl) {
     return DxlScan.normalizeTags(
         dxl,
@@ -1226,34 +1159,129 @@ final class DesignDiff {
   }
 
   private static String sortTagAttributes(String tag) {
-    if (tag.startsWith("</") || tag.startsWith("<?") || tag.startsWith("<!")) {
+    if (tag.startsWith("</")
+        || tag.startsWith("<?")
+        || tag.startsWith("<!")
+        || !tag.endsWith(">")) {
       return tag;
     }
-    java.util.regex.Matcher tm = TAG_PARSE.matcher(tag);
-    if (!tm.matches()) {
-      return tag;
-    }
-    String name = tm.group(1);
-    String rest = tm.group(2) == null ? "" : tm.group(2);
+    String inner = tag.substring(1, tag.length() - 1);
     String slash = "";
-    String attrBlob = rest;
-    if (rest.endsWith("/")) {
+    if (inner.endsWith("/")) {
       slash = "/";
-      attrBlob = rest.substring(0, rest.length() - 1);
+      inner = inner.substring(0, inner.length() - 1);
     }
+    int i = 0;
+    while (i < inner.length()) {
+      char c = inner.charAt(i);
+      if (Character.isWhitespace(c) || c == '/' || c == '>') {
+        break;
+      }
+      i++;
+    }
+    if (i == 0) {
+      return tag;
+    }
+    String name = inner.substring(0, i);
+    String attrBlob = inner.substring(i);
     if (attrBlob.isBlank()) {
       return tag;
     }
-    List<String> attrs = new ArrayList<>();
-    java.util.regex.Matcher am = ATTR_PARSE.matcher(attrBlob);
-    while (am.find()) {
-      attrs.add(am.group(1) + "=" + am.group(2) + am.group(3) + am.group(2));
-    }
+    List<String> attrs = parseQuotedAttrs(attrBlob);
     if (attrs.size() < 2) {
       return tag;
     }
     attrs.sort(String::compareTo);
     return "<" + name + " " + String.join(" ", attrs) + slash + ">";
+  }
+
+  private static List<String> parseQuotedAttrs(String attrBlob) {
+    List<String> attrs = new ArrayList<>();
+    int i = 0;
+    while (i < attrBlob.length()) {
+      while (i < attrBlob.length() && Character.isWhitespace(attrBlob.charAt(i))) {
+        i++;
+      }
+      if (i >= attrBlob.length()) {
+        break;
+      }
+      int nameStart = i;
+      while (i < attrBlob.length()) {
+        char c = attrBlob.charAt(i);
+        if (c == '=' || Character.isWhitespace(c)) {
+          break;
+        }
+        i++;
+      }
+      String attrName = attrBlob.substring(nameStart, i);
+      while (i < attrBlob.length() && Character.isWhitespace(attrBlob.charAt(i))) {
+        i++;
+      }
+      if (i >= attrBlob.length() || attrBlob.charAt(i) != '=' || attrName.isEmpty()) {
+        break;
+      }
+      i++;
+      while (i < attrBlob.length() && Character.isWhitespace(attrBlob.charAt(i))) {
+        i++;
+      }
+      if (i >= attrBlob.length()) {
+        break;
+      }
+      char quote = attrBlob.charAt(i);
+      if (quote != '\'' && quote != '"') {
+        break;
+      }
+      int close = attrBlob.indexOf(quote, i + 1);
+      if (close < 0) {
+        break;
+      }
+      attrs.add(attrName + "=" + quote + attrBlob.substring(i + 1, close) + quote);
+      i = close + 1;
+    }
+    return attrs;
+  }
+
+  @FunctionalInterface
+  private interface QuotedAttrRewrite {
+    String apply(char quote, String value, int attrOffset);
+  }
+
+  private static String rewriteQuotedAttr(String dxl, String attr, QuotedAttrRewrite rewrite) {
+    String needle = attr + "=";
+    StringBuilder out = new StringBuilder(dxl.length());
+    int i = 0;
+    while (i < dxl.length()) {
+      int at = DxlScan.indexOfIgnoreCase(dxl, needle, i);
+      if (at < 1 || !Character.isWhitespace(dxl.charAt(at - 1))) {
+        if (at < 0) {
+          out.append(dxl, i, dxl.length());
+          break;
+        }
+        out.append(dxl, i, at + 1);
+        i = at + 1;
+        continue;
+      }
+      int quoteAt = at + needle.length();
+      if (quoteAt >= dxl.length()) {
+        out.append(dxl, i, dxl.length());
+        break;
+      }
+      char quote = dxl.charAt(quoteAt);
+      if (quote != '\'' && quote != '"') {
+        out.append(dxl, i, at + 1);
+        i = at + 1;
+        continue;
+      }
+      int close = dxl.indexOf(quote, quoteAt + 1);
+      if (close < 0) {
+        out.append(dxl, i, dxl.length());
+        break;
+      }
+      out.append(dxl, i, at - 1);
+      out.append(rewrite.apply(quote, dxl.substring(quoteAt + 1, close), at));
+      i = close + 1;
+    }
+    return out.toString();
   }
 
   private static String remapParIds(String dxl) {

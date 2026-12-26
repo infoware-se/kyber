@@ -729,4 +729,48 @@ class DesignDiffTest {
   void knownDominoLossIncludesReadingOrder() {
     assertTrue(DesignDiff.KNOWN_DOMINO_LOSS.contains("readingorder"));
   }
+
+  @Test
+  void normalizeStripsInjectedQuotedAttributes() {
+    String with =
+        "<form name='F'><actionbuttonstyle bgcolor='system'/><font size='9pt' name='Arial'/>"
+            + "<outlineentry type='outline'/><keywords columns='1'/></form>";
+    String without =
+        "<form name='F'><actionbuttonstyle/><font name='Arial'/>"
+            + "<outlineentry/><keywords/></form>";
+    assertEquals(DesignDiff.normalizeForDiff(with), DesignDiff.normalizeForDiff(without));
+    String prefix = "<fontfoo size='9pt'/><form name='F'/>";
+    assertTrue(DesignDiff.normalizeForDiff(prefix).contains("size='9pt'"));
+    String unclosed = "<form name='F'><font size='9pt'";
+    assertTrue(DesignDiff.normalizeForDiff(unclosed).contains("size='9pt'"));
+    String signed = "<form name='F' flags='sign compress extra'/>";
+    String unsigned = "<form name='F' flags='compress extra'/>";
+    assertEquals(DesignDiff.normalizeForDiff(signed), DesignDiff.normalizeForDiff(unsigned));
+    String onlySign = "<form name='F' flags='sign'/>";
+    String noFlags = "<form name='F'/>";
+    assertEquals(DesignDiff.normalizeForDiff(onlySign), DesignDiff.normalizeForDiff(noFlags));
+    String mismatch = "<font size='10pt' name='Arial'/>";
+    assertTrue(DesignDiff.normalizeForDiff(mismatch).contains("size='10pt'"));
+    String unquoted = "<font size=9pt name='Arial'/>";
+    assertTrue(DesignDiff.normalizeForDiff(unquoted).contains("size=9pt"));
+    String falseNeedle = "<font mysize='9pt' name='Arial'/>";
+    assertTrue(DesignDiff.normalizeForDiff(falseNeedle).contains("mysize='9pt'"));
+    String unquotedHide = "<form name='F' hide=web/>";
+    assertTrue(DesignDiff.normalizeForDiff(unquotedHide).contains("hide=web"));
+    String nestedHide = "<form name='F'xhide='v3'/>";
+    assertTrue(DesignDiff.normalizeForDiff(nestedHide).contains("xhide='v3'"));
+    String spaced = "<form name='B' alias='A'  >";
+    assertFalse(DesignDiff.normalizeForDiff(spaced).contains("alias="));
+    DesignDiff.normalizeForDiff("<form name='F' hide=");
+    DesignDiff.normalizeForDiff("<form name='F' hide='v3");
+    DesignDiff.normalizeForDiff("<font size=");
+    DesignDiff.normalizeForDiff("<font size='9pt");
+    DesignDiff.normalizeForDiff("<font size='9pt>");
+    DesignDiff.normalizeForDiff("<form/name='F'>");
+    DesignDiff.normalizeForDiff("<>");
+    DesignDiff.normalizeForDiff("<form name='A' alias='B' />");
+    DesignDiff.normalizeForDiff("<form name = 'A' alias= 'B'/>");
+    DesignDiff.normalizeForDiff("<form name alias='A' other='B'/>");
+    DesignDiff.normalizeForDiff("<form name='A alias='B'/>");
+  }
 }

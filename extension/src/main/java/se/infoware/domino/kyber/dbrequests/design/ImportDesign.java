@@ -797,8 +797,8 @@ public class ImportDesign extends KyberRequest {
     String path = nsfPath == null ? "" : nsfPath;
     int bang = path.indexOf("!!");
     if (bang >= 0) {
-      server = nsfPath.substring(0, bang);
-      path = nsfPath.substring(bang + 2);
+      server = path.substring(0, bang);
+      path = path.substring(bang + 2);
     }
     return new String[] {server, path};
   }

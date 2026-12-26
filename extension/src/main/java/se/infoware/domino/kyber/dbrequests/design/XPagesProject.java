@@ -335,7 +335,7 @@ final class XPagesProject {
   }
 
   /** Base64 body of the FileData {@code rawitemdata}, or null when the note has none. */
-  private static String fileDataPayload(String dxl) {
+  static String fileDataPayload(String dxl) {
     if (dxl == null || dxl.isBlank()) {
       return null;
     }
