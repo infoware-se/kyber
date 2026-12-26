@@ -225,6 +225,12 @@ class DesignDxlTest {
     assertTrue(out.contains("<noteinfo unid='U'/>"));
     assertNull(DesignDxl.withoutReplicaId(null));
     assertEquals("  ", DesignDxl.withoutReplicaId("  "));
+    String quoted =
+        DesignDxl.withoutReplicaId(
+            "<form name='URL -> X' REPLICAID=\"AAA\"><formula>ReplicaID=\"BBB\"</formula></form>");
+    assertFalse(quoted.contains("REPLICAID="));
+    assertTrue(quoted.contains("ReplicaID=\"BBB\""));
+    assertTrue(quoted.contains("name='URL -> X'"));
   }
 
   @Test
