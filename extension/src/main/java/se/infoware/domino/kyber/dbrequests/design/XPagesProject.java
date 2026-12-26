@@ -16,8 +16,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.logging.Logger;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import se.infoware.domino.kyber.KyberLog;
 
 /**
@@ -38,9 +36,6 @@ final class XPagesProject {
   private static final String PLUGIN_XML = "plugin.xml";
   private static final String CLASSPATH = ".classpath";
   private static final String RESOURCE_DIR = "/defaults/xpages-project/";
-  private static final Pattern FILE_DATA =
-      Pattern.compile(
-          "(?is)<item\\s+name=['\"]\\$?FileData['\"][^>]*>\\s*<rawitemdata[^>]*>\\s*([A-Za-z0-9+/=\\s]+)\\s*</rawitemdata>");
 
   /**
    * Skeleton entries: classpath resource file → design type → $TITLE.
@@ -328,15 +323,40 @@ final class XPagesProject {
   private static String readFilePayload(Database db, Document doc) throws Exception {
     DxlExporter exporter = DxlExportOptions.create(db);
     String dxl = exporter.exportDocument(doc);
-    Matcher matcher = FILE_DATA.matcher(dxl);
-    if (!matcher.find()) {
+    String payload = fileDataPayload(dxl);
+    if (payload == null) {
       return "";
     }
-    byte[] raw = Base64.getMimeDecoder().decode(matcher.group(1).replaceAll("\\s+", ""));
+    byte[] raw = Base64.getMimeDecoder().decode(payload.replaceAll("\\s+", ""));
     if (raw.length <= 42) {
       return "";
     }
     return new String(raw, 42, raw.length - 42, StandardCharsets.UTF_8);
+  }
+
+  /** Base64 body of the FileData {@code rawitemdata}, or null when the note has none. */
+  private static String fileDataPayload(String dxl) {
+    if (dxl == null || dxl.isBlank()) {
+      return null;
+    }
+    int nameAt = DxlScan.indexOfIgnoreCase(dxl, "FileData", 0);
+    if (nameAt < 0) {
+      return null;
+    }
+    int rawOpen = DxlScan.indexOfIgnoreCase(dxl, "<rawitemdata", nameAt);
+    if (rawOpen < 0) {
+      return null;
+    }
+    int gt = dxl.indexOf('>', rawOpen);
+    if (gt < 0) {
+      return null;
+    }
+    int close = DxlScan.indexOfIgnoreCase(dxl, "</rawitemdata>", gt + 1);
+    if (close < 0) {
+      return null;
+    }
+    String payload = dxl.substring(gt + 1, close).trim();
+    return payload.isEmpty() ? null : payload;
   }
 
   private static boolean exists(Database db, String type, String title) throws Exception {

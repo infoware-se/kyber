@@ -106,7 +106,11 @@ final class DesignPayload {
     if (!m.find()) {
       return null;
     }
-    String text = unescape(m.group(2)).trim();
+    String raw = m.group(2);
+    if (raw == null) {
+      return null;
+    }
+    String text = unescape(raw).trim();
     return text.isEmpty() ? null : text;
   }
 

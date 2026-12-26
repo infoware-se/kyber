@@ -71,8 +71,8 @@ public final class KyberLog {
     return message.replace('\r', ' ').replace('\n', ' ');
   }
 
-  /** Root logger for one-off messages without a class logger. */
-  public static Logger root() {
+  /** Shared logger for one-off messages without a class logger. */
+  public static Logger logger() {
     return LOG;
   }
 }

@@ -29,7 +29,7 @@ $RestUrl = $RestUrl.TrimEnd("/")
 if (-not $User) { $User = Get-EnvVal "REST_ADMIN_USER" }
 if (-not $Password) { $Password = Get-EnvVal "REST_ADMIN_PASSWORD" }
 
-if ($SkipCertificateCheck -and "TrustAllCertsPolicy" -as [type] -eq $null) {
+if ($SkipCertificateCheck -and $null -eq ("TrustAllCertsPolicy" -as [type])) {
   Add-Type @"
 using System.Net;
 using System.Security.Cryptography.X509Certificates;

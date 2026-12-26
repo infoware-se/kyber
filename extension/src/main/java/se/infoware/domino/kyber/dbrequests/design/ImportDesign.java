@@ -794,8 +794,8 @@ public class ImportDesign extends KyberRequest {
   /** Server and file path. {@code server!!path} splits; a bare path uses the session server. */
   static String[] serverAndPath(String nsfPath) {
     String server = "";
-    String path = nsfPath;
-    int bang = nsfPath.indexOf("!!");
+    String path = nsfPath == null ? "" : nsfPath;
+    int bang = path.indexOf("!!");
     if (bang >= 0) {
       server = nsfPath.substring(0, bang);
       path = nsfPath.substring(bang + 2);

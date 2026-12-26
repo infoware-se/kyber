@@ -96,6 +96,18 @@ class DesignPayloadTest {
   }
 
   @Test
+  void emptyItemTextIsOmitted() {
+    String dxl =
+        """
+        <note class='form'>
+        <item name='$FileNames'><text></text></item>
+        </note>
+        """;
+    JsonObject out = DesignPayload.note("Empty", dxl);
+    assertNull(out.getString("fileName"));
+  }
+
+  @Test
   void noteExposesUnidFromNoteinfo() {
     String dxl =
         """
