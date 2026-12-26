@@ -272,6 +272,10 @@ class NsfCreatePolicyTest {
     assertTrue(ImportDesign.isKeepConfig("Server!!KeepConfig.nsf"));
     assertFalse(ImportDesign.isKeepConfig("kybertest.nsf"));
     assertFalse(ImportDesign.isKeepConfig("mail/KeepConfig.nsf.bak"));
+    assertEquals("", ImportDesign.serverAndPath(null)[0]);
+    assertEquals("", ImportDesign.serverAndPath(null)[1]);
+    assertEquals("Server", ImportDesign.serverAndPath("Server!!mail/a.nsf")[0]);
+    assertEquals("mail/a.nsf", ImportDesign.serverAndPath("Server!!mail/a.nsf")[1]);
   }
 
   @Test

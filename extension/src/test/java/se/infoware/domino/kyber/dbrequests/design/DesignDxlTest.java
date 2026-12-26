@@ -223,6 +223,8 @@ class DesignDxlTest {
     assertFalse(out.toLowerCase().contains("replicaid"));
     assertTrue(out.contains("name='X'"));
     assertTrue(out.contains("<noteinfo unid='U'/>"));
+    assertNull(DesignDxl.withoutReplicaId(null));
+    assertEquals("  ", DesignDxl.withoutReplicaId("  "));
   }
 
   @Test

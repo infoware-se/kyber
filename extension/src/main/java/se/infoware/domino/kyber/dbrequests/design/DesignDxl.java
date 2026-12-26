@@ -350,7 +350,7 @@ final class DesignDxl {
     if (dxl == null || dxl.isBlank()) {
       return dxl;
     }
-    return dxl.replaceAll("(?i)\\s+replicaid=(['\"])[^'\"]*\\1", "");
+    return dxl.replaceAll("(?i)\\s++replicaid=(['\"])[^'\"]*+\\1", "");
   }
 
   /**

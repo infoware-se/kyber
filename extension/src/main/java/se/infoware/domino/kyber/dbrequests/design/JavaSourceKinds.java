@@ -20,10 +20,10 @@ final class JavaSourceKinds {
   static final String[] ALL = {CLASS, INTERFACE, ENUM};
 
   private static final Pattern TITLE =
-      Pattern.compile("\\$TITLE['\"]?[^>]*>\\s*<text>([^<]+)</text>", Pattern.CASE_INSENSITIVE);
+      Pattern.compile("\\$TITLE['\"]?+[^>]*+>\\s*+<text>([^<]++)</text>", Pattern.CASE_INSENSITIVE);
   private static final Pattern RAW =
       Pattern.compile(
-          "<rawitemdata[^>]*>\\s*([A-Za-z0-9+/=\\s]+)\\s*</rawitemdata>",
+          "<rawitemdata[^>]*+>\\s*+([A-Za-z0-9+/=]++(?:\\s++[A-Za-z0-9+/=]++)*+)\\s*+</rawitemdata>",
           Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
   private JavaSourceKinds() {}
@@ -203,10 +203,10 @@ final class JavaSourceKinds {
   static String rewriteJavaSource(String source, String pkg, String simpleName) {
     String out = source;
     if (pkg == null || pkg.isBlank()) {
-      out = out.replaceFirst("(?m)^\\s*package\\s+[^;]+;\\s*", "");
+      out = out.replaceFirst("(?m)^\\s*+package\\s++[^;]++;\\s*+", "");
     } else {
       if (Pattern.compile("(?m)^\\s*package\\s+").matcher(out).find()) {
-        out = out.replaceFirst("(?m)^(\\s*package\\s+)[^;]+;", "$1" + pkg + ";");
+        out = out.replaceFirst("(?m)^(\\s*+package\\s++)[^;]++;", "$1" + pkg + ";");
       } else {
         out = "package " + pkg + ";\r\n\r\n" + out;
       }

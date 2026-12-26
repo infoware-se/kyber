@@ -14,7 +14,7 @@ class JavaSourceKindsWithNameTest {
 
   private static final Pattern RAW =
       Pattern.compile(
-          "<rawitemdata[^>]*>\\s*([A-Za-z0-9+/=\\s]+)\\s*</rawitemdata>",
+          "<rawitemdata[^>]*+>\\s*+([A-Za-z0-9+/=]++(?:\\s++[A-Za-z0-9+/=]++)*+)\\s*+</rawitemdata>",
           Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
   @Test

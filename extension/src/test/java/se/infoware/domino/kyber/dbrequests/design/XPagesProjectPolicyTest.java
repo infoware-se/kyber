@@ -1,6 +1,8 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.vertx.core.json.JsonArray;
@@ -68,5 +70,22 @@ class XPagesProjectPolicyTest {
                             "dxl",
                             "<agent name='L'><lotusscript>Sub Initialize\n"
                                 + "End Sub</lotusscript></agent>"))));
+  }
+
+  @Test
+  void fileDataPayloadReadsRawItemData() {
+    assertNull(XPagesProject.fileDataPayload(null));
+    assertNull(XPagesProject.fileDataPayload("  "));
+    assertNull(XPagesProject.fileDataPayload("<note/>"));
+    assertNull(XPagesProject.fileDataPayload("<filedata/>"));
+    assertNull(
+        XPagesProject.fileDataPayload(
+            "<filedata><rawitemdata type='1'>  </rawitemdata></filedata>"));
+    assertEquals(
+        "abc",
+        XPagesProject.fileDataPayload(
+            "<filedata><rawitemdata type='1'>\n abc \n</rawitemdata></filedata>"));
+    assertNull(XPagesProject.fileDataPayload("<filedata><rawitemdata type='1'>abc</filedata>"));
+    assertNull(XPagesProject.fileDataPayload("<filedata><rawitemdata type='1'"));
   }
 }

@@ -41,4 +41,21 @@ class DxlScanTest {
     long ms = (System.nanoTime() - start) / 1_000_000L;
     assertTrue(ms < 1000, "scan took " + ms + " ms");
   }
+
+  @Test
+  void peelQuotedAttrsKeepsUnquotedValuesAndFinishes() {
+    String dxl = "<form name='F' size=9pt replicaid='AAA' hide=web/>";
+    long start = System.nanoTime();
+    String out = DxlScan.peelQuotedAttrs(dxl, Set.of("replicaid"));
+    long ms = (System.nanoTime() - start) / 1_000_000L;
+    assertTrue(ms < 1000, "scan took " + ms + " ms");
+    assertFalse(out.contains("replicaid="));
+    assertTrue(out.contains("size=9pt"));
+    assertTrue(out.contains("hide=web"));
+    assertTrue(out.contains("name='F'"));
+    String trailingEq =
+        DxlScan.peelQuotedAttrs("<form name=F replicaid='AAA'>", Set.of("replicaid"));
+    assertFalse(trailingEq.contains("replicaid="));
+    assertTrue(trailingEq.contains("name=F"));
+  }
 }

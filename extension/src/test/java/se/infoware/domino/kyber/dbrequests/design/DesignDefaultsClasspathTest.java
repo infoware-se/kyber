@@ -64,7 +64,9 @@ class DesignDefaultsClasspathTest {
     assertFalse(dxl.contains("Dantooine"));
     assertFalse(dxl.contains("onInfoware"));
     assertFalse(dxl.contains("OneDrive"));
-    Matcher png = Pattern.compile("(?is)<png>\\s*([A-Za-z0-9+/=\\s]+)\\s*</png>").matcher(dxl);
+    Matcher png =
+        Pattern.compile("(?is)<png>\\s*+([A-Za-z0-9+/=]++(?:\\s++[A-Za-z0-9+/=]++)*+)\\s*+</png>")
+            .matcher(dxl);
     assertTrue(png.find());
     byte[] raw = Base64.getMimeDecoder().decode(png.group(1).replaceAll("\\s+", ""));
     assertEquals(3539, raw.length);
@@ -166,7 +168,9 @@ class DesignDefaultsClasspathTest {
 
   private static void assertStarterPayloadHasNoTrailingNul(String file, String dxl) {
     Matcher matcher =
-        Pattern.compile("(?is)<rawitemdata[^>]*>\\s*([A-Za-z0-9+/=\\s]+)\\s*</rawitemdata>")
+        Pattern.compile(
+                "(?is)<rawitemdata[^>]*+>\\s*+"
+                    + "([A-Za-z0-9+/=]++(?:\\s++[A-Za-z0-9+/=]++)*+)\\s*+</rawitemdata>")
             .matcher(dxl);
     if (!matcher.find()) {
       return;
@@ -186,7 +190,9 @@ class DesignDefaultsClasspathTest {
 
   private static String filePayload(String dxl) {
     Matcher matcher =
-        Pattern.compile("(?is)<rawitemdata[^>]*>\\s*([A-Za-z0-9+/=\\s]+)\\s*</rawitemdata>")
+        Pattern.compile(
+                "(?is)<rawitemdata[^>]*+>\\s*+"
+                    + "([A-Za-z0-9+/=]++(?:\\s++[A-Za-z0-9+/=]++)*+)\\s*+</rawitemdata>")
             .matcher(dxl);
     assertTrue(matcher.find(), "missing file payload");
     byte[] raw = Base64.getMimeDecoder().decode(matcher.group(1).replaceAll("\\s+", ""));
