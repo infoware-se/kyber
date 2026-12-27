@@ -582,6 +582,8 @@ cd extension
 ..\tools\smoke-kyber-api.ps1 -Extended   # + Local/ heal (nightly / pre-release)
 ```
 
+CI `sonar` sends the hosted compile and the JaCoCo report to SonarQube Cloud. SonarQube Cloud then decorates the pull request with the quality gate and any new issues.
+
 Live smoke against DRAPI. `tools/smoke-kyber-api.ps1` first checks **401** without a bearer token and **403** **Not Kyber enabled** on `names.nsf`, then creates `kybertest.nsf` and runs list/create/get/put/delete for every typed CRUD collection (including agent, script-library and Java-source kinds), plus singleton create/update and get/put for application properties, the database icon and the ACL. Each created element is written again with `Hello World` and read back. LotusScript, formula and simple-action agents are then run, and each run writes `Hello World` onto a document. The LotusScript agent calls `SmokeLibLs`. Deleted elements are created again so the NSF stays populated. Domino URL commands then open the database, form, page, about document, using document, view, folder, navigator, frameset, icon, image, file, stylesheet, agents, web service and XPage. `?CreateDocument` saves a document that the view, `?OpenDocument` and `?EditDocument` show as `Hello World`, and `?DeleteDocument` removes it. The run exports `kybertest.nsf` and imports that tree into `kybersmoke-import.nsf`. The imported design keeps the target database's replica id. Default smoke asserts XPages project health (no `Local/` in `.classpath`, no Activator class on `plugin.xml`); `-Extended` also pollutes `.classpath` and checks that the next Java create reports `xpagesProject.repaired` and heals it:
 
 ```powershell

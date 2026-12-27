@@ -534,7 +534,7 @@ Also shipped earlier. Bulk DXL round-trip + typed CRUD (applet/dataconnection, a
 
 **Next (high value for agents / Aldhani)**
 
-Agent helpers through **Upsert** (0.26.12) and structured **ACL entry/role CRUD** (0.26.13) are shipped. **Presence** DXL round-trip is complete on the default corpus (0.26.17). Lab **full** round-trip on the same 111 NSF corpus is `importFailed=0`, `missingAbsent=0`, `dxl_changed=0`, `assertFail=0`, `missingDup=0` (2026-12-20). Medium backlog for Kyber design routes is empty. Lab presence JSON for the 111-NSF corpus is seeded under `lab/missingdup-baseline` for `missingDup` regression checks. Aldhani MCP policy and Yavin multi-host deploy stay outside this repo.
+Agent helpers through **Upsert** (0.26.12) and structured **ACL entry/role CRUD** (0.26.13) are shipped. **Presence** DXL round-trip is complete on the default corpus (0.26.17). Lab **full** round-trip on the same 111 NSF corpus is `importFailed=0`, `missingAbsent=0`, `dxl_changed=0`, `assertFail=0`, `missingDup=0` (2026-12-20). Medium backlog for Kyber design routes is empty. Lab presence JSON for the 111-NSF corpus is seeded under `lab/missingdup-baseline` for `missingDup` regression checks. Remaining open gap: [#43](https://github.com/infoware-se/kyber/issues/43) waits on an HCL Domino REST API upgrade that ships patched Vert.x and Netty. The Kyber JAR does not bundle those runtime jars. Aldhani MCP policy and Yavin multi-host deploy stay outside this repo.
 
 Out of scope for Kyber. Application documents, DQL, running agents as a general automation API, server console, directory user/group admin (outside the NSF ACL), Aldhani MCP policy, and Yavin host deploy / post-deploy smoke.
 
