@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Jazzer classpath for tools/run-fuzz.ps1. DxlXml has no KEEP dependency, so this
+  POM stays on Maven Central. The production Kyber JAR does not bundle Jazzer.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>se.infoware.domino</groupId>
+  <artifactId>infoware-kyber-fuzz</artifactId>
+  <version>0.26.43</version>
+  <packaging>pom</packaging>
+  <name>Kyber Jazzer fuzz classpath</name>
+
+  <properties>
+    <jazzer.version>0.30.0</jazzer.version>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.code-intelligence</groupId>
+      <artifactId>jazzer</artifactId>
+      <version>${jazzer.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.code-intelligence</groupId>
+      <artifactId>jazzer-api</artifactId>
+      <version>${jazzer.version}</version>
+    </dependency>
+  </dependencies>
+</project>
