@@ -20,23 +20,7 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path $PSScriptRoot -Parent
 $ExtensionRoot = Join-Path $RepoRoot "extension"
 $ToolsMaven = Join-Path $RepoRoot ".tools\apache-maven-3.9.9\bin\mvn.cmd"
-
-function Resolve-Mvn {
-  if (Get-Command mvn -ErrorAction SilentlyContinue) {
-    return "mvn"
-  }
-  if (Test-Path $ToolsMaven) {
-    return $ToolsMaven
-  }
-  $parent = Split-Path $RepoRoot -Parent
-  foreach ($sib in @("drapi-iws-deploy", "domino-deploy", "domino-design")) {
-    $siblingMaven = Join-Path $parent "$sib\.tools\apache-maven-3.9.9\bin\mvn.cmd"
-    if (Test-Path $siblingMaven) {
-      return $siblingMaven
-    }
-  }
-  return $null
-}
+. (Join-Path $PSScriptRoot "resolve-toolchain.ps1")
 
 if (-not (Test-Path $JarPath)) {
   throw "Missing release JAR $JarPath"

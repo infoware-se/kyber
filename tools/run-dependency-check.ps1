@@ -25,6 +25,7 @@ $RepoRoot = Split-Path $PSScriptRoot -Parent
 $ExtensionRoot = Join-Path $RepoRoot "extension"
 $Pom = Join-Path $ExtensionRoot "pom-hosted-unit.xml"
 $ToolsMaven = Join-Path $RepoRoot ".tools\apache-maven-3.9.9\bin\mvn.cmd"
+. (Join-Path $PSScriptRoot "resolve-toolchain.ps1")
 $Plugin = "org.owasp:dependency-check-maven:13.1.0"
 function Resolve-UserHome {
   if ($env:USERPROFILE) {
@@ -42,40 +43,6 @@ function Resolve-UserHome {
 $DataDir = [System.IO.Path]::Combine((Resolve-UserHome), ".m2", "repository", "org", "owasp", "dependency-check-data")
 $DbFile = Get-ChildItem $DataDir -Recurse -Filter "odc.mv.db" -ErrorAction SilentlyContinue |
   Select-Object -First 1
-
-function Resolve-JavaHome {
-  if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME "bin\java.exe"))) {
-    return $env:JAVA_HOME
-  }
-  if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME "bin/java"))) {
-    return $env:JAVA_HOME
-  }
-  $candidates = Get-ChildItem "C:\Program Files\Microsoft\jdk-*" -Directory -ErrorAction SilentlyContinue |
-    Sort-Object Name -Descending
-  foreach ($dir in $candidates) {
-    if (Test-Path (Join-Path $dir.FullName "bin\java.exe")) {
-      return $dir.FullName
-    }
-  }
-  return $null
-}
-
-function Resolve-Mvn {
-  if (Get-Command mvn -ErrorAction SilentlyContinue) {
-    return "mvn"
-  }
-  if (Test-Path $ToolsMaven) {
-    return $ToolsMaven
-  }
-  $parent = Split-Path $RepoRoot -Parent
-  foreach ($sib in @("drapi-iws-deploy", "domino-deploy", "domino-design")) {
-    $siblingMaven = Join-Path $parent "$sib\.tools\apache-maven-3.9.9\bin\mvn.cmd"
-    if (Test-Path $siblingMaven) {
-      return $siblingMaven
-    }
-  }
-  return $null
-}
 
 if (-not (Test-Path $Pom)) {
   throw "Missing $Pom"
