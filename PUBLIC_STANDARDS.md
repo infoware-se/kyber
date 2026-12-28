@@ -38,6 +38,7 @@ Comments, commit messages, and documentation are English.
 - The repository default workflow token is read-only. CI sets `contents: read`. GitHub Actions are pinned to commit SHAs.
 - Hosted unit, Dependency-Check, and SpotBugs are the public merge tests. The lab host still runs KEEP compile, the KEEP SpotBugs scan, live smoke, and the release gate.
 - OpenSSF Scorecard runs on `main` and on a weekly schedule. Scorecard is not a merge gate.
+- The project holds the [OpenSSF Best Practices passing badge](https://www.bestpractices.dev/projects/18909).
 
 **Goal**
 
