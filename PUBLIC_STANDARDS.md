@@ -61,7 +61,7 @@ Comments, commit messages, and documentation are English.
 **Now**
 
 - CI `unit-hosted` runs the Domino-free unit suite. That suite is the same unit tests as the lab KEEP build. JaCoCo fails the hosted suite when line coverage is below 30%.
-- CI `spotbugs` runs Find Security Bugs on the hosted KEEP-stub compile. CI `sonar` publishes the hosted compile and JaCoCo report to SonarQube Cloud. CodeQL advanced setup scans `java-kotlin` and `actions`.
+- CI `spotbugs` runs Find Security Bugs on the hosted KEEP-stub compile. CI `sonar` publishes the hosted compile and JaCoCo report to SonarQube Cloud. Sonar coverage exclusions keep `tools/` out of that Java coverage gate. CodeQL advanced setup scans `java-kotlin` and `actions`.
 - A confirmed DXL gap gets a fixer, a catalog row, and a unit test.
 - Hosted unit fuzzes `DxlXml` parse and serialize, including Designer `DOCTYPE` and external entities.
 
