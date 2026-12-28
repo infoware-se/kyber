@@ -121,7 +121,8 @@ if ($SkipSmoke) {
 Write-Host "  JAR:  $jarOut"
 Write-Host "  SHA:  infoware-kyber-$version.jar.sha256"
 Write-Host "  SBOM: infoware-kyber-$version.cdx.json"
-Write-Host "  Next: git tag v$version && gh release create v$version --title `"Kyber $version`" $jarOut infoware-kyber-$version.jar.sha256 infoware-kyber-$version.cdx.json"
+Write-Host "  Next: git tag v$version && .\tools\publish-release.ps1 -Version $version -NotesFile <notes.md>"
 Write-Host "  Put the SHA-256 from the .sha256 file in the release note."
+Write-Host "  The publish script drafts the release, attaches the JAR, SHA-256, and SBOM, then publishes."
 Write-Host "  Deploy of that release onto hosts is Yavin's job, not this gate."
 exit 0

@@ -14,6 +14,9 @@ extension/*.dll
 /infoware-kyber-*.jar.sha256
 /infoware-kyber-*.cdx.json
 
+# Sample JAR fixture is built from tools/samples/Hello.java
+/tools/samples/*.jar
+
 # Design exports stay on disk. They are not part of the repo.
 /domino/
 tmp*/
