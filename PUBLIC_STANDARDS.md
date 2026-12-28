@@ -64,6 +64,7 @@ Comments, commit messages, and documentation are English.
 - CI `spotbugs` runs Find Security Bugs on the hosted KEEP-stub compile. CI `sonar` publishes the hosted compile and JaCoCo report to SonarQube Cloud. Sonar coverage exclusions keep `tools/` out of that Java coverage gate. CodeQL advanced setup scans `java-kotlin` and `actions`.
 - A confirmed DXL gap gets a fixer, a catalog row, and a unit test.
 - Hosted unit fuzzes `DxlXml` parse and serialize, including Designer `DOCTYPE` and external entities.
+- CI `fuzz` runs Jazzer against `DxlXml` from `extension/src/fuzz`. That job is not a merge gate.
 
 **Goal**
 

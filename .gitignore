@@ -1,6 +1,8 @@
 # Build
 extension/target/
 extension/target-hosted/
+extension/target-fuzz/
+.cifuzz-corpus/
 .scannerwork/
 .tools/
 tools/.cache/
