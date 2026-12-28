@@ -10,7 +10,7 @@ Comments, commit messages, and documentation are English.
 
 - This repository stays public on GitHub.
 - The license is [Apache-2.0](LICENSE). Source, docs, and the release JAR use that license.
-- The product JAR is published on [GitHub Releases](https://github.com/infoware-se/kyber/releases). The git tree holds source. A small binary test fixture such as `tools/samples/Default-Jar.jar` may stay when a design-import path needs that sample.
+- The product JAR is published on [GitHub Releases](https://github.com/infoware-se/kyber/releases). The git tree holds source. `tools/build-sample-jar.ps1` builds `tools/samples/Default-Jar.jar` from `tools/samples/Hello.java`. That JAR stays local. The shipped JAR starter is the DXL in `extension/src/main/resources/defaults/jar.dxl`.
 
 **Goal**
 
@@ -73,7 +73,8 @@ Comments, commit messages, and documentation are English.
 
 **Now**
 
-- A release uses `tools/release-gate.ps1`, a `vX.Y.Z` tag, and a GitHub Release with `infoware-kyber-X.Y.Z.jar`, the SHA-256 file, and the CycloneDX SBOM.
+- A release uses `tools/release-gate.ps1`, a `vX.Y.Z` tag, and `tools/publish-release.ps1`. The script creates a draft, attaches `infoware-kyber-X.Y.Z.jar`, the SHA-256 file, and the CycloneDX SBOM, then publishes.
+- GitHub immutable releases are on. The tag and assets stay locked after publication. That setting applies to future releases.
 - The release note includes the JAR SHA-256.
 - After the release is published, GitHub artifact attestation signs the JAR with SLSA provenance and a CycloneDX SBOM predicate.
 - Version numbers stay in sync across `extension/pom.xml`, the READMEs, and OpenAPI.
