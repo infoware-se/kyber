@@ -570,7 +570,7 @@
         "tags": ["design-element"],
         "operationId": "compileDesign",
         "summary": "Recompile All LotusScript",
-        "description": "Compiles LotusScript agents, script libraries, web service consumers, web service providers, and other LotusScript design notes. Java web services stay uncompiled. Consumers are reported as type webserviceconsumer, not scriptlibrary. A missing Use or UseLSX module is named on the error row. Provider Use lines are read from $AssistAction.",
+        "description": "Compiles LotusScript agents, script libraries, web service consumers, web service providers, and other LotusScript design notes. Java web services stay uncompiled. Consumers are reported as type webserviceconsumer, not scriptlibrary. A missing Use or UseLSX module is named on the error row. Provider Use lines are read from $AssistAction. The result lists XPages and custom controls that still lack compiled classes. This call does not rebuild those classes.",
         "x-keep-version": 1,
         "security": [{ "jwt": [] }],
         "responses": {
@@ -1474,7 +1474,7 @@
         },
         {
           "name": "hide",
-          "description": "Designer client hide (notes, web, mobile) when several notes of a hide-capable type share the same title. Empty selects the sibling with no hide=. Required when the title is not unique.",
+          "description": "Designer client hide (notes, web, mobile) when several notes of a hide-capable type share the same title. Empty selects the sibling with no hide=. A shared title is HTTP 409 unless hide= or a DXL UNID identifies exactly one note.",
           "schema": {
             "type": "string"
           },
@@ -1917,7 +1917,7 @@
         },
         {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. A shared title is HTTP 409 unless hide= or a DXL UNID identifies exactly one note.",
           "schema": {
             "type": "string"
           },
@@ -2376,7 +2376,7 @@
         },
         {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. A shared title is HTTP 409 unless hide= or a DXL UNID identifies exactly one note.",
           "schema": {
             "type": "string"
           },
@@ -2835,7 +2835,7 @@
         },
         {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several framesets share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Designer client hide of the sibling to address when several framesets share the same title (notes, web, mobile). Empty selects the sibling with no hide=. A shared title is HTTP 409 unless hide= or a DXL UNID identifies exactly one note.",
           "schema": {
             "type": "string"
           },
@@ -3294,7 +3294,7 @@
         },
         {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. A shared title is HTTP 409 unless hide= or a DXL UNID identifies exactly one note.",
           "schema": {
             "type": "string"
           },
@@ -3753,7 +3753,7 @@
         },
         {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. A shared title is HTTP 409 unless hide= or a DXL UNID identifies exactly one note.",
           "schema": {
             "type": "string"
           },
@@ -4212,7 +4212,7 @@
         },
         {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. A shared title is HTTP 409 unless hide= or a DXL UNID identifies exactly one note.",
           "schema": {
             "type": "string"
           },
@@ -4671,7 +4671,7 @@
         },
         {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. A shared title is HTTP 409 unless hide= or a DXL UNID identifies exactly one note.",
           "schema": {
             "type": "string"
           },
@@ -5130,7 +5130,7 @@
         },
         {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. A shared title is HTTP 409 unless hide= or a DXL UNID identifies exactly one note.",
           "schema": {
             "type": "string"
           },
@@ -5589,7 +5589,7 @@
         },
         {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. A shared title is HTTP 409 unless hide= or a DXL UNID identifies exactly one note.",
           "schema": {
             "type": "string"
           },
@@ -6048,7 +6048,7 @@
         },
         {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. A shared title is HTTP 409 unless hide= or a DXL UNID identifies exactly one note.",
           "schema": {
             "type": "string"
           },
@@ -9005,7 +9005,7 @@
         },
         {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. A shared title is HTTP 409 unless hide= or a DXL UNID identifies exactly one note.",
           "schema": {
             "type": "string"
           },
@@ -9539,7 +9539,7 @@
         },
         {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. A shared title is HTTP 409 unless hide= or a DXL UNID identifies exactly one note.",
           "schema": {
             "type": "string"
           },
@@ -11075,7 +11075,7 @@
         ],
         "operationId": "createXPage",
         "summary": "Create an XPage (409 if name exists)",
-        "description": "Create-only. Body: raw DXL (text/xml) with a typed root element. Optional ?name= sets or renames the element on create. A different name rewrites the DXL and drops note identity so the source note is not replaced. Empty body creates from starter DXL when ?name= is set. Starter resolution: If kyber.nsf (or kyber.defaultNsf) exists and has the type (and kind when kinded), optional ?template= selects by case-insensitive name; otherwise the first match by case-insensitive alphabetical name. A missing template name is 400. Without template and with no NSF match, uses embedded JAR /defaults/{type}.dxl. Requires ?nsfPath=. Responds 409 if the name already exists. Creating an XPage also runs XPagesProject.ensure (missing skeleton notes, then heal/dedupe of .classpath and plugin.xml) and returns xpagesProject (created, skipped, failed, repaired).",
+        "description": "Create-only. Body: raw DXL (text/xml) with a typed root element. Optional ?name= sets or renames the element on create. A different name rewrites the DXL, including $FileNames, and drops note identity so the source note is not replaced. Empty body creates from starter DXL when ?name= is set. Starter resolution: If kyber.nsf (or kyber.defaultNsf) exists and has the type (and kind when kinded), optional ?template= selects by case-insensitive name; otherwise the first match by case-insensitive alphabetical name. A missing template name is 400. Without template and with no NSF match, uses embedded JAR /defaults/{type}.dxl. Requires ?nsfPath=. Responds 409 if the name already exists. Creating an XPage also runs XPagesProject.ensure (missing skeleton notes, then heal/dedupe of .classpath and plugin.xml) and returns xpagesProject (created, skipped, failed, repaired). The note is signed. The response includes xpagesCompile.",
         "x-keep-version": 1,
         "security": [
           {
@@ -11425,7 +11425,7 @@
         ],
         "operationId": "updateXPage",
         "summary": "Update XPage from DXL (404 if missing)",
-        "description": "Replace the existing XPage with the request body DXL. Update-only - does not create. Requires ?nsfPath=. 404 if the named element is missing.",
+        "description": "Replace the existing XPage with the request body DXL. Update-only - does not create. Requires ?nsfPath=. 404 if the named element is missing. The write applies $FileNames from the DXL or fails. When the DXL omits compiled classes and the page source did not change, the live classes are kept. A source change without classes leaves xpagesCompile.compiled false.",
         "x-keep-version": 1,
         "security": [
           {
@@ -11544,7 +11544,7 @@
         ],
         "operationId": "createCustomControl",
         "summary": "Create a custom control (409 if name exists)",
-        "description": "Create-only. Body: raw DXL (text/xml) with a typed root element. Optional ?name= sets or renames the element on create. A different name rewrites the DXL and drops note identity so the source note is not replaced. Empty body creates from starter DXL when ?name= is set. Starter resolution: If kyber.nsf (or kyber.defaultNsf) exists and has the type (and kind when kinded), optional ?template= selects by case-insensitive name; otherwise the first match by case-insensitive alphabetical name. A missing template name is 400. Without template and with no NSF match, uses embedded JAR /defaults/{type}.dxl. Requires ?nsfPath=. Responds 409 if the name already exists.",
+        "description": "Create-only. Body: raw DXL (text/xml) with a typed root element. Optional ?name= sets or renames the element on create. A different name rewrites the DXL, including $FileNames, and drops note identity so the source note is not replaced. Empty body creates from starter DXL when ?name= is set. Starter resolution: If kyber.nsf (or kyber.defaultNsf) exists and has the type (and kind when kinded), optional ?template= selects by case-insensitive name; otherwise the first match by case-insensitive alphabetical name. A missing template name is 400. Without template and with no NSF match, uses embedded JAR /defaults/{type}.dxl. Requires ?nsfPath=. Responds 409 if the name already exists. The note is signed. The response includes xpagesCompile.",
         "x-keep-version": 1,
         "security": [
           {
@@ -11886,7 +11886,7 @@
         ],
         "operationId": "updateCustomControl",
         "summary": "Update custom control from DXL (404 if missing)",
-        "description": "Replace the existing custom control with the request body DXL. Update-only - does not create. Requires ?nsfPath=. 404 if the named element is missing.",
+        "description": "Replace the existing custom control with the request body DXL. Update-only - does not create. Requires ?nsfPath=. 404 if the named element is missing. The write applies $FileNames from the DXL or fails. When the DXL omits compiled classes and the page source did not change, the live classes are kept. A source change without classes leaves xpagesCompile.compiled false.",
         "x-keep-version": 1,
         "security": [
           {
@@ -13101,7 +13101,7 @@
         },
         {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. A shared title is HTTP 409 unless hide= or a DXL UNID identifies exactly one note.",
           "schema": {
             "type": "string"
           },

@@ -12,7 +12,7 @@
   - missing form → not found
   - every named CRUD collection: list, empty-body create or keep, 409, get, put, list contains name.
     Get, put, and the list element include noteId and unid. Kinded types return that kind.
-    An XPage fileName is newxpage.xsp. A custom control fileName is newcustomcontrol.xsp
+    An XPage fileName matches the create name. A custom control fileName matches the create name.
   - Hello World written into each created element and read back
   - LotusScript, formula, simple-action and Java agents are run
   - The LotusScript agent calls SmokeLibLs. The Java agent calls SmokeLibJava.text().
@@ -39,7 +39,7 @@
   - a NSF created by this run has the embedded Kyber database icon
   - extra `$DBIcon` clones import and export as type=dbicon with clone=true, including a chunk split after the singleton, and GET /images still omits that name
   - export-to-repo.ps1 writes kybertest.nsf to a temp folder, then import-from-repo.ps1
-    restores that tree into kybersmoke-import.nsf. The repo domino/ templates are not touched.
+    restores that tree into a fresh kybersmoke-import.nsf. The repo domino/ templates are not touched.
     GET /export replicaId matches the folder name. Each smoke agent noteId matches
     Name-noteid.dxl and the export element. The import replicaId is a different NSF.
   - GET /databases replicaId for kybertest.nsf matches that export.
@@ -1002,12 +1002,12 @@ function Invoke-NamedCrud([string]$Coll, [string]$Name, [string]$Kind = "") {
   Assert-Unid "GET $label" $got.unid
   if ($Kind -and [string]$got.kind -ne $Kind) { Fail "$label kind '$($got.kind)'" }
   if ($Coll -eq "xpages") {
-    if ($got.fileName -ne "newxpage.xsp") { Fail "XPage fileName '$($got.fileName)'" }
+    if ($got.fileName -ne $Name) { Fail "XPage fileName '$($got.fileName)'" }
     if ([string]::IsNullOrWhiteSpace([string]$got.dxl)) { Fail "XPage DXL missing" }
     Ok "XPage fileName=$($got.fileName)"
   }
   if ($Coll -eq "customcontrols") {
-    if ($got.fileName -ne "newcustomcontrol.xsp") { Fail "custom control fileName '$($got.fileName)'" }
+    if ($got.fileName -ne $Name) { Fail "custom control fileName '$($got.fileName)'" }
     Ok "custom control fileName=$($got.fileName)"
   }
   $putFile = Save-DxlFromGet "GET $label"
@@ -1035,10 +1035,10 @@ function Invoke-NamedCrud([string]$Coll, [string]$Name, [string]$Kind = "") {
     Fail "$label list unid '$($row[0].unid)' get '$($got.unid)'"
   }
   if ($Kind -and [string]$row[0].kind -ne $Kind) { Fail "$label list kind '$($row[0].kind)'" }
-  if ($Coll -eq "xpages" -and $row[0].fileName -ne "newxpage.xsp") {
+  if ($Coll -eq "xpages" -and $row[0].fileName -ne $Name) {
     Fail "XPage list fileName '$($row[0].fileName)'"
   }
-  if ($Coll -eq "customcontrols" -and $row[0].fileName -ne "newcustomcontrol.xsp") {
+  if ($Coll -eq "customcontrols" -and $row[0].fileName -ne $Name) {
     Fail "custom control list fileName '$($row[0].fileName)'"
   }
   Ok "listed $label"
@@ -3035,6 +3035,12 @@ foreach ($agentName in @(
 }
 Ok "export replicaId and agent noteId match the files"
 
+# A reused import NSF already holds SmokeForm. Named GET then returns 409 for the
+# shared title, so each round-trip starts from a missing database.
+$code = Invoke-Design DELETE (Design-UrlOn $importNsf "database") -OutFile $out
+if ($code -notin @("200", "404")) {
+  Fail "DELETE /database $importNsf -> HTTP $code $(Get-ResponseText)"
+}
 $importLines = $null
 try {
   $importLines = & (Join-Path $PSScriptRoot "import-from-repo.ps1") @roundTrip -NsfPath $importNsf -InDir $exportDir

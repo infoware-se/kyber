@@ -7,6 +7,7 @@ import com.hcl.domino.keep.dbrequests.DbRequestParameters;
 import com.hcl.domino.keep.exceptions.ErrorClassification;
 import com.hcl.domino.keep.exceptions.KeepException;
 import com.hcl.domino.keep.exceptions.KeepExceptionNotFound;
+import com.hcl.domino.keep.exceptions.KeepExceptionServer;
 import com.hcl.domino.keep.exceptions.KeepExceptionWrongDataRequest;
 import io.vertx.core.json.JsonObject;
 import java.util.logging.Logger;
@@ -144,8 +145,8 @@ final class DesignCrud {
       name = lookupName;
     }
 
-    if (HideSiblings.supports(t) && mode == DxlDesignPatch.Mode.REPLACE) {
-      dxl = stampHideIdentity(db, t, name, RequestParams.optionalHide(request.incoming), dxl);
+    if (mode == DxlDesignPatch.Mode.REPLACE) {
+      dxl = stampReplaceIdentity(db, t, name, RequestParams.optionalHide(request.incoming), dxl);
     }
 
     // Domino DXLImportOption.CREATE is unreliable for some note types; after an explicit
@@ -157,6 +158,7 @@ final class DesignCrud {
     JsonObject imported =
         DesignElementImport.importOne(importer, db, t, dxl, request.session(), importMode);
     String exported = DesignElementLookup.exportDxl(db, t, name, dxl).orElse(dxl);
+    requireXspFileName(t, dxl, exported);
 
     JsonObject out =
         new JsonObject()
@@ -171,6 +173,7 @@ final class DesignCrud {
     if (imported.containsKey("signWarning")) {
       out.put("signWarning", imported.getString("signWarning"));
     }
+    attachXPagesCompile(out, t, exported);
     DesignPayload.enrich(out, exported);
     KyberLog.info(
         LOG,
@@ -255,8 +258,8 @@ final class DesignCrud {
       notFoundIfMissing(db, t, name);
     }
 
-    if (HideSiblings.supports(t) && mode == DxlDesignPatch.Mode.REPLACE) {
-      dxl = stampHideIdentity(db, t, name, RequestParams.optionalHide(request.incoming), dxl);
+    if (mode == DxlDesignPatch.Mode.REPLACE) {
+      dxl = stampReplaceIdentity(db, t, name, RequestParams.optionalHide(request.incoming), dxl);
     }
 
     DxlDesignPatch.Mode importMode =
@@ -388,9 +391,43 @@ final class DesignCrud {
     request.emit(out);
   }
 
-  private static String stampHideIdentity(
+  private static void requireXspFileName(String type, String requested, String exported)
+      throws KeepExceptionServer {
+    if (!XPagesCompiled.isXspType(type)) {
+      return;
+    }
+    String wanted = XPagesCompiled.fileName(requested);
+    if (wanted == null || wanted.isBlank()) {
+      return;
+    }
+    String actual = XPagesCompiled.fileName(exported);
+    if (actual == null || !wanted.equalsIgnoreCase(actual)) {
+      throw new KeepExceptionServer("XPage write did not apply $FileNames '%s'", wanted);
+    }
+  }
+
+  private static void attachXPagesCompile(JsonObject out, String type, String exported) {
+    if (!XPagesCompiled.isXspType(type) || out == null) {
+      return;
+    }
+    boolean compiled = XPagesCompiled.hasClassData(exported);
+    out.put(
+        "xpagesCompile",
+        new JsonObject()
+            .put("compiled", compiled)
+            .put(
+                "message",
+                compiled
+                    ? "Compiled XPage classes are present"
+                    : "XPage classes are missing. POST /compile rebuilds LotusScript only."
+                        + " Designer Project > Clean recreates XPage classes."));
+  }
+
+  private static String stampReplaceIdentity(
       Database db, String type, String name, String hide, String dxl) throws Exception {
-    HideSiblings.require(db, type, name, hide, dxl);
+    if (HideSiblings.supports(type)) {
+      HideSiblings.require(db, type, name, hide, dxl);
+    }
     String existing = DesignElementLookup.exportDxl(db, type, name, dxl).orElse(null);
     if (existing != null) {
       return DesignUpsert.preserveIdentity(dxl, existing);

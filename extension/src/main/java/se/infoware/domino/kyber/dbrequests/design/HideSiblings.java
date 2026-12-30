@@ -54,10 +54,25 @@ final class HideSiblings {
 
   /**
    * Several notes share the title and their hide keys are not all the same. Same-title copies with
-   * one hide stay a drainable group.
+   * one hide stay a drainable group for import delete and export internals.
    */
   static boolean ambiguousHideGroup(int titleCount, int distinctHides) {
     return titleCount > 1 && distinctHides > 1;
+  }
+
+  /**
+   * Named GET/PUT/DELETE cannot pick one note when the title is shared, unless UNID or {@code
+   * hide=} identifies exactly one sibling.
+   */
+  static boolean duplicateTitleNeedsSelector(
+      int titleCount, boolean unidSelector, boolean hideSpecified, int hideMatches) {
+    if (titleCount <= 1) {
+      return false;
+    }
+    if (unidSelector) {
+      return false;
+    }
+    return !(hideSpecified && hideMatches == 1);
   }
 
   static boolean ambiguous(Database db, String type, String name) {
@@ -245,19 +260,78 @@ final class HideSiblings {
         && NoteIds.unidFromDxl(hint) == null) {
       hint = hintDxl(t, n, hide);
     }
+    String unid = NoteIds.unidFromDxl(hint);
+    if (unid != null && !unid.isBlank()) {
+      try {
+        Optional<DesignElement> byUnid = db.getDesign().getDesignElementByUNID(unid);
+        if (byUnid.isPresent()
+            && byUnid.get() instanceof DesignElement.NamedDesignElement named
+            && HideVariantFix.titleMatches(t, named.getTitle(), n)) {
+          return byUnid.get();
+        }
+      } catch (RuntimeException ignored) {
+        // Fall through to title uniqueness.
+      }
+    }
+    int titles = countByTitle(db, t, n);
+    boolean hideSpecified = hide != null || (hint != null && !HideClient.hideKey(hint).isEmpty());
+    String hideKey = hide != null ? HideClient.normalizeHide(hide) : HideClient.hideKey(hint);
+    int hideMatches = hideSpecified ? countHideMatches(db, t, n, hideKey) : 0;
+    if (duplicateTitleNeedsSelector(titles, false, hideSpecified, hideMatches)) {
+      throw KeepException.status(
+          DesignElementLookup.typeLabel(t)
+              + " name is shared by more than one note; pass hide= or a DXL UNID: "
+              + n,
+          ErrorClassification.CONFLICT);
+    }
     Optional<DesignElement> found = find(db, t, n, hint);
     if (found.isPresent()) {
       return found.get();
     }
-    if (hide == null
-        && (dxl == null || HideClient.hideKey(dxl).isEmpty())
-        && (dxl == null || NoteIds.unidFromDxl(dxl) == null)
-        && ambiguous(db, t, n)) {
-      throw KeepException.status(
-          DesignElementLookup.typeLabel(t) + " name is shared by hide variants; pass hide=: " + n,
-          ErrorClassification.CONFLICT);
-    }
     throw new KeepExceptionNotFound(DesignElementLookup.typeLabel(t) + " not found: " + n);
+  }
+
+  static int countHideMatches(Database db, String type, String name, String hide) {
+    if (db == null || name == null || name.isBlank()) {
+      return 0;
+    }
+    String t = DesignBulkTypes.normalize(type);
+    String want = name.trim();
+    String wantHide = HideClient.normalizeHide(hide);
+    int n = 0;
+    Stream<? extends DesignElement.NamedDesignElement> stream = HideVariantFix.namedStream(db, t);
+    if (stream == null) {
+      return 0;
+    }
+    DxlExporter exporter = null;
+    var it = stream.iterator();
+    while (true) {
+      DesignElement.NamedDesignElement el;
+      try {
+        if (!it.hasNext()) {
+          break;
+        }
+        el = it.next();
+      } catch (RuntimeException skipped) {
+        continue;
+      }
+      if (el == null || !HideVariantFix.titleMatches(t, el.getTitle(), want)) {
+        continue;
+      }
+      String liveHide = "";
+      try {
+        if (exporter == null) {
+          exporter = DxlExportOptions.create(db);
+        }
+        liveHide = HideClient.hideKey(exporter.exportDocument(el.getDocument()));
+      } catch (Exception ignored) {
+        liveHide = "";
+      }
+      if (wantHide.equals(liveHide)) {
+        n++;
+      }
+    }
+    return n;
   }
 
   private static String rootTag(String type) {

@@ -29,7 +29,7 @@ Standard collection CRUD:
 | **Delete** | `DELETE /agents/{name}` | `deleteAgent` |
 | **Special names** | `GET\|PUT\|DELETE /named/{type}?name=` (e.g. type `subform`, name `(SignatureOption)`) | `getNamed` / `updateNamed` / `deleteNamed` |
 
-Same pattern for other named types (`/forms`, `/scriptlibraries`, `/xpagesresources`, …). Write responses include exported `dxl`. Use `/named/{type}?name=` when the Domino title has parentheses or other characters that Vert.x rejects **raw** in a path segment (encode `%28`/`%29` also works on `/…/{name}`). When several Notes/Web/Mobile copies share a title, pass `hide=` (`notes`, `web`, `mobile`). Distinct hide siblings without `hide=` are HTTP 409.
+Same pattern for other named types (`/forms`, `/scriptlibraries`, `/xpagesresources`, …). Write responses include exported `dxl`. Use `/named/{type}?name=` when the Domino title has parentheses or other characters that Vert.x rejects **raw** in a path segment (encode `%28`/`%29` also works on `/…/{name}`). When several notes share a title, pass `hide=` (`notes`, `web`, `mobile`) or a DXL UNID. A shared title without a unique sibling is HTTP 409.
 
 A list keeps the name array and adds `elements`: `name`, `noteId`, and `unid`, plus `fileName`, `aliases` and `kind` when the note has them. `unid` stays when the name changes. `kind` is filled for agents, script libraries and Java sources. `aliases` is the part of the name after `|`, the name used by a URL or `OpenForm`.
 
@@ -93,7 +93,7 @@ Cross-cutting routes in addition to per-type CRUD. A missing design note throws 
 | POST | `/rename?nsfPath=&type=&name=&newName=` | Rename a design element. 409 if the new name exists |
 | PATCH | `/patch?nsfPath=&type=&name=` | Safe patch of `comment` and/or `alias` (JSON body) |
 | GET\|PUT | `/content?nsfPath=&type=&name=` | Binary payload as `contentBase64` for `image`, `fileresource`, `jar`, `dbicon` |
-| POST | `/compile?nsfPath=` | Recompile All LotusScript, including LotusScript web service consumers and providers. Java web services with `%%source%%.jar` / `%%object%%.jar` stay uncompiled. A missing `Use` / `UseLSX` module is named on the error row. Provider `Use` lines are read from `$AssistAction` |
+| POST | `/compile?nsfPath=` | Recompile All LotusScript, including LotusScript web service consumers and providers. Java web services with `%%source%%.jar` / `%%object%%.jar` stay uncompiled. A missing `Use` / `UseLSX` module is named on the error row. Provider `Use` lines are read from `$AssistAction`. The result lists XPages and custom controls that still lack `$ClassData0`; this call does not rebuild those classes |
 | POST | `/database/inherit?nsfPath=&templateServer=` | Refresh design from the linked template (`Database.refreshDesign`). Domino/KEEP failures keep their own status — not coerced to 400 |
 | GET | `/templates?type=` | List starter template names for a type (`kind` / `nsfPath` optional) |
 | POST | `/defaults/preview?type=` | Preview the DXL an empty create would use |

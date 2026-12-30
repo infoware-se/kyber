@@ -35,4 +35,14 @@ class HideSiblingsTest {
     assertFalse(HideSiblings.ambiguousHideGroup(7, 1));
     assertTrue(HideSiblings.ambiguousHideGroup(2, 2));
   }
+
+  @Test
+  void duplicateTitleNeedsSelectorUnlessUnidOrUniqueHide() {
+    assertFalse(HideSiblings.duplicateTitleNeedsSelector(1, false, false, 0));
+    assertTrue(HideSiblings.duplicateTitleNeedsSelector(2, false, false, 0));
+    assertFalse(HideSiblings.duplicateTitleNeedsSelector(2, true, false, 0));
+    assertFalse(HideSiblings.duplicateTitleNeedsSelector(2, false, true, 1));
+    assertTrue(HideSiblings.duplicateTitleNeedsSelector(2, false, true, 2));
+    assertTrue(HideSiblings.duplicateTitleNeedsSelector(3, false, true, 0));
+  }
 }

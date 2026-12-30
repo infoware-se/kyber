@@ -276,6 +276,10 @@ final class DesignDxl {
     String out = replaceRootNameAttribute(dxl, wanted);
     out = replaceItemText(out, "$TITLE", wanted);
     out = replaceItemText(out, "$$ScriptName", wanted);
+    String fileName = XPagesCompiled.fileName(out);
+    if (fileName != null && fileName.toLowerCase(Locale.ROOT).endsWith(".xsp")) {
+      out = XPagesCompiled.withFileName(out, wanted);
+    }
     return out;
   }
 

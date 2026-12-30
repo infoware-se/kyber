@@ -100,7 +100,11 @@ final class NamedDesign {
     Database db = request.db();
     DesignAccess.requireDeleteDocuments(request.session(), db);
     String hide = RequestParams.optionalHide(request.incoming);
-    DesignElementLookup.deleteNamed(db, type, name, hide, hide != null);
+    if (HideSiblings.supports(type)) {
+      HideSiblings.require(db, type, name, hide, null).delete();
+    } else {
+      DesignElementLookup.deleteNamed(db, type, name, hide, hide != null);
+    }
     request.emit(new JsonObject().put("success", true).put("type", type).put("name", name));
   }
 }

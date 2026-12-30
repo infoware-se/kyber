@@ -482,6 +482,10 @@ final class DesignElementImport {
       }
       case "customcontrol" -> {
         String requested = DesignDxl.requireDesignName(dxl, "note", "fileresource");
+        dxl =
+            XPagesCompiled.prepareWrite(
+                dxl,
+                DesignElementLookup.exportDxl(db, "customcontrol", requested, dxl).orElse(null));
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         CustomControls.Entry entry =
             CustomControls.find(db, requested)
@@ -552,16 +556,15 @@ final class DesignElementImport {
       }
       case "xpage" -> {
         name = DesignDxl.requireDesignName(dxl, "note", "fileresource", "xpage");
+        dxl =
+            XPagesCompiled.prepareWrite(
+                dxl, DesignElementLookup.exportDxl(db, "xpage", name, dxl).orElse(null));
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
-        // sign() rewrites the note and drops $ClassData0. HTTP then cannot find the page.
-        if (dxl.contains("$ClassData0")) {
-          trace.accept(SignOutcome.signed());
-        } else {
-          SignOutcome signed =
-              signRawNote(db.getDesign().getXPage(name), "XPage", name, dxl, comments);
-          dropOrphanXspClasses(db.getDesign().getXPage(name));
-          trace.accept(signed);
-        }
+        // Document.sign keeps $ClassData0. Design-element save is the path that drops it.
+        SignOutcome signed =
+            signRawNote(db.getDesign().getXPage(name), "XPage", name, dxl, comments);
+        dropOrphanXspClasses(db.getDesign().getXPage(name));
+        trace.accept(signed);
       }
       case "wiringproperties" -> {
         name = DesignDxl.requireDesignName(dxl, "note", "fileresource");
