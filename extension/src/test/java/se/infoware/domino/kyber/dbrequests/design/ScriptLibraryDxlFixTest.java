@@ -469,6 +469,86 @@ class ScriptLibraryDxlFixTest {
   }
 
   @Test
+  void optionsSplitCoversPropertiesContinuationsAndExistingEvents() {
+    assertEquals("plain", ScriptLibraryDxlFix.prepareIncomingDxl("plain"));
+    String props =
+        "<scriptlibrary name='Lib'><code event='options'><lotusscript>Option Public\n"
+            + "Property Get ProbeProp As String\n"
+            + "  ProbeProp = \"x\"\n"
+            + "End Property\n"
+            + "</lotusscript></code></scriptlibrary>";
+    String split = ScriptLibraryDxlFix.prepareIncomingDxl(props);
+    assertTrue(split.contains("event='ProbeProp'") || split.contains("event='probeprop'"));
+    String continued =
+        "<scriptlibrary name='Lib'><code event='options'><lotusscript>Option Public\n"
+            + "Dim ProbeFlag As _\n"
+            + "Integer\n"
+            + "</lotusscript></code></scriptlibrary>";
+    String moved = ScriptLibraryDxlFix.prepareIncomingDxl(continued);
+    assertTrue(declarations(moved).contains("Dim ProbeFlag"));
+    String existing =
+        "<scriptlibrary name='Lib'><code event='options'><lotusscript>Option Public\n"
+            + "Function ProbeHello()\n"
+            + "End Function\n"
+            + "</lotusscript></code><code event='ProbeHello'><lotusscript>Function ProbeHello()\n"
+            + "End Function\n"
+            + "</lotusscript></code></scriptlibrary>";
+    String kept = ScriptLibraryDxlFix.prepareIncomingDxl(existing);
+    assertTrue(kept.contains("Function ProbeHello()"));
+    String unclosed =
+        "<scriptlibrary name='Lib'><code event='options'><lotusscript>Option Public\n"
+            + "Class ProbeClass\n"
+            + "</lotusscript></code></scriptlibrary>";
+    assertTrue(ScriptLibraryDxlFix.prepareIncomingDxl(unclosed).contains("Class ProbeClass"));
+    String formulaOnly =
+        "<form name='F'><code event='options'><formula>SELECT @All</formula></code></form>";
+    assertEquals(formulaOnly, ScriptLibraryDxlFix.prepareIncomingDxl(formulaOnly));
+    String blankEvent =
+        "<scriptlibrary name='Lib'><code event=''><lotusscript>Option Public\n"
+            + "</lotusscript></code></scriptlibrary>";
+    assertEquals(blankEvent, ScriptLibraryDxlFix.prepareIncomingDxl(blankEvent));
+    String unclosedCode =
+        "<scriptlibrary name='Lib'><code event='options'><lotusscript>Option Public";
+    assertEquals(unclosedCode, ScriptLibraryDxlFix.prepareIncomingDxl(unclosedCode));
+    String emptyOptions =
+        "<scriptlibrary name='Lib'><code event='options'><lotusscript></lotusscript></code>"
+            + "<code event='Helper'><lotusscript>Sub Helper\nEnd Sub\n</lotusscript></code>"
+            + "</scriptlibrary>";
+    assertTrue(ScriptLibraryDxlFix.prepareIncomingDxl(emptyOptions).contains("event='Helper'"));
+    String typeBlock =
+        "<scriptlibrary name='Lib'><code event='options'><lotusscript>Option Public\n"
+            + "Type ProbeType\n"
+            + "  Flag As Integer\n"
+            + "End Type\n"
+            + "</lotusscript></code></scriptlibrary>";
+    assertTrue(
+        declarations(ScriptLibraryDxlFix.prepareIncomingDxl(typeBlock)).contains("Type ProbeType"));
+    String unclosedFn =
+        "<scriptlibrary name='Lib'><code event='options'><lotusscript>Option Public\n"
+            + "Function ProbeOpen()\n"
+            + "</lotusscript></code></scriptlibrary>";
+    assertTrue(ScriptLibraryDxlFix.prepareIncomingDxl(unclosedFn).contains("Function ProbeOpen()"));
+    String remEnd =
+        "<scriptlibrary name='Lib'><code event='options'><lotusscript>Option Public\n"
+            + "Function ProbeHello()\n"
+            + "%REM\n"
+            + "End Function\n"
+            + "%END REM\n"
+            + "  ProbeHello = 1\n"
+            + "End Function\n"
+            + "</lotusscript></code></scriptlibrary>";
+    assertTrue(ScriptLibraryDxlFix.prepareIncomingDxl(remEnd).contains("event='ProbeHello'"));
+    String mixed =
+        "<form name='F'><code event='options'><lotusscript>Option Public\n"
+            + "Sub Queryopen(Source As Notesuidocument, Mode As Integer, Isnewdoc As Variant,"
+            + " Continue As Variant)\n"
+            + "End Sub\n"
+            + "</lotusscript></code><code event='windowtitle'><formula>@DbTitle</formula></code>"
+            + "</form>";
+    assertTrue(ScriptLibraryDxlFix.prepareIncomingDxl(mixed).contains("event='windowtitle'"));
+  }
+
+  @Test
   void keepsInterleavedSubFunctionOrder() {
     String in =
         "<scriptlibrary name='IASControls'>"

@@ -160,7 +160,7 @@ final class BulkOnlyNotes {
    * Prefer specific bulk types; otherwise {@code designnote} catch-all so nothing titled is
    * dropped.
    */
-  private static String classify(String title, String flags, String flagsExt) {
+  static String classify(String title, String flags, String flagsExt) {
     String lower = title.toLowerCase(Locale.ROOT).replace('\\', '/');
     if (lower.startsWith("unid:")) {
       return "designnote";

@@ -232,6 +232,19 @@ class DesignDxlTest {
     assertFalse(out.contains("<text/>"));
     String one = "<note><item name='$Comment'><text>One</text></item></note>";
     assertEquals(one, DesignDxl.collapseCommentItems(one));
+    assertNull(DesignDxl.collapseCommentItems(null));
+    String empty =
+        "<note><item name='$Comment'><text/></item><item name='$Comment'>no text</item></note>";
+    String collapsed = DesignDxl.collapseCommentItems(empty);
+    assertEquals(1, collapsed.split("\\$Comment", -1).length - 1);
+    String broken =
+        "<note><item name='$Comment'><text>A</item><item"
+            + " name='$Comment'><text>B</text></item></note>";
+    assertTrue(DesignDxl.collapseCommentItems(broken).contains("$Comment"));
+    String noGt =
+        "<note><item name='$Comment'><text</item><item"
+            + " name='$Comment'><text>Keep</text></item></note>";
+    assertTrue(DesignDxl.collapseCommentItems(noGt).contains("Keep"));
   }
 
   @Test
@@ -273,16 +286,17 @@ class DesignDxlTest {
   }
 
   @Test
-  void withNameKeepsXPageClassBytesAndFileName() throws Exception {
+  void withNameRewritesXPageFileNameAndClassNames() throws Exception {
     String dxl =
         java.nio.file.Files.readString(
             java.nio.file.Path.of("src/main/resources/defaults/xpage.dxl"));
     String out = DesignDxl.withName(dxl, "SmokeXPage.xsp", "note");
     assertEquals("SmokeXPage.xsp", DesignDxl.requireDesignName(out, "note"));
-    assertTrue(out.contains("<item name='$FileNames' sign='true'><text>newxpage.xsp</text>"));
+    assertTrue(out.contains("<item name='$FileNames' sign='true'><text>SmokeXPage.xsp</text>"));
     assertTrue(out.contains("<item name='$ClassData0'"));
     assertTrue(out.contains("<item name='$ClassData1'"));
-    assertTrue(out.contains("WEB-INF/classes/xsp/Newxpage.class"));
+    assertTrue(out.contains("WEB-INF/classes/xsp/SmokeXPage.class"));
+    assertFalse(out.contains("WEB-INF/classes/xsp/Newxpage.class"));
   }
 
   @Test
@@ -331,6 +345,8 @@ class DesignDxlTest {
     assertEquals(
         "<lotusscript>Library ProbeLibLs</lotusscript>",
         DesignDxl.rewriteStarterComments(library, "ProbeLibLs"));
+    assertNull(DesignDxl.rewriteStarterComments(null, "Probe"));
+    assertEquals("keep", DesignDxl.rewriteStarterComments("keep", " "));
   }
 
   @Test
@@ -428,10 +444,13 @@ class DesignDxlTest {
   }
 
   @Test
-  void sharedActionsRejectsANonSingletonName() {
+  void sharedActionsRejectsANonSingletonName() throws Exception {
     assertThrows(
         KeepExceptionWrongDataRequest.class,
         () -> DesignDxl.requireSharedActionsSingleton("ProbeSharedActions"));
+    assertThrows(
+        KeepExceptionWrongDataRequest.class, () -> DesignDxl.requireSharedActionsSingleton(null));
+    DesignDxl.requireSharedActionsSingleton("$ACTIONS");
   }
 
   @Test
@@ -475,6 +494,20 @@ class DesignDxlTest {
         """;
     String out = DesignDxl.forNewNote(dxl);
     assertFalse(out.contains("help.hcl-software.com"));
+    assertNull(DesignDxl.withoutDesignerHelpComment(null));
+  }
+
+  @Test
+  void withNameRewritesFileNamesAndSharedFieldFallbacks() throws Exception {
+    String field = "<sharedfield name='Old'><field type='text'/></sharedfield>";
+    String namedField = DesignDxl.withName(field, "ProbeSharedField", "sharedfield");
+    assertTrue(namedField.contains("name='ProbeSharedField'"));
+    String names = "<note name='Old'><item name='$FileNames'><text>folder/old</text></item></note>";
+    assertTrue(DesignDxl.withName(names, "Probe", "note").contains("<text>Probe</text>"));
+    String dotted = "<note name='Old'><item name='$FileNames'><text>old.theme</text></item></note>";
+    assertTrue(DesignDxl.withName(dotted, "ProbeTheme", "note").contains("ProbeTheme.theme"));
+    String pathName = "<note name='Old'><item name='$FileNames'><text>old.jar</text></item></note>";
+    assertTrue(DesignDxl.withName(pathName, "lib/Probe.jar", "note").contains("lib/Probe.jar"));
   }
 
   @Test
@@ -485,6 +518,19 @@ class DesignDxlTest {
     String named = DesignDxl.withName(dxl, "ProbeCompositeApp", "note");
     assertTrue(named.contains("ProbeCompositeApp.xml"));
     assertFalse(named.contains("DefaultCompositeApplication.xml"));
+    byte[] raw =
+        java.util.Base64.getMimeDecoder().decode(fileDataBody(named).replaceAll("\\s+", ""));
+    int xmlEnd = raw.length;
+    for (int i = 42; i < raw.length; i++) {
+      if (raw[i] == 0) {
+        xmlEnd = i;
+        break;
+      }
+    }
+    String xml = new String(raw, 42, xmlEnd - 42, java.nio.charset.StandardCharsets.ISO_8859_1);
+    assertTrue(xml.contains("ProbeCompositeApp"));
+    assertFalse(xml.contains("notes:///[rep_id]/"));
+    assertFalse(xml.contains("Discussion"));
   }
 
   @Test
@@ -495,21 +541,12 @@ class DesignDxlTest {
     String named = DesignDxl.withName(dxl, "ProbeCompositeComponent", "note");
     assertTrue(named.contains("ProbeCompositeComponent.component"));
     byte[] raw =
-        java.util.Base64.getMimeDecoder()
-            .decode(
-                named
-                    .replaceAll("(?is).*<rawitemdata[^>]*>", "")
-                    .replaceAll("(?is)</rawitemdata>.*", "")
-                    .replaceAll("\\s+", ""));
+        java.util.Base64.getMimeDecoder().decode(fileDataBody(named).replaceAll("\\s+", ""));
     String xml = new String(raw, 42, raw.length - 42, java.nio.charset.StandardCharsets.UTF_8);
     assertTrue(xml.contains("name=\"ProbeCompositeComponent\""));
     assertFalse(xml.contains("Default-CompositeComponent"));
     byte[] starter =
-        java.util.Base64.getMimeDecoder()
-            .decode(
-                dxl.replaceAll("(?is).*<rawitemdata[^>]*>", "")
-                    .replaceAll("(?is)</rawitemdata>.*", "")
-                    .replaceAll("\\s+", ""));
+        java.util.Base64.getMimeDecoder().decode(fileDataBody(dxl).replaceAll("\\s+", ""));
     assertEquals(starter.length, raw.length);
     assertArrayEquals(java.util.Arrays.copyOf(starter, 42), java.util.Arrays.copyOf(raw, 42));
   }
@@ -535,5 +572,12 @@ class DesignDxlTest {
     assertTrue(wrapped.contains(acl));
     assertTrue(wrapped.endsWith("</database>"));
     assertEquals(wrapped, DesignDxl.wrapAclForImport(wrapped));
+  }
+
+  private static String fileDataBody(String dxl) {
+    int start = dxl.indexOf("<rawitemdata");
+    start = dxl.indexOf('>', start) + 1;
+    int end = dxl.indexOf("</rawitemdata>", start);
+    return dxl.substring(start, end);
   }
 }

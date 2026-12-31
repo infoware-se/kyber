@@ -1,5 +1,6 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -87,5 +88,74 @@ class WebServicesCompileTest {
     assertFalse(namedConsumer.contains("DefaultProvider"));
     assertFalse(namedConsumer.contains("http://localhost"));
     assertFalse(namedConsumer.contains("$ScriptLib_O"));
+    String jarText = decodedConsumerJar(namedConsumer);
+    assertTrue(jarText.contains("ProbeConsumer"));
+    assertFalse(jarText.contains("DefaultProvider.wsdl"));
+    assertFalse(jarText.contains("http://localhost"));
+  }
+
+  @Test
+  void withNameCoversTheRemainingBranches() {
+    assertEquals(null, WebServices.withName(null, "Probe", WebServices.Kind.PROVIDER));
+    assertEquals("plain", WebServices.withName("plain", " ", WebServices.Kind.PROVIDER));
+    assertEquals("plain", WebServices.withName("plain", "Probe", null));
+    String noPort = "<note><item name='$AssistAction'><text>DefaultProvider</text></item></note>";
+    assertTrue(
+        WebServices.withName(noPort, "ProbeWebService", WebServices.Kind.PROVIDER)
+            .contains("ProbeWebService"));
+    String badAssist =
+        "<note><item name='$WSPortType'><text>DefaultProvider</text></item>"
+            + "<item name='$AssistAction'><rawitemdata>@@@</rawitemdata></item></note>";
+    assertTrue(
+        WebServices.withName(badAssist, "ProbeWebService", WebServices.Kind.PROVIDER)
+            .contains("@@@"));
+    String noJar = "<note class='filter'>DefaultProvider http://localhost</note>";
+    String consumer = WebServices.withName(noJar, "ProbeConsumer", WebServices.Kind.CONSUMER);
+    assertTrue(consumer.contains("ProbeConsumer"));
+    assertFalse(consumer.contains("http://localhost"));
+    String badJar = "<note name='%%webserviceresource%%.jar'><filedata>@@@</filedata></note>";
+    assertEquals(badJar, WebServices.withName(badJar, "ProbeConsumer", WebServices.Kind.CONSUMER));
+    String noFile =
+        WebServices.withName(
+            "<note name='%%webserviceresource%%.jar'>DefaultProvider</note>",
+            "ProbeConsumer", WebServices.Kind.CONSUMER);
+    assertTrue(noFile.contains("ProbeConsumer"));
+    String noClose =
+        WebServices.withName(
+            "<note name='%%webserviceresource%%.jar'><filedata>QQ==</note>",
+            "ProbeConsumer", WebServices.Kind.CONSUMER);
+    assertTrue(noClose.contains("QQ=="));
+    String noGt =
+        WebServices.withName(
+            "<note name='%%webserviceresource%%.jar'><filedata",
+            "ProbeConsumer", WebServices.Kind.CONSUMER);
+    assertTrue(noGt.contains("<filedata"));
+  }
+
+  private static String decodedConsumerJar(String dxl) throws Exception {
+    int name = dxl.indexOf("%%webserviceresource%%.jar");
+    int start = dxl.indexOf('>', dxl.indexOf("<filedata", name)) + 1;
+    int end = dxl.indexOf("</filedata>", start);
+    byte[] zip =
+        java.util.Base64.getDecoder().decode(dxl.substring(start, end).replaceAll("\\s+", ""));
+    StringBuilder out = new StringBuilder();
+    try (java.util.zip.ZipInputStream in =
+        new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(zip))) {
+      java.util.zip.ZipEntry entry;
+      while ((entry = in.getNextEntry()) != null) {
+        out.append(entry.getName()).append('\n');
+        String lower = entry.getName().toLowerCase();
+        if (lower.endsWith(".wsdl")
+            || lower.endsWith(".wsdd")
+            || lower.endsWith(".properties")
+            || lower.endsWith(".xml")
+            || lower.endsWith(".digest")) {
+          out.append(new String(in.readAllBytes(), StandardCharsets.UTF_8)).append('\n');
+        } else {
+          in.readAllBytes();
+        }
+      }
+    }
+    return out.toString();
   }
 }

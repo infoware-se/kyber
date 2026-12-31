@@ -52,9 +52,7 @@ final class WebServices {
   private static final Pattern ASSIST_ACTION =
       Pattern.compile(
           "(?is)(<item\\s+name=(['\"])\\$AssistAction\\2[^>]*>\\s*<rawitemdata[^>]*>)(.*?)(</rawitemdata>)");
-  private static final Pattern CONSUMER_JAR =
-      Pattern.compile(
-          "(?is)(name='%%webserviceresource%%\\.jar'[\\s\\S]*?<filedata\\s*>)(.*?)(</filedata>)");
+  private static final String CONSUMER_JAR_NAME = "%%webserviceresource%%.jar";
   private static final Pattern COMPILED_PROVIDER =
       Pattern.compile(
           "(?is)<item\\s+name=['\"]\\$(?:AgentHScript_O|AssistAction_Ex)['\"][^>]*>.*?</item>");
@@ -127,20 +125,54 @@ final class WebServices {
   }
 
   private static String rewriteConsumerJar(String dxl, String typeName, String serviceName) {
-    Matcher jar = CONSUMER_JAR.matcher(dxl);
-    if (!jar.find()) {
+    int[] span = consumerJarFileData(dxl);
+    if (span == null) {
       return dxl;
     }
     try {
-      byte[] zip = Base64.getDecoder().decode(jar.group(2).replaceAll("\\s+", ""));
+      byte[] zip =
+          Base64.getDecoder().decode(dxl.substring(span[0], span[1]).replaceAll("\\s+", ""));
       byte[] rewritten = rewriteZip(zip, typeName, serviceName);
       String b64 = Base64.getEncoder().encodeToString(rewritten);
-      String out = dxl.substring(0, jar.start(2)) + "\n" + b64 + "\n" + dxl.substring(jar.end(2));
+      String out = dxl.substring(0, span[0]) + "\n" + b64 + "\n" + dxl.substring(span[1]);
       return out.replaceFirst(
           "(name='%%webserviceresource%%\\.jar'\\s+size=')\\d+(')", "$1" + rewritten.length + "$2");
     } catch (Exception e) {
       return dxl;
     }
+  }
+
+  /** Start and end of the consumer {@code %%webserviceresource%%.jar} {@code filedata} body. */
+  private static int[] consumerJarFileData(String dxl) {
+    if (dxl == null) {
+      return null;
+    }
+    int name = indexOfIgnoreCase(dxl, CONSUMER_JAR_NAME);
+    if (name < 0) {
+      return null;
+    }
+    int filedata = indexOfIgnoreCase(dxl, "<filedata", name);
+    if (filedata < 0) {
+      return null;
+    }
+    int start = dxl.indexOf('>', filedata);
+    if (start < 0) {
+      return null;
+    }
+    start++;
+    int end = indexOfIgnoreCase(dxl, "</filedata>", start);
+    if (end < 0) {
+      return null;
+    }
+    return new int[] {start, end};
+  }
+
+  private static int indexOfIgnoreCase(String text, String token) {
+    return indexOfIgnoreCase(text, token, 0);
+  }
+
+  private static int indexOfIgnoreCase(String text, String token, int from) {
+    return text.toLowerCase(Locale.ROOT).indexOf(token.toLowerCase(Locale.ROOT), from);
   }
 
   private static byte[] rewriteZip(byte[] zip, String typeName, String serviceName)

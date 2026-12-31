@@ -29,7 +29,10 @@ final class SharedColumnDxlFix {
   private SharedColumnDxlFix() {}
 
   static String applyAfterImport(Database db, String type, String name, String dxl) {
-    if (db == null || name == null || name.isBlank() || dxl == null) {
+    if (name == null || name.isBlank() || dxl == null) {
+      return null;
+    }
+    if (db == null) {
       return null;
     }
     List<String> formulas = incomingFormulas(dxl);
@@ -56,7 +59,10 @@ final class SharedColumnDxlFix {
   }
 
   static String restoreExportedDxl(Database db, String type, String name, String dxl) {
-    if (db == null || dxl == null || dxl.isBlank() || name == null || name.isBlank()) {
+    if (dxl == null || dxl.isBlank() || name == null || name.isBlank()) {
+      return dxl;
+    }
+    if (db == null) {
       return dxl;
     }
     String t = type == null ? "" : type.toLowerCase(Locale.ROOT);

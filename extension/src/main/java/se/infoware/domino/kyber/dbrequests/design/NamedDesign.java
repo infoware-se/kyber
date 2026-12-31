@@ -32,6 +32,7 @@ final class NamedDesign {
       dxl =
           DesignElementLookup.repairExportedDxl(
               db, type, name, DxlExportOptions.create(db).exportDocument(el.getDocument()));
+      dxl = SignatureDxlFix.restoreExportedDxl(el.getDocument(), dxl);
     } else {
       dxl =
           DesignElementLookup.exportDxl(db, type, name)

@@ -49,7 +49,10 @@ final class ImageDxlFix {
   }
 
   static String applyAfterImport(DxlImporter importer, Database db, String name, String dxl) {
-    if (db == null || name == null || name.isBlank()) {
+    if (name == null || name.isBlank()) {
+      return null;
+    }
+    if (db == null) {
       return null;
     }
     try {
@@ -136,7 +139,7 @@ final class ImageDxlFix {
   }
 
   private static String ensureMimeType(String dxl) {
-    if (MIME_ITEM.matcher(dxl).find()) {
+    if (dxl == null || MIME_ITEM.matcher(dxl).find()) {
       return dxl;
     }
     String mime = mimeOf(dxl, imageNameOf(dxl, null));

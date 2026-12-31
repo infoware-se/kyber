@@ -26,4 +26,12 @@ class SubformRefDxlFixTest {
             + " name='ProbeSubform'/></richtext></body></form>";
     assertEquals(dxl, SubformRefDxlFix.prepareIncomingDxl(dxl));
   }
+
+  @Test
+  void keepsTextBesideALiftedSubformref() {
+    String dxl = "<form name='X'><par def='1'>Keep<subformref name='ProbeSubform'/></par></form>";
+    String fixed = SubformRefDxlFix.prepareIncomingDxl(dxl);
+    assertTrue(fixed.contains("<par def='1'>Keep</par>"));
+    assertTrue(fixed.contains("<subformref name='ProbeSubform'/>"));
+  }
 }

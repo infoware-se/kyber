@@ -19,6 +19,7 @@ final class HideNamedCrud {
     String dxl =
         DesignElementLookup.repairExportedDxl(
             db, type, name, DxlExportOptions.create(db).exportDocument(el.getDocument()));
+    dxl = SignatureDxlFix.restoreExportedDxl(el.getDocument(), dxl);
     request.emit(DesignPayload.note(name, dxl));
   }
 

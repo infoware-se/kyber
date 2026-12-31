@@ -267,9 +267,8 @@ final class DesignDxl {
   /**
    * Rewrite root {@code name} attribute and sync {@code $TITLE} / {@code $$ScriptName} / {@code
    * $Name} text items when present. Shared-field starters also rename the inner field. File-backed
-   * starters other than {@code .xsp} rewrite {@code $FileNames}; XPage and custom-control class
-   * bytes stay with that file name until a later rename. Used when applying starter DXL to a
-   * caller-chosen name.
+   * starters rewrite {@code $FileNames}. An {@code .xsp} rename also rewrites compiled class names
+   * so HTTP can load {@code xsp.NewName}. Used when applying starter DXL to a caller-chosen name.
    */
   static String withName(String dxl, String name, String... expectedRoots)
       throws KeepExceptionWrongDataRequest {
@@ -299,7 +298,13 @@ final class DesignDxl {
       out = AppletStarter.withName(out, wanted);
     }
     out = replaceStarterFileNames(out, wanted);
+    String fileName = XPagesCompiled.fileName(out);
+    if (fileName != null && fileName.toLowerCase(Locale.ROOT).endsWith(".xsp")) {
+      out = XPagesCompiled.withFileName(out, wanted);
+    }
     out = CompositeComponentStarter.withName(out, wanted);
+    out = CompositeApplicationStarter.withName(out, wanted);
+    out = WiringStarter.withName(out, wanted);
     return out;
   }
 
@@ -732,8 +737,8 @@ final class DesignDxl {
   }
 
   /**
-   * Point {@code $FileNames} at the requested name. {@code .xsp} notes keep the starter file name
-   * so compiled class items stay aligned with that file.
+   * Point {@code $FileNames} at the requested name. {@code .xsp} notes are rewritten later so the
+   * compiled class names stay aligned with that file.
    */
   private static String replaceStarterFileNames(String dxl, String wanted) {
     Pattern item =

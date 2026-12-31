@@ -2,6 +2,7 @@ package se.infoware.domino.kyber.dbrequests.design;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Set;
@@ -95,5 +96,12 @@ class ViewDxlFixTest {
     String fixed = ViewDxlFix.prepareIncomingDxl(dxl, Set.of());
     assertTrue(fixed.contains("$Readers"));
     assertTrue(fixed.contains("CN=Alice/O=Org"));
+  }
+
+  @Test
+  void readableDefaultsLeaveNonViewsUnchanged() {
+    assertNull(ViewDxlFix.withReadableDefaults(null));
+    assertEquals("plain", ViewDxlFix.withReadableDefaults("plain"));
+    assertEquals("  ", ViewDxlFix.prepareIncomingDxl("  "));
   }
 }

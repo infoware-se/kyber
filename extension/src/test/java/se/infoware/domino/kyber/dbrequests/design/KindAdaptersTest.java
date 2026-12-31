@@ -131,5 +131,14 @@ class KindAdaptersTest {
             || namedLibrary.contains("name=\"ProbeLibJava.java\""));
     assertTrue(namedLibrary.contains("class ProbeLibJava"));
     assertFalse(namedLibrary.contains("DefaultJava"));
+    String notesPath =
+        "<agent name='Old'><javaproject class='JavaAgent.class' codepath='C:\\\\Notes\\\\'>"
+            + "<java name='JavaAgent.java'>public class JavaAgent {}</java></javaproject></agent>";
+    String rewritten = AgentKinds.withName(notesPath, "ProbeAgentJava");
+    assertTrue(rewritten.contains("codepath=\"\"") || rewritten.contains("codepath=''"));
+    String noClass =
+        "<agent name='Old'><javaproject class='JavaAgent' codepath=''>"
+            + "<java name='JavaAgent.java'>public Agent {}</java></javaproject></agent>";
+    assertTrue(AgentKinds.withName(noClass, "ProbeAgentJava").contains("ProbeAgentJava.java"));
   }
 }

@@ -47,6 +47,8 @@ final class DxlImportFixes {
     fixes.put("frameset_client_hide", Set.of("frameset"));
     fixes.put("image_mime_imagename", Set.of("image"));
     fixes.put("sharedcolumn_value_formula", Set.of("sharedcolumn", "view", "folder"));
+    fixes.put("java_object_jar", Set.of("agent", "scriptlibrary"));
+    fixes.put("xpage_compiled_classes", Set.of("xpage", "customcontrol"));
     REGISTERED_FIXES = Map.copyOf(fixes);
 
     Map<String, Set<String>> prepare = new LinkedHashMap<>();
@@ -58,6 +60,8 @@ final class DxlImportFixes {
     prepare.put("view_readable_defaults", Set.of("view"));
     prepare.put("subformref_in_par", Set.of("form", "subform", "page"));
     prepare.put("image_mime_imagename", Set.of("image"));
+    prepare.put("compositeapplication_empty_starter", Set.of("compositeapplication"));
+    prepare.put("wiringproperties_empty_starter", Set.of("wiringproperties"));
     prepare.put(
         "scriptlibrary_class_declarations",
         Set.of(
@@ -137,6 +141,8 @@ final class DxlImportFixes {
                   PictureDxlFix.prepareIncomingDxl(
                       FormulaDxlFix.prepareIncomingDxl(TableDxlFix.prepareIncomingDxl(dxl)))));
       case "image" -> ImageDxlFix.prepareIncomingDxl(dxl);
+      case "compositeapplication" -> CompositeApplicationStarter.prepareIncoming(db, dxl);
+      case "wiringproperties" -> WiringStarter.prepareIncoming(dxl);
       case "scriptlibrary",
           "agent",
           "databasescript",
@@ -184,6 +190,8 @@ final class DxlImportFixes {
       case "image" -> ImageDxlFix.applyAfterImport(importer, db, name, dxl);
       case "sharedcolumn", "view", "folder" ->
           SharedColumnDxlFix.applyAfterImport(db, t, name, dxl);
+      case "agent", "scriptlibrary" -> JavaDesignCompile.applyAfterImport(db, t, name, dxl);
+      case "xpage", "customcontrol" -> XPagesCompile.applyAfterImport(importer, db, t, name);
       default -> null;
     };
   }
@@ -227,6 +235,11 @@ final class DxlImportFixes {
       case "view" -> "Restore dropped view column value formulas on the live columns after import";
       case "folder" ->
           "Restore dropped folder column value formulas on the live columns after import";
+      case "agent" -> "Compile Java agent source into %%object%%.jar after DXL import";
+      case "scriptlibrary" -> "Compile a Java script library into %%object%%.jar after DXL import";
+      case "xpage" -> "Compile XPage source into $ClassData when those class items are missing";
+      case "customcontrol" ->
+          "Compile custom-control source into $ClassData when those class items are missing";
       default -> "";
     };
   }

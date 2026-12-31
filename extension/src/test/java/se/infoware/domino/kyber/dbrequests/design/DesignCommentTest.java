@@ -2,6 +2,7 @@ package se.infoware.domino.kyber.dbrequests.design;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.junit.jupiter.api.Test;
 
@@ -58,6 +59,7 @@ class DesignCommentTest {
   @Test
   void aCommentItemIsReadWhenTheAttributeIsMissing() {
     String dxl = "<view name='All'><item name='$Comment'><text>Hello World</text></item></view>";
+    assertNull(DesignComment.commentItem(null));
     assertEquals("Hello World", DesignComment.commentItem(dxl));
     assertEquals(
         "Hello World",

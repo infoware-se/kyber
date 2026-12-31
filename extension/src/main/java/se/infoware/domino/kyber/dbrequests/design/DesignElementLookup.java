@@ -165,68 +165,61 @@ final class DesignElementLookup {
       return Optional.empty();
     }
     String n = name.trim();
-    Optional<String> exported =
-        switch (t) {
-          case "form",
-              "page",
-              "outline",
-              "frameset",
-              "view",
-              "folder",
-              "subform",
-              "sharedfield",
-              "sharedcolumn",
-              "agent",
-              "scriptlibrary",
-              "image",
-              "navigator" ->
-              exportHideSibling(db, exporter, t, n, hintDxl);
-          case "sharedactions" ->
-              exportDoc(exporter, SharedActionsNotes.find(db, n).map(DesignElement::getDocument));
-          case "fileresource" ->
-              exportDoc(
-                  exporter, db.getDesign().getFileResource(n).map(DesignElement::getDocument));
-          case "stylesheet" ->
-              exportDoc(exporter, db.getDesign().getStyleSheet(n).map(DesignElement::getDocument));
-          case "theme" ->
-              exportDoc(exporter, db.getDesign().getTheme(n).map(DesignElement::getDocument));
-          case "xpage" ->
-              exportDoc(exporter, db.getDesign().getXPage(n).map(DesignElement::getDocument));
-          case "wiringproperties" ->
-              exportDoc(
-                  exporter,
-                  db.getDesign().getWiringPropertiesElement(n).map(DesignElement::getDocument));
-          case "compositeapplication" ->
-              exportDoc(
-                  exporter,
-                  db.getDesign().getCompositeApplication(n).map(DesignElement::getDocument));
-          case "compositecomponent" ->
-              exportDoc(
-                  exporter,
-                  db.getDesign().getCompositeComponent(n).map(DesignElement::getDocument));
-          case "customcontrol" ->
-              exportDoc(exporter, CustomControls.find(db, n).map(CustomControls.Entry::document));
-          case "webservice" ->
-              exportDoc(
-                  exporter,
-                  WebServices.find(db, WebServices.Kind.PROVIDER, n)
-                      .map(WebServices.Entry::document));
-          case "webserviceconsumer" ->
-              exportDoc(
-                  exporter,
-                  WebServices.find(db, WebServices.Kind.CONSUMER, n)
-                      .map(WebServices.Entry::document));
-          case "jar",
-              "applet",
-              "javasource",
-              "dataconnection",
-              "webcontent",
-              "xpagesresource",
-              "designnote" ->
-              exportDoc(exporter, BulkOnlyNotes.find(db, t, n).map(BulkOnlyNotes.Entry::document));
-          default -> Optional.empty();
-        };
-    return exported.map(dxl -> repairExportedDxl(db, t, n, dxl));
+    return switch (t) {
+      case "form",
+          "page",
+          "outline",
+          "frameset",
+          "view",
+          "folder",
+          "subform",
+          "sharedfield",
+          "sharedcolumn",
+          "agent",
+          "scriptlibrary",
+          "image",
+          "navigator" ->
+          exportHideSibling(db, exporter, t, n, hintDxl);
+      case "sharedactions" ->
+          exportDoc(exporter, SharedActionsNotes.find(db, n).map(DesignElement::getDocument));
+      case "fileresource" ->
+          exportDoc(exporter, db.getDesign().getFileResource(n).map(DesignElement::getDocument));
+      case "stylesheet" ->
+          exportDoc(exporter, db.getDesign().getStyleSheet(n).map(DesignElement::getDocument));
+      case "theme" ->
+          exportDoc(exporter, db.getDesign().getTheme(n).map(DesignElement::getDocument));
+      case "xpage" ->
+          exportDoc(exporter, db.getDesign().getXPage(n).map(DesignElement::getDocument));
+      case "wiringproperties" ->
+          exportDoc(
+              exporter,
+              db.getDesign().getWiringPropertiesElement(n).map(DesignElement::getDocument));
+      case "compositeapplication" ->
+          exportDoc(
+              exporter, db.getDesign().getCompositeApplication(n).map(DesignElement::getDocument));
+      case "compositecomponent" ->
+          exportDoc(
+              exporter, db.getDesign().getCompositeComponent(n).map(DesignElement::getDocument));
+      case "customcontrol" ->
+          exportDoc(exporter, CustomControls.find(db, n).map(CustomControls.Entry::document));
+      case "webservice" ->
+          exportDoc(
+              exporter,
+              WebServices.find(db, WebServices.Kind.PROVIDER, n).map(WebServices.Entry::document));
+      case "webserviceconsumer" ->
+          exportDoc(
+              exporter,
+              WebServices.find(db, WebServices.Kind.CONSUMER, n).map(WebServices.Entry::document));
+      case "jar",
+          "applet",
+          "javasource",
+          "dataconnection",
+          "webcontent",
+          "xpagesresource",
+          "designnote" ->
+          exportDoc(exporter, BulkOnlyNotes.find(db, t, n).map(BulkOnlyNotes.Entry::document));
+      default -> Optional.empty();
+    };
   }
 
   static String repairExportedDxl(Database db, String type, String name, String dxl) {
@@ -234,7 +227,7 @@ final class DesignElementLookup {
     if ("image".equals(type)) {
       return ImageDxlFix.restoreExportedDxl(repaired, name);
     }
-    return repaired;
+    return JavaDesignCompile.restoreExportedDxl(db, type, name, repaired);
   }
 
   /**
@@ -499,7 +492,21 @@ final class DesignElementLookup {
     if (doc.isEmpty()) {
       return Optional.empty();
     }
-    return Optional.of(exporter.exportDocument(doc.get()));
+    com.hcl.domino.data.Document note = doc.get();
+    String dxl = exporter.exportDocument(note);
+    Database parent = null;
+    try {
+      parent = note.getParentDatabase();
+    } catch (Exception ignored) {
+      parent = null;
+    }
+    String root = DesignDxl.rootLocalName(dxl);
+    String type = root == null ? "" : root.toLowerCase(Locale.ROOT);
+    if ("imageresource".equals(type)) {
+      type = "image";
+    }
+    String repaired = repairExportedDxl(parent, type, DesignDxl.designName(dxl), dxl);
+    return Optional.of(SignatureDxlFix.restoreExportedDxl(note, repaired));
   }
 
   private static Optional<String> exportSingleton(Database db, String type, DxlExporter exporter)

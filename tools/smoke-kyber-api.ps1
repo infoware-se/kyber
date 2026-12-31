@@ -12,7 +12,7 @@
   - missing form → not found
   - every named CRUD collection: list, empty-body create or keep, 409, get, put, list contains name.
     Get, put, and the list element include noteId and unid. Kinded types return that kind.
-    An XPage fileName is newxpage.xsp. A custom control fileName is newcustomcontrol.xsp
+    An XPage fileName matches the create name. A custom control fileName matches the create name.
   - Hello World written into each created element and read back
   - LotusScript, formula, simple-action and Java agents are run
   - The LotusScript agent calls SmokeLibLs. The Java agent calls SmokeLibJava.text().
@@ -603,7 +603,10 @@ End Function
   }
   if (-not $code) { return $null }
   $dxl = [regex]::Replace($Dxl, "(?s)<code\b.*?</code>\s*", "")
-  $patched = [regex]::Replace($dxl, "<item\b", ($code + "<item"), 1)
+  # Static [regex]::Replace binds a trailing 1 as RegexOptions, so every <item> would
+  # get a copy of the library code. Java GET now returns two $FILE jar items.
+  $item = [regex]"<item\b"
+  $patched = $item.Replace($dxl, ($code + "<item"), 1)
   if ($patched -ne $dxl) { return $patched }
   $close = [regex]'(?s)</scriptlibrary>\s*$'
   if (-not $close.IsMatch($dxl)) { return $null }
@@ -1002,12 +1005,12 @@ function Invoke-NamedCrud([string]$Coll, [string]$Name, [string]$Kind = "") {
   Assert-Unid "GET $label" $got.unid
   if ($Kind -and [string]$got.kind -ne $Kind) { Fail "$label kind '$($got.kind)'" }
   if ($Coll -eq "xpages") {
-    if ($got.fileName -ne "newxpage.xsp") { Fail "XPage fileName '$($got.fileName)'" }
+    if ($got.fileName -ne $Name) { Fail "XPage fileName '$($got.fileName)'" }
     if ([string]::IsNullOrWhiteSpace([string]$got.dxl)) { Fail "XPage DXL missing" }
     Ok "XPage fileName=$($got.fileName)"
   }
   if ($Coll -eq "customcontrols") {
-    if ($got.fileName -ne "newcustomcontrol.xsp") { Fail "custom control fileName '$($got.fileName)'" }
+    if ($got.fileName -ne $Name) { Fail "custom control fileName '$($got.fileName)'" }
     Ok "custom control fileName=$($got.fileName)"
   }
   $putFile = Save-DxlFromGet "GET $label"
@@ -1035,10 +1038,10 @@ function Invoke-NamedCrud([string]$Coll, [string]$Name, [string]$Kind = "") {
     Fail "$label list unid '$($row[0].unid)' get '$($got.unid)'"
   }
   if ($Kind -and [string]$row[0].kind -ne $Kind) { Fail "$label list kind '$($row[0].kind)'" }
-  if ($Coll -eq "xpages" -and $row[0].fileName -ne "newxpage.xsp") {
+  if ($Coll -eq "xpages" -and $row[0].fileName -ne $Name) {
     Fail "XPage list fileName '$($row[0].fileName)'"
   }
-  if ($Coll -eq "customcontrols" -and $row[0].fileName -ne "newcustomcontrol.xsp") {
+  if ($Coll -eq "customcontrols" -and $row[0].fileName -ne $Name) {
     Fail "custom control list fileName '$($row[0].fileName)'"
   }
   Ok "listed $label"

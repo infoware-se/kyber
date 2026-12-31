@@ -12,7 +12,7 @@ Not an HCL product. Runs as a KEEP/DRAPI extension.
 
 Kyber is complete CRUD for the design elements in an NSF. The target database is the query param **`nsfPath`**.
 
-The body of a create, an update, and a round trip is Domino DXL. Send `text/xml`, or `application/json` with `dxl` set to that DXL. The design comment is the `comment` attribute in the DXL. A `$Comment` item is stored when the DXL has no comment attribute. A payload with neither leaves the comment already on the note. View DXL that omits colors gets a white background and a visible header row. An image write keeps `$MimeType` from the bytes or the file name, and GET keeps `imagename`. A column write keeps a value formula that matches the column `itemname`. The grammar is the DTD shipped with Designer, `xmlschemas/domino_*.dtd`. The stored design is the DXL.
+GET restores `wassignedby` when Domino DXL export omits the live note signature. The body of a create, an update, and a round trip is Domino DXL. Send `text/xml`, or `application/json` with `dxl` set to that DXL. The design comment is the `comment` attribute in the DXL. A `$Comment` item is stored when the DXL has no comment attribute. A payload with neither leaves the comment already on the note. View DXL that omits colors gets a white background and a visible header row. An image write keeps `$MimeType` from the bytes or the file name, and GET keeps `imagename`. A column write keeps a value formula that matches the column `itemname`. The grammar is the DTD shipped with Designer, `xmlschemas/domino_*.dtd`. The stored design is the DXL.
 
 `kyber.nsf` is the site template library. The property `kyber.defaultNsf` names it and defaults to `kyber.nsf`. Put the design elements you want to reuse in that database. An empty create copies a match by name, with optional `?template=` to pick which one and `?kind=` for an agent, a script library, or a Java source. Without `?template=`, Kyber uses the first match by case-insensitive name. A missing `?template=` is **400**. When the template database has no such element and `template` is omitted, Kyber uses the starter DXL in the JAR (`resources/defaults`). Kyber creates `kyber.nsf` on the first design write if the file is missing. The new file explains itself in About and Using and holds no templates until you add them. Those two documents, and the database icon, are not templates.
 
@@ -93,7 +93,7 @@ Cross-cutting routes in addition to per-type CRUD. A missing design note throws 
 | POST | `/rename?nsfPath=&type=&name=&newName=` | Rename a design element. 409 if the new name exists |
 | PATCH | `/patch?nsfPath=&type=&name=` | Safe patch of `comment` and/or `alias` (JSON body) |
 | GET\|PUT | `/content?nsfPath=&type=&name=` | Binary payload as `contentBase64` for `image`, `fileresource`, `jar`, `dbicon` |
-| POST | `/compile?nsfPath=` | Recompile All LotusScript, including LotusScript web service consumers and providers. Java web services with `%%source%%.jar` / `%%object%%.jar` stay uncompiled. A missing `Use` / `UseLSX` module is named on the error row. Provider `Use` lines are read from `$AssistAction` |
+| POST | `/compile?nsfPath=` | Recompile All LotusScript, including LotusScript web service consumers and providers. Java web services with `%%source%%.jar` / `%%object%%.jar` stay uncompiled. A missing `Use` / `UseLSX` module is named on the error row. Provider `Use` lines are read from `$AssistAction`. The response lists XPages and custom controls whose `$ClassData0` is still missing |
 | POST | `/database/inherit?nsfPath=&templateServer=` | Refresh design from the linked template (`Database.refreshDesign`). Domino/KEEP failures keep their own status — not coerced to 400 |
 | GET | `/templates?type=` | List starter template names for a type (`kind` / `nsfPath` optional) |
 | POST | `/defaults/preview?type=` | Preview the DXL an empty create would use |
@@ -429,7 +429,7 @@ A LotusScript class written as its own `<code event>` is stored in `declarations
 
 ### Agents
 
-Kinds: `lotusscript` (default), `formula`, `simpleaction`, `java`, `importedjava`. A LotusScript class written as its own `<code event>` is stored in `declarations`. When the incoming DXL lists user Functions and then user Subs, those Subs are stored first, matching Designer save.
+Kinds: `lotusscript` (default), `formula`, `simpleaction`, `java`, `importedjava`. A LotusScript class written as its own `<code event>` is stored in `declarations`. When the incoming DXL lists user Functions and then user Subs, those Subs are stored first, matching Designer save. A Java agent or Java script library write compiles the source and stores `%%object%%.jar`. GET returns those jars so a later PUT keeps the compiled classes. A PUT that changes the Java source recompiles even when the old jars are still in the DXL.
 
 | Method | Path |
 |--------|------|
@@ -530,7 +530,7 @@ The stored `.classpath` is JRE + plug-in containers only (not Designer's temp `L
 | Method | Path |
 |--------|------|
 | GET | `/api/kyber-v1/xpages?nsfPath=` |
-| POST | `/api/kyber-v1/xpages?nsfPath=` (`text/xml`; prefer Designer-exported DXL; optional `?name=`; empty body + `?name=` → starter; runs ensure; may return `xpagesProject`) |
+| POST | `/api/kyber-v1/xpages?nsfPath=` (`text/xml`; prefer Designer-exported DXL; optional `?name=`; empty body + `?name=` → starter with that `$FileNames`; runs ensure; may return `xpagesProject`. A write without `$ClassData0` compiles `xp:view` markup and the core/extended `xp:` controls and stores the classes) |
 | GET | `/api/kyber-v1/xpages/{name}?nsfPath=` |
 | PUT | `/api/kyber-v1/xpages/{name}?nsfPath=` (`text/xml`; **404** if missing) |
 | DELETE | `/api/kyber-v1/xpages/{name}?nsfPath=` |
