@@ -542,6 +542,12 @@ final class DesignLotusScriptCompile {
         errors.add(row);
         return;
       }
+      if ("databasescript".equals(type) && liveDatabaseScriptHasOptionPublic(db, doc)) {
+        row.put("message", DatabaseScriptDxlFix.OPTION_PUBLIC_MESSAGE);
+        removeRowsWithKey(errors, type, name);
+        errors.add(row);
+        return;
+      }
       compiled.add(row);
       done.add(key);
       removeRowsWithKey(errors, type, name);
@@ -571,6 +577,18 @@ final class DesignLotusScriptCompile {
    * returns only {@code LotusScript Error - Syntax Error. (error code: 0x2f13)}. Provider {@code
    * Use} lines are read from decoded {@code $AssistAction} {@code rawitemdata}.
    */
+  static boolean liveDatabaseScriptHasOptionPublic(Database db, Document doc) {
+    if (db == null || doc == null) {
+      return false;
+    }
+    try {
+      String dxl = DxlExportOptions.create(db).exportDocument(doc);
+      return DatabaseScriptDxlFix.hasOptionPublic(dxl);
+    } catch (Exception e) {
+      return false;
+    }
+  }
+
   static String missingUseMessage(Database db, Document doc) {
     if (db == null || doc == null) {
       return null;

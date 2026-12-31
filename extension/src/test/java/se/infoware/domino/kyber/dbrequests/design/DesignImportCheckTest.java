@@ -96,6 +96,31 @@ class DesignImportCheckTest {
   }
 
   @Test
+  void databaseScriptOptionPublicIsRejected() {
+    assertDoesNotThrow(() ->
+        DesignImportCheck.check(
+            new JsonObject()
+                .put("type", "databasescript")
+                .put(
+                    "dxl",
+                    "<databasescript xmlns='http://www.lotus.com/dxl'><code event='options'>"
+                        + "<lotusscript>Option Declare</lotusscript></code></databasescript>")));
+    KeepExceptionWrongDataRequest error =
+        assertThrows(
+            KeepExceptionWrongDataRequest.class,
+            () ->
+                DesignImportCheck.check(
+                    new JsonObject()
+                        .put("type", "databasescript")
+                        .put(
+                            "dxl",
+                            "<databasescript xmlns='http://www.lotus.com/dxl'><code"
+                                + " event='options'><lotusscript>Option Public\nOption Declare"
+                                + "</lotusscript></code></databasescript>")));
+    assertTrue(error.getMessage().contains("Option Public"));
+  }
+
+  @Test
   void launchSettingsDatabaseDxlIsAccepted() {
     assertDoesNotThrow(() ->
         DesignImportCheck.check(

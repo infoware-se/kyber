@@ -248,6 +248,9 @@ final class DesignCrud {
       NamedBody named = applyNameParam(dxl, fromDxl, nameParam, mode, kinds::withName);
       dxl = named.dxl();
       name = named.name();
+      if ("javasource".equals(t)) {
+        dxl = JavaSourceKinds.withName(dxl, name);
+      }
     }
 
     Database db = request.db();

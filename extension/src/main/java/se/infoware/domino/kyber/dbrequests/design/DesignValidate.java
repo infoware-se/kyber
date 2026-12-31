@@ -67,6 +67,9 @@ final class DesignValidate {
     if (lower.contains("dxl import") || lower.contains("importer")) {
       return "importer_error";
     }
+    if (lower.contains("option public")) {
+      return "option_public";
+    }
     return "rejected";
   }
 }

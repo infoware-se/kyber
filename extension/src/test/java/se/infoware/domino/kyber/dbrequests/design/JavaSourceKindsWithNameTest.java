@@ -1,5 +1,6 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -50,5 +51,45 @@ class JavaSourceKindsWithNameTest {
       dxl = new String(in.readAllBytes(), StandardCharsets.UTF_8);
     }
     assertTrue(JavaSourceKinds.CLASS.equals(JavaSourceKinds.detect(dxl)));
+  }
+
+  @Test
+  void alignToFileNameRewritesCopiedPublicType() throws Exception {
+    String dxl;
+    try (InputStream in = getClass().getResourceAsStream("/defaults/javasource.dxl")) {
+      dxl = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+    }
+    String named = JavaSourceKinds.withName(dxl, "IssueJavaClass.java");
+    String copied = named.replace("IssueJavaClass.java", "IssueCopyJava.java");
+    assertTrue(sourceOf(copied).contains("public class IssueJavaClass"));
+
+    String aligned = JavaSourceKinds.alignToFileName(copied);
+    String source = sourceOf(aligned);
+    assertTrue(aligned.contains(">IssueCopyJava.java<"));
+    assertTrue(source.contains("public class IssueCopyJava"));
+    assertFalse(source.contains("public class IssueJavaClass"));
+
+    String prepared = DxlImportFixes.prepareIncoming(null, "javasource", copied);
+    assertTrue(sourceOf(prepared).contains("public class IssueCopyJava"));
+
+    assertEquals("<form name='NoJava'/>", JavaSourceKinds.alignToFileName("<form name='NoJava'/>"));
+    String unnamed = "<note class='form'><item name='$TITLE'><text> </text></item></note>";
+    assertEquals(unnamed, JavaSourceKinds.alignToFileName(unnamed));
+    String readme =
+        "<note name='Readme.txt'><item name='$TITLE'><text>Readme.txt</text></item></note>";
+    assertEquals(readme, JavaSourceKinds.alignToFileName(readme));
+
+    String broken =
+        "<note name='Broken.java'><item name='$TITLE'><text>Broken.java</text></item>"
+            + "<item name='$FileData'><rawitemdata>A</rawitemdata></item></note>";
+    assertEquals(broken, DxlImportFixes.prepareIncoming(null, "javasource", broken));
+  }
+
+  private static String sourceOf(String dxl) {
+    Matcher m = RAW.matcher(dxl);
+    assertTrue(m.find(), "$FileData missing");
+    byte[] raw = Base64.getDecoder().decode(m.group(1).replaceAll("\\s+", ""));
+    assertTrue(raw.length > 42);
+    return new String(raw, 42, raw.length - 42, StandardCharsets.UTF_8);
   }
 }

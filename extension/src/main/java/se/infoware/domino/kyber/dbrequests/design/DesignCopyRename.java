@@ -38,7 +38,7 @@ final class DesignCopyRename {
         DesignElementLookup.exportDxl(sourceDb, t, from)
             .orElseThrow(() -> new KeepExceptionNotFound(t + " not found: " + from));
     String rootsHint = rootHints(t);
-    String renamed = DesignDxl.withName(DesignDxl.forNewNote(dxl), dest, rootsHint.split(","));
+    String renamed = renamedDxl(t, DesignDxl.forNewNote(dxl), dest, rootsHint);
     DesignCrud.conflictIfExists(targetDb, t, dest);
     DxlImporter importer = session.getDxlImporter();
     DesignElementImport.importOne(
@@ -83,7 +83,7 @@ final class DesignCopyRename {
             .orElseThrow(() -> new KeepExceptionNotFound(t + " not found: " + from));
     String beforeUnid = NoteIds.unidFromDxl(dxl);
     String rootsHint = rootHints(t);
-    String renamed = DesignDxl.withName(dxl, dest, rootsHint.split(","));
+    String renamed = renamedDxl(t, dxl, dest, rootsHint);
     DxlImporter importer = session.getDxlImporter();
     // REPLACE by UNID in DXL noteinfo keeps identity when Domino allows it.
     DesignElementImport.importOne(
@@ -102,6 +102,14 @@ final class DesignCopyRename {
             .put("dxl", after);
     DesignPayload.enrich(out, after);
     return out;
+  }
+
+  static String renamedDxl(String type, String dxl, String dest, String rootsHint)
+      throws KeepExceptionWrongDataRequest {
+    if ("javasource".equals(DesignBulkTypes.normalize(type))) {
+      return JavaSourceKinds.withName(dxl, dest);
+    }
+    return DesignDxl.withName(dxl, dest, rootsHint.split(","));
   }
 
   static String rootHints(String type) {

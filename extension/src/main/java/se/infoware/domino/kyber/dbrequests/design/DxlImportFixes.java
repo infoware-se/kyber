@@ -117,6 +117,8 @@ final class DxlImportFixes {
             "about",
             "using",
             "navigator"));
+    prepare.put("databasescript_option_public", Set.of("databasescript"));
+    prepare.put("javasource_type_name", Set.of("javasource"));
     PREPARE_INCOMING_FIXES = Map.copyOf(prepare);
 
     Map<String, Set<String>> batch = new LinkedHashMap<>();
@@ -155,12 +157,16 @@ final class DxlImportFixes {
       case "xspproperties", "xpagesresource", "fileresource", "webcontent" ->
           FilePayloadFix.prepareIncomingDxl(dxl);
       case "designnote" -> ResidualDesign.prepareIncomingDxl(dxl);
-      case "scriptlibrary",
-          "agent",
-          "databasescript",
-          "sharedfield",
-          "sharedactions",
-          "navigator" ->
+      case "javasource" -> {
+        try {
+          yield JavaSourceKinds.alignToFileName(dxl);
+        } catch (Exception e) {
+          yield dxl;
+        }
+      }
+      case "databasescript" ->
+          DatabaseScriptDxlFix.prepareIncomingDxl(ScriptLibraryDxlFix.prepareIncomingDxl(dxl));
+      case "scriptlibrary", "agent", "sharedfield", "sharedactions", "navigator" ->
           ScriptLibraryDxlFix.prepareIncomingDxl(dxl);
       default -> dxl;
     };
