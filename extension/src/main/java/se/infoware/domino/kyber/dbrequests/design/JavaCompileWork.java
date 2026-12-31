@@ -1,5 +1,6 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -33,7 +34,7 @@ final class JavaCompileWork {
 
   static Path tempDirectory(String prefix) throws IOException {
     Path dir = unique(prefix);
-    if (posix(dir)) {
+    if (dir.getFileSystem().supportedFileAttributeViews().contains("posix")) {
       Files.createDirectory(dir, ownerDir());
     } else {
       Files.createDirectory(dir);
@@ -43,7 +44,7 @@ final class JavaCompileWork {
 
   static Path tempFile(String prefix, String suffix) throws IOException {
     Path file = unique(prefix + suffix);
-    if (posix(file)) {
+    if (file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
       Files.createFile(file, ownerFile());
     } else {
       Files.createFile(file);
@@ -56,12 +57,12 @@ final class JavaCompileWork {
       throw new IOException("Compile path is missing");
     }
     if (Files.notExists(dir)) {
-      if (posix(dir)) {
+      if (dir.getFileSystem().supportedFileAttributeViews().contains("posix")) {
         Files.createDirectory(dir, ownerDir());
       } else {
         Files.createDirectory(dir);
       }
-    } else if (posix(dir)) {
+    } else if (dir.getFileSystem().supportedFileAttributeViews().contains("posix")) {
       Files.setPosixFilePermissions(dir, DIR_PERMS);
     }
     return dir;
@@ -80,7 +81,7 @@ final class JavaCompileWork {
   }
 
   static void writeSource(Path file, String source) throws IOException {
-    if (posix(file)) {
+    if (file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
       if (!Files.exists(file)) {
         Files.createFile(file, ownerFile());
       } else {
@@ -88,7 +89,23 @@ final class JavaCompileWork {
       }
     }
     Files.writeString(file, source, StandardCharsets.UTF_8);
-    if (posix(file)) {
+    if (file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+      Files.setPosixFilePermissions(file, FILE_PERMS);
+    }
+  }
+
+  static void writeBytes(Path file, byte[] bytes) throws IOException {
+    if (file == null || bytes == null) {
+      throw new IOException("Compile path is missing");
+    }
+    if (file.getFileSystem().supportedFileAttributeViews().contains("posix")
+        && !Files.exists(file)) {
+      Files.createFile(file, ownerFile());
+    }
+    try (FileOutputStream out = new FileOutputStream(file.toFile())) {
+      out.write(bytes);
+    }
+    if (file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
       Files.setPosixFilePermissions(file, FILE_PERMS);
     }
   }
@@ -137,10 +154,6 @@ final class JavaCompileWork {
   private static Path unique(String prefix) {
     String safe = prefix == null || prefix.isBlank() ? "kyber-" : prefix;
     return Path.of(System.getProperty("java.io.tmpdir"), safe + UUID.randomUUID());
-  }
-
-  private static boolean posix(Path path) {
-    return path.getFileSystem().supportedFileAttributeViews().contains("posix");
   }
 
   private static FileAttribute<Set<PosixFilePermission>> ownerDir() {

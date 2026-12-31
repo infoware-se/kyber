@@ -488,7 +488,7 @@ final class JavaDesignCompile {
     }
     Path temp = JavaCompileWork.tempFile("kyber-java-", ".jar");
     try {
-      Files.write(temp, bytes);
+      JavaCompileWork.writeBytes(temp, bytes);
       doc.attachFile(temp.toString(), fileName, Attachment.Compression.NONE);
     } finally {
       Files.deleteIfExists(temp);
