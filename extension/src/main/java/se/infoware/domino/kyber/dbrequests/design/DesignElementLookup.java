@@ -231,9 +231,9 @@ final class DesignElementLookup {
   }
 
   /**
-   * Resolve one frameset. {@code hide} {@code null} means the query omitted {@code hide=}: a unique
-   * title is enough, several hide siblings are a conflict. Incoming DXL UNID or {@code hide=} wins
-   * over the query when present.
+   * Resolve one frameset. {@code hide} {@code null} means the query omitted {@code client=} and
+   * {@code hide=}: a unique title is enough, several hide siblings are a conflict. Incoming DXL
+   * UNID or {@code hide=} wins over the query when present.
    */
   static Frameset requireFrameset(Database db, String name, String hide, String dxl)
       throws Exception {
@@ -364,7 +364,7 @@ final class DesignElementLookup {
               }
               if (HideSiblings.ambiguous(db, t, n)) {
                 throw KeepException.status(
-                    typeLabel(t) + " name is shared by hide variants; pass hide=: " + n,
+                    typeLabel(t) + " name is shared by hide variants; pass client=: " + n,
                     ErrorClassification.CONFLICT);
               }
               yield deleteHideFallback(db, t, n);

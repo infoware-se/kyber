@@ -14,7 +14,8 @@ import java.util.stream.Stream;
 
 /**
  * Same-title Notes/Web/Mobile hide siblings. {@code getForm(name)} and the other Domino name
- * lookups return one note; CRUD uses UNID, then title+{@code hide=}.
+ * lookups return one note; CRUD uses UNID, then title+{@code hide=}. Query {@code client=} selects
+ * the sibling; {@code hide=} remains an alias.
  */
 final class HideSiblings {
 
@@ -254,7 +255,7 @@ final class HideSiblings {
         && (dxl == null || NoteIds.unidFromDxl(dxl) == null)
         && ambiguous(db, t, n)) {
       throw KeepException.status(
-          DesignElementLookup.typeLabel(t) + " name is shared by hide variants; pass hide=: " + n,
+          DesignElementLookup.typeLabel(t) + " name is shared by hide variants; pass client=: " + n,
           ErrorClassification.CONFLICT);
     }
     throw new KeepExceptionNotFound(DesignElementLookup.typeLabel(t) + " not found: " + n);

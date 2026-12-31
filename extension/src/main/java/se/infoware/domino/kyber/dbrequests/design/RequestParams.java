@@ -31,15 +31,31 @@ final class RequestParams {
   }
 
   /**
-   * Optional frameset {@code hide=} query. {@code null} when the parameter is absent; empty string
-   * when the caller asks for the sibling with no client hide.
+   * Optional sibling selector. {@code client=} is the public name; {@code hide=} remains an alias.
+   * {@code null} when both are absent; empty string when the caller asks for the sibling with no
+   * client hide.
    */
-  static String optionalHide(JsonObject incoming) {
-    if (incoming == null || !incoming.containsKey("hide")) {
+  static String optionalHide(JsonObject incoming) throws KeepExceptionWrongDataRequest {
+    if (incoming == null) {
       return null;
     }
-    String hide = incoming.getString("hide");
-    return hide == null ? "" : hide;
+    boolean hasClient = incoming.containsKey("client");
+    boolean hasHide = incoming.containsKey("hide");
+    if (!hasClient && !hasHide) {
+      return null;
+    }
+    String client = hasClient ? emptyIfNull(incoming.getString("client")) : null;
+    String hide = hasHide ? emptyIfNull(incoming.getString("hide")) : null;
+    if (hasClient
+        && hasHide
+        && !HideClient.normalizeHide(client).equals(HideClient.normalizeHide(hide))) {
+      throw new KeepExceptionWrongDataRequest("client and hide select different siblings");
+    }
+    return hasClient ? client : hide;
+  }
+
+  private static String emptyIfNull(String value) {
+    return value == null ? "" : value;
   }
 
   /** API type from path {@code /named/{type}} (form, subform, …). */
