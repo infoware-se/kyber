@@ -68,6 +68,7 @@ final class DxlImportFixes {
     prepare.put("wiringproperties_empty_starter", Set.of("wiringproperties"));
     prepare.put(
         "file_payload_cd", Set.of("xspproperties", "xpagesresource", "fileresource", "webcontent"));
+    prepare.put("residual_note_import", Set.of("designnote"));
     prepare.put(
         "scriptlibrary_class_declarations",
         Set.of(
@@ -153,6 +154,7 @@ final class DxlImportFixes {
       case "wiringproperties" -> WiringStarter.prepareIncoming(dxl);
       case "xspproperties", "xpagesresource", "fileresource", "webcontent" ->
           FilePayloadFix.prepareIncomingDxl(dxl);
+      case "designnote" -> ResidualDesign.prepareIncomingDxl(dxl);
       case "scriptlibrary",
           "agent",
           "databasescript",

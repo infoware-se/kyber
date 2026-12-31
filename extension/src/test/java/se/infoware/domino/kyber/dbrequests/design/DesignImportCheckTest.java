@@ -83,6 +83,19 @@ class DesignImportCheckTest {
   }
 
   @Test
+  void unnamedResidualDesignNoteUsesTheExportName() {
+    assertDoesNotThrow(() ->
+        DesignImportCheck.check(
+            new JsonObject()
+                .put("type", "designnote")
+                .put("name", "unid:ABC")
+                .put(
+                    "dxl",
+                    "<note class='form' xmlns='http://www.lotus.com/dxl'><item"
+                        + " name='$FormulaClass'><text>20108</text></item></note>")));
+  }
+
+  @Test
   void launchSettingsDatabaseDxlIsAccepted() {
     assertDoesNotThrow(() ->
         DesignImportCheck.check(

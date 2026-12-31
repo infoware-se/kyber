@@ -116,7 +116,9 @@ final class DesignCrud {
       String fromDxl =
           "sharedactions".equals(t)
               ? DesignDxl.requireSharedActionsName(dxl)
-              : DesignDxl.requireDesignName(dxl, dxlRoots);
+              : "designnote".equals(t)
+                  ? DesignDxl.designNameOrPreferred(dxl, nameParam, dxlRoots)
+                  : DesignDxl.requireDesignName(dxl, dxlRoots);
       NamedBody named =
           applyNameParam(
               dxl,
@@ -158,7 +160,7 @@ final class DesignCrud {
 
     DxlImporter importer = request.session().getDxlImporter();
     JsonObject imported =
-        DesignElementImport.importOne(importer, db, t, dxl, request.session(), importMode);
+        DesignElementImport.importOne(importer, db, t, dxl, request.session(), importMode, name);
     String exported = DesignElementLookup.exportDxl(db, t, name, dxl).orElse(dxl);
 
     JsonObject out =
@@ -267,7 +269,7 @@ final class DesignCrud {
 
     DxlImporter importer = request.session().getDxlImporter();
     JsonObject imported =
-        DesignElementImport.importOne(importer, db, t, dxl, request.session(), importMode);
+        DesignElementImport.importOne(importer, db, t, dxl, request.session(), importMode, name);
     String exported = DesignElementLookup.exportDxl(db, t, name, dxl).orElse(dxl);
 
     JsonObject out =

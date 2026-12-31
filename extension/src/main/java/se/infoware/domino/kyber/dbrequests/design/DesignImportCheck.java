@@ -92,8 +92,24 @@ final class DesignImportCheck {
           "xpagesresource",
           "designnote" -> {
         String name =
-            DesignDxl.requireDesignName(
-                dxl, "note", "fileresource", "navigator", "webservice", "agent", "appletresource");
+            "designnote".equals(type)
+                ? DesignDxl.designNameOrPreferred(
+                    dxl,
+                    element.getString("name"),
+                    "note",
+                    "fileresource",
+                    "navigator",
+                    "webservice",
+                    "agent",
+                    "appletresource")
+                : DesignDxl.requireDesignName(
+                    dxl,
+                    "note",
+                    "fileresource",
+                    "navigator",
+                    "webservice",
+                    "agent",
+                    "appletresource");
         if ("webcontent".equals(type)) {
           WebContent.requireOutsideWebInf(name);
         }

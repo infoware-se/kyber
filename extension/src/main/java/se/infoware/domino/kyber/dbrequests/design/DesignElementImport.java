@@ -645,12 +645,31 @@ final class DesignElementImport {
           "xpagesresource",
           "designnote" -> {
         String requested =
-            DesignDxl.requireDesignName(
-                dxl, "note", "fileresource", "navigator", "webservice", "agent", "appletresource");
+            "designnote".equals(t)
+                ? DesignDxl.designNameOrPreferred(
+                    dxl,
+                    preferredName,
+                    "note",
+                    "fileresource",
+                    "navigator",
+                    "webservice",
+                    "agent",
+                    "appletresource")
+                : DesignDxl.requireDesignName(
+                    dxl,
+                    "note",
+                    "fileresource",
+                    "navigator",
+                    "webservice",
+                    "agent",
+                    "appletresource");
         if ("webcontent".equals(t)) {
           WebContent.requireOutsideWebInf(requested);
         }
-        if ("webcontent".equals(t) || "xspproperties".equals(t) || "xpagesresource".equals(t)) {
+        if ("webcontent".equals(t)
+            || "xspproperties".equals(t)
+            || "xpagesresource".equals(t)
+            || "designnote".equals(t)) {
           dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         }
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
