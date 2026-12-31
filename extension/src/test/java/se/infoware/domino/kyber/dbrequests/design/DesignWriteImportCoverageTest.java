@@ -10,6 +10,7 @@ import com.hcl.domino.data.Attachment;
 import com.hcl.domino.data.Database;
 import com.hcl.domino.data.Document;
 import com.hcl.domino.data.IDTable;
+import com.hcl.domino.design.DatabaseScriptLibrary;
 import com.hcl.domino.design.DbDesign;
 import com.hcl.domino.design.DesignAgent;
 import com.hcl.domino.design.DesignElement;
@@ -416,6 +417,72 @@ class DesignWriteImportCoverageTest {
                 args -> fake(DbDesign.class, Map.of("getForms", a -> Stream.of(form)))));
     JsonObject compiled = DesignLotusScriptCompile.compileAll(db);
     assertEquals(1, compiled.getInteger("compiledCount"));
+  }
+
+  @Test
+  void compileAllFailsADatabaseScriptThatStillHasOptionPublic() {
+    Document doc = document(Map.of("compileLotusScript", args -> null, "isSigned", args -> true));
+    DatabaseScriptLibrary script =
+        fake(
+            DatabaseScriptLibrary.class,
+            Map.of("getDocument", args -> doc, "sign", args -> true, "save", args -> null));
+    String publicDxl =
+        "<databasescript><code event='options'><lotusscript>Option Public\n"
+            + "Option Declare</lotusscript></code></databasescript>";
+    DxlExporter exporter = fake(DxlExporter.class, Map.of("exportDocument", args -> publicDxl));
+    DominoClient client = fake(DominoClient.class, Map.of("createDxlExporter", args -> exporter));
+    Database db =
+        fake(
+            Database.class,
+            Map.of(
+                "getParentDominoClient",
+                args -> client,
+                "getAllNoteIds",
+                args ->
+                    fake(
+                        IDTable.class,
+                        Map.of(
+                            "isEmpty",
+                            a -> true,
+                            "iterator",
+                            a -> new ArrayList<Integer>().iterator())),
+                "getDesign",
+                args ->
+                    fake(
+                        DbDesign.class,
+                        Map.of("getDatabaseScriptLibrary", a -> Optional.of(script)))));
+    JsonObject compiled = DesignLotusScriptCompile.compileAll(db);
+    assertEquals(1, compiled.getInteger("errorCount"));
+    assertTrue(
+        compiled
+            .getJsonArray("errors")
+            .getJsonObject(0)
+            .getString("message")
+            .contains("Option Public"));
+    assertTrue(DesignLotusScriptCompile.liveDatabaseScriptHasOptionPublic(db, doc));
+    assertFalse(DesignLotusScriptCompile.liveDatabaseScriptHasOptionPublic(null, doc));
+    assertFalse(DesignLotusScriptCompile.liveDatabaseScriptHasOptionPublic(db, null));
+    Database boom =
+        fake(
+            Database.class,
+            Map.of(
+                "getParentDominoClient",
+                args -> {
+                  throw new IllegalStateException("export unavailable");
+                }));
+    assertFalse(DesignLotusScriptCompile.liveDatabaseScriptHasOptionPublic(boom, doc));
+  }
+
+  @Test
+  void dryRunImportAlignsJavaSourceToTheFileName() throws Exception {
+    String dxl;
+    try (var in = getClass().getResourceAsStream("/defaults/javasource.dxl")) {
+      dxl = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+    }
+    String named = JavaSourceKinds.withName(dxl, "IssueJavaClass.java");
+    String copied = named.replace("IssueJavaClass.java", "IssueCopyJava.java");
+    DesignElementImport.dryRunImport(
+        importer(), fake(Database.class, Map.of()), "javasource", copied, null);
   }
 
   @Test

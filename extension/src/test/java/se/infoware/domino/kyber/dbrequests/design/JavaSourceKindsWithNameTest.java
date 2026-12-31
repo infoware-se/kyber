@@ -1,5 +1,6 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -70,6 +71,18 @@ class JavaSourceKindsWithNameTest {
 
     String prepared = DxlImportFixes.prepareIncoming(null, "javasource", copied);
     assertTrue(sourceOf(prepared).contains("public class IssueCopyJava"));
+
+    assertEquals("<form name='NoJava'/>", JavaSourceKinds.alignToFileName("<form name='NoJava'/>"));
+    String unnamed = "<note class='form'><item name='$TITLE'><text> </text></item></note>";
+    assertEquals(unnamed, JavaSourceKinds.alignToFileName(unnamed));
+    String readme =
+        "<note name='Readme.txt'><item name='$TITLE'><text>Readme.txt</text></item></note>";
+    assertEquals(readme, JavaSourceKinds.alignToFileName(readme));
+
+    String broken =
+        "<note name='Broken.java'><item name='$TITLE'><text>Broken.java</text></item>"
+            + "<item name='$FileData'><rawitemdata>A</rawitemdata></item></note>";
+    assertEquals(broken, DxlImportFixes.prepareIncoming(null, "javasource", broken));
   }
 
   private static String sourceOf(String dxl) {

@@ -43,13 +43,17 @@ class DesignCopyRenameTest {
     assertTrue(copied.contains("IssueCopyJava.java"));
     Pattern raw =
         Pattern.compile(
-            "<rawitemdata[^>]*>\\s*([A-Za-z0-9+/=\\s]+)\\s*</rawitemdata>",
-            Pattern.CASE_INSENSITIVE);
+            "<rawitemdata[^>]*+>\\s*+([A-Za-z0-9+/=]++(?:\\s++[A-Za-z0-9+/=]++)*+)\\s*+</rawitemdata>",
+            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
     Matcher m = raw.matcher(copied);
     assertTrue(m.find());
     byte[] bytes = Base64.getDecoder().decode(m.group(1).replaceAll("\\s+", ""));
     String java = new String(bytes, 42, bytes.length - 42, StandardCharsets.UTF_8);
     assertTrue(java.contains("public class IssueCopyJava"));
     assertFalse(java.contains("public class IssueJavaClass"));
+
+    String form =
+        DesignCopyRename.renamedDxl("form", "<form name='SmokeForm'/>", "SmokeFormCopy", "form");
+    assertTrue(form.contains("SmokeFormCopy"));
   }
 }

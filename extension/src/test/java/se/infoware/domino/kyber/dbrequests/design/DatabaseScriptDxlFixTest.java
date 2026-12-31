@@ -67,5 +67,43 @@ class DatabaseScriptDxlFixTest {
     assertEquals("  ", DatabaseScriptDxlFix.prepareIncomingDxl("  "));
     assertFalse(DatabaseScriptDxlFix.hasOptionPublic(null));
     assertFalse(DatabaseScriptDxlFix.hasOptionPublic("<databasescript/>"));
+    assertFalse(DatabaseScriptDxlFix.hasOptionPublic(""));
+  }
+
+  @Test
+  void coversCrLfTabsCommentsAndUnclosedTags() {
+    String crlf =
+        "<databasescript><code event='options'><lotusscript>\r\n"
+            + "Option\tPublic\r\n"
+            + "Option Declare\r"
+            + "Option Public'keep going\r\n"
+            + "</lotusscript></code></databasescript>";
+    assertTrue(DatabaseScriptDxlFix.hasOptionPublic(crlf));
+    String stripped = DatabaseScriptDxlFix.prepareIncomingDxl(crlf);
+    assertFalse(DatabaseScriptDxlFix.hasOptionPublic(stripped));
+    assertTrue(stripped.contains("Option Declare"));
+
+    String endsWithPublic =
+        "<databasescript><lotusscript>Option Declare\nOption Public</lotusscript></databasescript>";
+    assertTrue(DatabaseScriptDxlFix.hasOptionPublic(endsWithPublic));
+    assertFalse(
+        DatabaseScriptDxlFix.hasOptionPublic(
+            DatabaseScriptDxlFix.prepareIncomingDxl(endsWithPublic)));
+
+    String rem =
+        "<databasescript><lotusscript>%REM\nnote\n%ENDREM\nOption Public\n"
+            + "</lotusscript></databasescript>";
+    assertTrue(DatabaseScriptDxlFix.hasOptionPublic(rem));
+
+    String notPublic =
+        "<databasescript><lotusscript>Option\nOption P\nOptionPublic\nOption Declare\n"
+            + "</lotusscript><lotusscript></lotusscript></databasescript>";
+    assertFalse(DatabaseScriptDxlFix.hasOptionPublic(notPublic));
+
+    String unclosedOpen = "<databasescript><lotusscript";
+    assertEquals(unclosedOpen, DatabaseScriptDxlFix.prepareIncomingDxl(unclosedOpen));
+    String unclosedBody = "<databasescript><lotusscript>Option Public";
+    assertEquals(unclosedBody, DatabaseScriptDxlFix.prepareIncomingDxl(unclosedBody));
+    assertFalse(DatabaseScriptDxlFix.hasOptionPublic(unclosedBody));
   }
 }

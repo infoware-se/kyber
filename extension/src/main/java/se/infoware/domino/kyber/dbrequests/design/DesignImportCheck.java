@@ -53,7 +53,12 @@ final class DesignImportCheck {
       case "using" -> DesignDxl.requireRootOnly(dxl, "helpusingdocument");
       case "sharedactions" ->
           DesignDxl.requireSharedActionsSingleton(DesignDxl.requireSharedActionsName(dxl));
-      case "databasescript" -> DesignDxl.requireRootOnly(dxl, "databasescript");
+      case "databasescript" -> {
+        DesignDxl.requireRootOnly(dxl, "databasescript");
+        if (DatabaseScriptDxlFix.hasOptionPublic(dxl)) {
+          throw new KeepExceptionWrongDataRequest(DatabaseScriptDxlFix.OPTION_PUBLIC_MESSAGE);
+        }
+      }
       case "dbicon" -> requireDbIcon(dxl);
       case "launchsettings" ->
           DesignDxl.requireRootOnlyReturningLocalName(dxl, "database", "launchsettings");
