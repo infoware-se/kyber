@@ -12,7 +12,7 @@ Kyber runs as a JAR inside HCL Domino REST API (KEEP / DRAPI). It is an Infoware
 
 | | |
 |--|--|
-| **Version** | 0.26.45 |
+| **Version** | 0.26.46 |
 | **API** | `/api/kyber-v1` |
 | **JAR** | `infoware-kyber.jar` |
 | **Catalog** | OpenAPI version id `kyber` (the Admin UI card) |
@@ -273,6 +273,12 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 ## Improvements
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
+
+**Shipped in 0.26.46**
+
+1. `POST /copy` and full export accept a live style sheet whose DXL root is `stylesheetresource`. Full export also includes shared columns that typed GET already returns.
+2. POST of GET DXL under a new name creates a new design note and leaves the source UNID in place. `/designnotes` lists residual notes only, GET returns residual DXL, and full export keeps unnamed residual notes.
+3. Named POST and PUT of web content and XPages resources store FILEOBJECT/`$FileData` bytes that HTTP can read. `POST /database/fromTemplate` uses the create handle. Empty consumer create writes an absolute `https` Initialize endpoint.
 
 **Shipped in 0.26.45**
 
