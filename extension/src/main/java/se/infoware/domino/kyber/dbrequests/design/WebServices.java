@@ -90,7 +90,7 @@ final class WebServices {
     String previousType = firstNonBlank(itemTextDxl(out, "$WSPortClass"), "DefaultProvider");
     String previousService =
         firstNonBlank(itemTextDxl(out, "$WSEltName"), "DefaultProviderService");
-    String endpoint = consumerEndpoint(db, wanted, typeName);
+    String endpoint = callableConsumerEndpoint(db, wanted, typeName);
     out =
         rewriteConsumerSource(out, previousType, previousService, typeName, serviceName, endpoint);
     out = COMPILED_CONSUMER.matcher(out).replaceAll("");
@@ -163,6 +163,110 @@ final class WebServices {
       String endpoint) {
     return replaceNames(dxl, previousType, previousService, typeName, serviceName)
         .replace("http://localhost", endpoint == null ? "" : endpoint);
+  }
+
+  /**
+   * LotusScript {@code Initialize} needs an absolute URL. A relative path is kept only when this
+   * host name cannot be resolved.
+   */
+  static String callableConsumerEndpoint(Database db, String consumerName, String typeName) {
+    String path = consumerEndpoint(db, consumerName, typeName);
+    String host = httpHost(db);
+    if (host == null || host.isBlank()) {
+      return path;
+    }
+    return "https://" + host + path;
+  }
+
+  static String httpHost(Database db) {
+    String server = serverHostName(db);
+    return preferredHttpHost(
+        canonicalHost(server),
+        canonicalHost("127.0.0.1"),
+        localCanonicalHost(),
+        server,
+        localHostName());
+  }
+
+  /**
+   * Prefer a dotted DNS name. A Windows machine name such as {@code emb-mc16250} is not the HTTP
+   * host that serves {@code ?OpenWebService}.
+   */
+  static String preferredHttpHost(String... candidates) {
+    String fallback = null;
+    if (candidates == null) {
+      return null;
+    }
+    for (String candidate : candidates) {
+      String host = usableHost(candidate);
+      if (host == null) {
+        continue;
+      }
+      if (host.indexOf('.') >= 0) {
+        return host;
+      }
+      if (fallback == null) {
+        fallback = host;
+      }
+    }
+    return fallback;
+  }
+
+  private static String usableHost(String host) {
+    if (host == null) {
+      return null;
+    }
+    String trimmed = host.trim();
+    if (trimmed.isEmpty()
+        || "localhost".equalsIgnoreCase(trimmed)
+        || "localhost.localdomain".equalsIgnoreCase(trimmed)) {
+      return null;
+    }
+    return trimmed;
+  }
+
+  private static String canonicalHost(String name) {
+    if (name == null || name.isBlank()) {
+      return null;
+    }
+    try {
+      return java.net.InetAddress.getByName(name.trim()).getCanonicalHostName();
+    } catch (Exception ignored) {
+      return null;
+    }
+  }
+
+  private static String localCanonicalHost() {
+    try {
+      return java.net.InetAddress.getLocalHost().getCanonicalHostName();
+    } catch (Exception ignored) {
+      return null;
+    }
+  }
+
+  private static String localHostName() {
+    try {
+      return java.net.InetAddress.getLocalHost().getHostName();
+    } catch (Exception ignored) {
+      return null;
+    }
+  }
+
+  private static String serverHostName(Database db) {
+    if (db == null) {
+      return null;
+    }
+    try {
+      String server = db.getServer();
+      if (server == null || server.isBlank()) {
+        return null;
+      }
+      int slash = server.indexOf('/');
+      String host = slash < 0 ? server.trim() : server.substring(0, slash).trim();
+      return host.isEmpty() ? null : host;
+    } catch (RuntimeException ignored) {
+      return null;
+    }
   }
 
   /**

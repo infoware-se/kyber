@@ -13,4 +13,9 @@ class BulkOnlyNotesClassifyTest {
     assertEquals("webcontent", BulkOnlyNotes.classify("index.html", "", "w"));
     assertEquals("designnote", BulkOnlyNotes.classify("unid:ABC", "", ""));
   }
+
+  @Test
+  void typedOwnedUnidsWithoutADatabaseIsEmpty() {
+    assertEquals(0, BulkOnlyNotes.typedOwnedUnids(null).size());
+  }
 }

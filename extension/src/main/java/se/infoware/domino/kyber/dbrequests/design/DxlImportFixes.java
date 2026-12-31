@@ -67,6 +67,8 @@ final class DxlImportFixes {
     prepare.put("compositeapplication_empty_starter", Set.of("compositeapplication"));
     prepare.put("wiringproperties_empty_starter", Set.of("wiringproperties"));
     prepare.put(
+        "file_payload_cd", Set.of("xspproperties", "xpagesresource", "fileresource", "webcontent"));
+    prepare.put(
         "scriptlibrary_class_declarations",
         Set.of(
             "scriptlibrary",
@@ -149,6 +151,8 @@ final class DxlImportFixes {
       case "image" -> ImageDxlFix.prepareIncomingDxl(dxl);
       case "compositeapplication" -> CompositeApplicationStarter.prepareIncoming(db, dxl);
       case "wiringproperties" -> WiringStarter.prepareIncoming(dxl);
+      case "xspproperties", "xpagesresource", "fileresource", "webcontent" ->
+          FilePayloadFix.prepareIncomingDxl(dxl);
       case "scriptlibrary",
           "agent",
           "databasescript",
@@ -252,7 +256,7 @@ final class DxlImportFixes {
       case "fileresource" ->
           "Restore $FileData when DXL REPLACE leaves the file resource unchanged";
       case "webcontent" ->
-          "Restore $FileData when DXL REPLACE leaves the web content file unchanged";
+          "Rewrite FILEOBJECT bytes into $FileData and restore them when REPLACE drops the payload";
       default -> "";
     };
   }

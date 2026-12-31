@@ -60,6 +60,36 @@ final class FilePayloadFix {
     }
   }
 
+  /**
+   * Note-form file DXL stores {@code $FileData}. A {@code <filedata>} body is rewritten to that
+   * item so Domino keeps the bytes.
+   */
+  static String prepareIncomingDxl(String dxl) {
+    if (dxl == null || dxl.isBlank()) {
+      return dxl;
+    }
+    String payload = extractPayload(dxl);
+    if (payload == null || payload.isBlank()) {
+      return dxl;
+    }
+    String wrapped = CdFileData.wrapPayload(payload);
+    Matcher fileData = FILEDATA.matcher(dxl);
+    if (fileData.find()) {
+      String out = dxl.substring(0, fileData.start(3)) + wrapped + dxl.substring(fileData.end(3));
+      return withFileSize(out, wrapped);
+    }
+    Matcher fileObject = FILEOBJECT.matcher(dxl);
+    if (!fileObject.find()) {
+      return dxl;
+    }
+    String item =
+        "<item name='$FileData' sign='true'>\n<rawitemdata type='1'>\n"
+            + wrapped
+            + "\n</rawitemdata></item>";
+    String out = dxl.substring(0, fileObject.start()) + item + dxl.substring(fileObject.end());
+    return withFileSize(out, wrapped);
+  }
+
   static String extractPayload(String dxl) {
     if (dxl == null || dxl.isBlank()) {
       return null;
@@ -96,7 +126,7 @@ final class FilePayloadFix {
     }
     try {
       byte[] raw = Base64.getMimeDecoder().decode(payload.replaceAll("\\s+", ""));
-      return Math.max(0, raw.length - CdFileData.HEADER);
+      return CdFileData.bodyBytes(raw).length;
     } catch (IllegalArgumentException ignored) {
       return 0;
     }
@@ -111,9 +141,9 @@ final class FilePayloadFix {
       String live,
       String want)
       throws Exception {
-    String patched = replacePayload(live, want);
+    String patched = replacePayload(live, CdFileData.wrapPayload(want));
     if (patched.equals(live)) {
-      patched = incoming;
+      patched = prepareIncomingDxl(incoming);
     }
     String toImport = DesignUpsert.preserveIdentity(patched, live);
     DxlDesignPatch.importDesign(importer, toImport, db, DxlDesignPatch.Mode.REPLACE);
@@ -158,7 +188,13 @@ final class FilePayloadFix {
   }
 
   private static boolean samePayload(String left, String right) {
-    return compact(left).equals(compact(right));
+    try {
+      byte[] a = CdFileData.bodyBytes(CdFileData.decode(compact(left)));
+      byte[] b = CdFileData.bodyBytes(CdFileData.decode(compact(right)));
+      return java.util.Arrays.equals(a, b);
+    } catch (IllegalArgumentException ignored) {
+      return compact(left).equals(compact(right));
+    }
   }
 
   private static String compact(String value) {

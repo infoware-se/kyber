@@ -89,6 +89,15 @@ class DesignDxlTest {
             "designnote", "unid:ABC", "<note name='Extra'></note>");
     assertEquals("designnote", note.getString("type"));
     assertEquals("unid:ABC", note.getString("name"));
+    var unnamed =
+        DesignElementExport.residualRoundTrip(
+            "designnote",
+            "unid:ABC",
+            "<note xmlns='http://www.lotus.com/dxl'><item"
+                + " name='$FormulaClass'><text>20108</text></item></note>");
+    assertEquals("designnote", unnamed.getString("type"));
+    assertEquals("unid:ABC", unnamed.getString("name"));
+    assertEquals("", ResidualDesign.fallbackNoteDxl(null));
     var icon =
         DesignElementExport.residualRoundTrip(
             "image", "$DBIcon", "<imageresource name='$DBIcon'><png>aa</png></imageresource>");

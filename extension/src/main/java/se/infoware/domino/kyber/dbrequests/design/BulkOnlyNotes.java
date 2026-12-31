@@ -57,9 +57,10 @@ final class BulkOnlyNotes {
         alreadyExportedUnids == null ? new HashSet<>() : new HashSet<>(alreadyExportedUnids);
     List<Entry> out = new ArrayList<>();
 
+    Set<String> typed = typedOwnedUnids(db);
     for (Document doc : designDocuments(db, skipped)) {
       String unid = unidOf(doc);
-      if (unid != null && seen.contains(unid)) {
+      if (unid != null && (seen.contains(unid) || typed.contains(unid))) {
         continue;
       }
       if (isHandledElsewhere(doc) || isDataDocument(doc) || isReplicationFormula(doc)) {
@@ -109,19 +110,23 @@ final class BulkOnlyNotes {
     // Do not call list() — that classifies every design note and historically ran
     // Document.allItems() for replication-formula detection (HideVariant 408 on teamrm145).
     Optional<Entry> anyName = Optional.empty();
+    Set<String> typed = typedOwnedUnids(db);
     for (Document doc : designDocuments(db, null)) {
       if (isDataDocument(doc) || isReplicationFormula(doc)) {
         continue;
       }
       String title = titleOf(doc);
+      String unid = unidOf(doc);
       if (title == null || title.isBlank()) {
-        String unid = unidOf(doc);
         if (unid == null) {
           continue;
         }
         title = "unid:" + unid;
       }
       if (!title.equalsIgnoreCase(wanted)) {
+        continue;
+      }
+      if (unid != null && typed.contains(unid)) {
         continue;
       }
       if (isHandledElsewhere(doc)) {
@@ -239,6 +244,142 @@ final class BulkOnlyNotes {
       return doc.hasItem("$ReplFormula");
     } catch (Exception ignored) {
       return false;
+    }
+  }
+
+  /**
+   * UNIDs already owned by typed CRUD. Residual list/get must not treat a form, agent, or file
+   * resource as a {@code designnote} just because {@link #classify} falls through.
+   */
+  static Set<String> typedOwnedUnids(Database db) {
+    Set<String> owned = new HashSet<>();
+    if (db == null) {
+      return owned;
+    }
+    try {
+      var design = db.getDesign();
+      addNamedUnids(owned, named(design::getForms));
+      addNamedUnids(owned, named(design::getPages));
+      addNamedUnids(owned, named(design::getFramesets));
+      addNamedUnids(owned, named(design::getViews));
+      addNamedUnids(owned, named(design::getFolders));
+      addNamedUnids(owned, named(design::getSubforms));
+      addNamedUnids(owned, named(design::getAgents));
+      addNamedUnids(owned, named(design::getOutlines));
+      addNamedUnids(owned, named(design::getNavigators));
+      addNamedUnids(owned, named(design::getScriptLibraries));
+      addNamedUnids(owned, named(design::getSharedFields));
+      addNamedUnids(owned, named(design::getSharedColumns));
+      addNamedUnids(owned, named(design::getImageResources));
+      addNamedUnids(owned, named(design::getFileResources));
+      addNamedUnids(owned, named(design::getStyleSheets));
+      addNamedUnids(owned, named(design::getThemes));
+      addNamedUnids(owned, named(design::getXPages));
+      addNamedUnids(owned, named(design::getWiringPropertiesElements));
+      addNamedUnids(owned, named(design::getCompositeApplications));
+      addNamedUnids(owned, named(design::getCompositeComponents));
+      try {
+        design.getAboutDocument().ifPresent(el -> addUnid(owned, el.getDocument()));
+      } catch (RuntimeException ignored) {
+        // About may be missing.
+      }
+      try {
+        design.getUsingDocument().ifPresent(el -> addUnid(owned, el.getDocument()));
+      } catch (RuntimeException ignored) {
+        // Using may be missing.
+      }
+      try {
+        design.getDatabaseScriptLibrary().ifPresent(el -> addUnid(owned, el.getDocument()));
+      } catch (RuntimeException ignored) {
+        // Database script may be missing.
+      }
+      try {
+        var props = design.getDatabaseProperties();
+        if (props != null) {
+          addUnid(owned, props.getDocument());
+        }
+      } catch (RuntimeException ignored) {
+        // Database properties stay typed when present.
+      }
+      try {
+        design
+            .getImageResource(DesignElementLookup.DBICON_NAME)
+            .ifPresent(el -> addUnid(owned, el.getDocument()));
+      } catch (RuntimeException ignored) {
+        // $DBIcon stays typed when present.
+      }
+    } catch (RuntimeException ignored) {
+      // Residual listing still works when design collections cannot be opened.
+    }
+    try {
+      for (var el : SharedActionsNotes.list(db)) {
+        addUnid(owned, el.getDocument());
+      }
+    } catch (RuntimeException ignored) {
+      // Shared Actions may be absent.
+    }
+    try {
+      for (CustomControls.Entry entry : CustomControls.list(db)) {
+        addUnid(owned, entry.document());
+      }
+    } catch (RuntimeException ignored) {
+      // Custom controls are typed elsewhere.
+    }
+    try {
+      for (WebServices.Entry entry : WebServices.list(db, WebServices.Kind.PROVIDER)) {
+        addUnid(owned, entry.document());
+      }
+      for (WebServices.Entry entry : WebServices.list(db, WebServices.Kind.CONSUMER)) {
+        addUnid(owned, entry.document());
+      }
+    } catch (RuntimeException ignored) {
+      // Web services are typed elsewhere.
+    }
+    return owned;
+  }
+
+  private static java.util.stream.Stream<? extends DesignElement.NamedDesignElement> named(
+      java.util.function.Supplier<
+              ? extends java.util.stream.Stream<? extends DesignElement.NamedDesignElement>>
+          getter) {
+    try {
+      return getter.get();
+    } catch (RuntimeException ignored) {
+      return java.util.stream.Stream.empty();
+    }
+  }
+
+  private static void addNamedUnids(
+      Set<String> owned,
+      java.util.stream.Stream<? extends DesignElement.NamedDesignElement> stream) {
+    if (stream == null) {
+      return;
+    }
+    try {
+      var it = stream.iterator();
+      while (true) {
+        DesignElement.NamedDesignElement el;
+        try {
+          if (!it.hasNext()) {
+            break;
+          }
+          el = it.next();
+        } catch (RuntimeException failed) {
+          continue;
+        }
+        if (el != null) {
+          addUnid(owned, el.getDocument());
+        }
+      }
+    } catch (RuntimeException ignored) {
+      // Keep walking the other typed collections.
+    }
+  }
+
+  private static void addUnid(Set<String> owned, Document doc) {
+    String unid = unidOf(doc);
+    if (unid != null) {
+      owned.add(unid);
     }
   }
 

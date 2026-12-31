@@ -494,6 +494,9 @@ final class DesignElementLookup {
     }
     com.hcl.domino.data.Document note = doc.get();
     String dxl = exporter.exportDocument(note);
+    if (DesignDxl.rootLocalName(dxl) == null) {
+      dxl = ResidualDesign.fallbackNoteDxl(note);
+    }
     Database parent = null;
     try {
       parent = note.getParentDatabase();

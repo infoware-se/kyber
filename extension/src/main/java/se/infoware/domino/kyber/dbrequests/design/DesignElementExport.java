@@ -762,8 +762,11 @@ final class DesignElementExport {
       try {
         String dxl = exporter.exportDocument(entry.document());
         if (!hasExportableDxl(dxl)) {
-          // DXLExporter sometimes returns only an XML prolog for notes COM
-          // SelectAllDesignElements also omits — keep bulk identical to COM.
+          dxl = ResidualDesign.exportDxl(db, entry.document());
+        }
+        if (!hasExportableDxl(dxl)) {
+          // Residual notes that typed GET cannot serialize still belong in skipped[].
+          recordSkip(skipped, entry.type(), entry.name(), EMPTY_DXL_SKIP);
           continue;
         }
         if (!hasRoundTripBody(dxl)) {
@@ -772,6 +775,9 @@ final class DesignElementExport {
         }
         JsonObject roundTrip = residualRoundTrip(entry.type(), entry.name(), dxl);
         if (roundTrip == null) {
+          if ("designnote".equalsIgnoreCase(entry.type())) {
+            recordSkip(skipped, entry.type(), entry.name(), EMPTY_DXL_SKIP);
+          }
           continue;
         }
         trackUnid(exportedUnids, entry.document());
@@ -799,10 +805,18 @@ final class DesignElementExport {
    */
   static JsonObject residualRoundTrip(String classifiedType, String fallbackName, String dxl) {
     String root = DesignDxl.rootLocalName(dxl);
-    if (root == null || isDataDxlRoot(root) || DesignDxl.designName(dxl) == null) {
+    if (root == null || isDataDxlRoot(root)) {
       return null;
     }
     String type = classifiedType == null ? "" : classifiedType.trim().toLowerCase(Locale.ROOT);
+    String name = fallbackName == null ? "" : fallbackName.trim();
+    // Residual notes can export as an unnamed <note>. Keep them under the UNID key.
+    if (DesignDxl.designName(dxl) == null) {
+      if ("designnote".equals(type) && designNoteRoot(root) && !name.isEmpty()) {
+        return dbIconRoundTrip(type, name);
+      }
+      return null;
+    }
     if ("designnote".equals(type) && !designNoteRoot(root)) {
       String typed = apiTypeForRoot(root);
       String named = peekDesignName(dxl);
@@ -811,7 +825,6 @@ final class DesignElementExport {
       }
       return dbIconRoundTrip(typed, named);
     }
-    String name = fallbackName == null ? "" : fallbackName.trim();
     if (name.isEmpty()) {
       return null;
     }
@@ -876,6 +889,10 @@ final class DesignElementExport {
    */
   static final String HOLLOW_DXL_SKIP =
       "DXL exporter omitted payload (named shell only); source NSF unchanged";
+
+  /** Residual note whose DXLExporter output has no design root. */
+  static final String EMPTY_DXL_SKIP =
+      "DXL exporter returned no design payload; source NSF unchanged";
 
   /**
    * True when exported DXL carries a payload Domino can re-import. Applies a hollow check only to
@@ -945,7 +962,10 @@ final class DesignElementExport {
         || hasTag(lower, "scriptlibrary")
         || hasTag(lower, "sharedactions")
         || hasTag(lower, "sharedfield")
+        || hasTag(lower, "sharedcolumn")
         || hasTag(lower, "fileresource")
+        || hasTag(lower, "stylesheetresource")
+        || hasTag(lower, "theme")
         // Resources > Applets / Data Connections (bulk residual path)
         || hasTag(lower, "appletresource")
         || hasTag(lower, "dataconnection");

@@ -42,7 +42,98 @@ final class ResidualDesign {
 
   static String exportDxl(Database db, Document doc) throws Exception {
     DxlExporter exporter = DxlExportOptions.create(db);
-    return exporter.exportDocument(doc);
+    String dxl = exporter.exportDocument(doc);
+    if (DesignDxl.rootLocalName(dxl) != null) {
+      return dxl;
+    }
+    return fallbackNoteDxl(doc);
+  }
+
+  /**
+   * Domino DXLExporter can return whitespace for residual design notes that COM can still read.
+   * Rebuild a {@code <note>} from the live items so GET and bulk export have a payload.
+   */
+  static String fallbackNoteDxl(Document doc) {
+    if (doc == null) {
+      return "";
+    }
+    StringBuilder out = new StringBuilder();
+    out.append("<note xmlns='http://www.lotus.com/dxl'>");
+    String unid = null;
+    try {
+      unid = doc.getUNID();
+    } catch (RuntimeException ignored) {
+      unid = null;
+    }
+    if (unid != null && !unid.isBlank()) {
+      out.append("<noteinfo unid='").append(xml(unid)).append("'/>");
+    }
+    try {
+      doc.forEachItem((item, loop) -> {
+        if (item == null || item.getName() == null || item.getName().isBlank()) {
+          return;
+        }
+        out.append("<item name='").append(xml(item.getName())).append("'");
+        if (item.isSigned()) {
+          out.append(" sign='true'");
+        }
+        out.append('>');
+        appendItemValue(out, item);
+        out.append("</item>");
+      });
+    } catch (RuntimeException ignored) {
+      return out.append("</note>").toString();
+    }
+    out.append("</note>");
+    return out.toString();
+  }
+
+  private static void appendItemValue(StringBuilder out, com.hcl.domino.data.Item item) {
+    try {
+      var type = item.getType();
+      if (type == com.hcl.domino.data.ItemDataType.TYPE_TEXT
+          || type == com.hcl.domino.data.ItemDataType.TYPE_TEXT_LIST
+          || type == com.hcl.domino.data.ItemDataType.TYPE_RFC822_TEXT) {
+        out.append("<text>").append(xml(item.getAsText(','))).append("</text>");
+        return;
+      }
+      if (type == com.hcl.domino.data.ItemDataType.TYPE_NUMBER
+          || type == com.hcl.domino.data.ItemDataType.TYPE_NUMBER_RANGE) {
+        out.append("<number>").append(xml(item.getAsText(','))).append("</number>");
+        return;
+      }
+      if (type == com.hcl.domino.data.ItemDataType.TYPE_FORMULA) {
+        out.append("<formula>").append(xml(item.getAsText(','))).append("</formula>");
+        return;
+      }
+      byte[] raw = item.get(byte[].class, null);
+      if (raw != null && raw.length > 0) {
+        out.append("<rawitemdata type='")
+            .append(item.getTypeValue())
+            .append("'>")
+            .append(java.util.Base64.getEncoder().encodeToString(raw))
+            .append("</rawitemdata>");
+        return;
+      }
+      String text = item.getAsText(',');
+      if (text != null && !text.isBlank()) {
+        out.append("<text>").append(xml(text)).append("</text>");
+      }
+    } catch (RuntimeException ignored) {
+      // Keep the item element even when one value cannot be serialized.
+    }
+  }
+
+  private static String xml(String value) {
+    if (value == null) {
+      return "";
+    }
+    return value
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("'", "&apos;")
+        .replace("\"", "&quot;");
   }
 
   /**

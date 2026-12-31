@@ -650,6 +650,9 @@ final class DesignElementImport {
         if ("webcontent".equals(t)) {
           WebContent.requireOutsideWebInf(requested);
         }
+        if ("webcontent".equals(t) || "xspproperties".equals(t) || "xpagesresource".equals(t)) {
+          dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
+        }
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         final String bulkType = t;
         Optional<BulkOnlyNotes.Entry> found = BulkOnlyNotes.find(db, bulkType, requested);

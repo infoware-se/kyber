@@ -6,6 +6,7 @@ import com.hcl.domino.keep.dbrequests.DbRequestParameters;
 import com.hcl.domino.keep.dbrequests.KeepJnxSession;
 import com.hcl.domino.keep.exceptions.ErrorClassification;
 import com.hcl.domino.keep.exceptions.KeepException;
+import com.hcl.domino.keep.exceptions.KeepExceptionNotFound;
 import com.hcl.domino.keep.exceptions.KeepExceptionWrongDataRequest;
 import com.hcl.domino.keep.security.acl.MinimumAcl;
 import com.hcl.domino.security.AclLevel;
@@ -51,35 +52,79 @@ public class CreateDatabaseFromTemplate extends KyberRequest {
 
     DesignAccess.requireCreateDatabase(session);
     DominoClient client = session.getClient();
+    requireTemplate(session, template);
     String[] dest = ImportDesign.serverAndPath(target);
     String[] src = ImportDesign.serverAndPath(template);
-    Database created =
-        client.createDatabaseFromTemplate(src[0], src[1], dest[0], dest[1], encryption);
-    if (created == null) {
-      throw new KeepExceptionWrongDataRequest("createDatabaseFromTemplate returned null");
+    Database created = null;
+    try {
+      created = client.createDatabaseFromTemplate(src[0], src[1], dest[0], dest[1], encryption);
+      if (created == null) {
+        throw new KeepExceptionWrongDataRequest("createDatabaseFromTemplate returned null");
+      }
+      // Use the handle returned by create. Re-opening as the REST user fails when the template ACL
+      // leaves that user at No Access.
+      String title = blankToNull(request.incoming.getString("dbTitle"));
+      if (title != null) {
+        created.setTitle(title);
+      }
+      DesignAcl.ensureApplicationAcl(
+          created,
+          client.getEffectiveUserName(),
+          dest[0] == null || dest[0].isBlank() ? created.getServer() : dest[0]);
+      DesignCatalog.mark(created);
+      JsonObject out =
+          ReplicaIds.put(
+              new JsonObject()
+                  .put("success", true)
+                  .put("created", true)
+                  .put("nsfPath", target)
+                  .put("templateNsfPath", template),
+              created);
+      if (title != null) {
+        out.put("dbTitle", title);
+      }
+      request.emit(out);
+    } catch (Exception failed) {
+      discardCreated(client, dest, created);
+      if (failed instanceof KeepException keep) {
+        throw keep;
+      }
+      if (ImportDesign.isMissingDatabase(failed)) {
+        throw new KeepExceptionNotFound("Template not found: " + template);
+      }
+      throw failed;
     }
-    Database db = session.getDatabaseDomino(target);
-    String title = blankToNull(request.incoming.getString("dbTitle"));
-    if (title != null) {
-      db.setTitle(title);
+  }
+
+  private static void requireTemplate(KeepJnxSession session, String template)
+      throws KeepExceptionNotFound {
+    try {
+      if (!ImportDesign.databaseExists(session, template)) {
+        throw new KeepExceptionNotFound("Template not found: " + template);
+      }
+    } catch (KeepExceptionNotFound missing) {
+      throw missing;
+    } catch (Exception ignored) {
+      // The user may be unable to open the template even when the server can copy it.
     }
-    DesignAcl.ensureApplicationAcl(
-        db,
-        client.getEffectiveUserName(),
-        dest[0] == null || dest[0].isBlank() ? db.getServer() : dest[0]);
-    DesignCatalog.mark(db);
-    JsonObject out =
-        ReplicaIds.put(
-            new JsonObject()
-                .put("success", true)
-                .put("created", true)
-                .put("nsfPath", target)
-                .put("templateNsfPath", template),
-            db);
-    if (title != null) {
-      out.put("dbTitle", title);
+  }
+
+  private static void discardCreated(DominoClient client, String[] dest, Database created) {
+    if (created != null) {
+      try {
+        created.close();
+      } catch (Exception ignored) {
+        // Delete still runs against the file path.
+      }
     }
-    request.emit(out);
+    if (client == null || dest == null) {
+      return;
+    }
+    try {
+      client.deleteDatabase(dest[0], dest[1]);
+    } catch (Exception ignored) {
+      // Best-effort cleanup after a failed fromTemplate.
+    }
   }
 
   private static String firstNonBlank(String a, String b) {
