@@ -56,6 +56,22 @@ class DesignCommentTest {
   }
 
   @Test
+  void aCommentItemIsReadWhenTheAttributeIsMissing() {
+    String dxl = "<view name='All'><item name='$Comment'><text>Hello World</text></item></view>";
+    assertEquals("Hello World", DesignComment.commentItem(dxl));
+    assertEquals(
+        "Hello World",
+        DesignComment.commentItem(
+            "<note><item name='$Comment' sign='true'><text/></item>"
+                + "<item name='$Comment'><text>Hello World</text></item></note>"));
+    assertEquals("Hello World", DesignComment.importedComment(dxl));
+    assertEquals(
+        "From DXL",
+        DesignComment.importedComment(
+            "<view comment='From DXL'><item name='$Comment'><text>Ignored</text></item></view>"));
+  }
+
+  @Test
   void importedDxlCommentWinsOverAStalePrefix() {
     String dxl = "<databasescript comment='Hello World'></databasescript>";
     assertEquals("Hello World", DesignComment.commentAttribute(dxl));

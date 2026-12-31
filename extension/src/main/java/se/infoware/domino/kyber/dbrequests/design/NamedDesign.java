@@ -29,7 +29,9 @@ final class NamedDesign {
     if (HideSiblings.supports(type)) {
       var el =
           HideSiblings.require(db, type, name, RequestParams.optionalHide(request.incoming), null);
-      dxl = DxlExportOptions.create(db).exportDocument(el.getDocument());
+      dxl =
+          DesignElementLookup.repairExportedDxl(
+              db, type, name, DxlExportOptions.create(db).exportDocument(el.getDocument()));
     } else {
       dxl =
           DesignElementLookup.exportDxl(db, type, name)

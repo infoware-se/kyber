@@ -12,7 +12,7 @@ Not an HCL product. Runs as a KEEP/DRAPI extension.
 
 Kyber is complete CRUD for the design elements in an NSF. The target database is the query param **`nsfPath`**.
 
-The body of a create, an update, and a round trip is Domino DXL. Send `text/xml`, or `application/json` with `dxl` set to that DXL. The design comment is the `comment` attribute in the DXL. A payload without that attribute leaves the comment already on the note. The grammar is the DTD shipped with Designer, `xmlschemas/domino_*.dtd`. The stored design is the DXL.
+The body of a create, an update, and a round trip is Domino DXL. Send `text/xml`, or `application/json` with `dxl` set to that DXL. The design comment is the `comment` attribute in the DXL. A `$Comment` item is stored when the DXL has no comment attribute. A payload with neither leaves the comment already on the note. View DXL that omits colors gets a white background and a visible header row. An image write keeps `$MimeType` from the bytes or the file name, and GET keeps `imagename`. A column write keeps a value formula that matches the column `itemname`. The grammar is the DTD shipped with Designer, `xmlschemas/domino_*.dtd`. The stored design is the DXL.
 
 `kyber.nsf` is the site template library. The property `kyber.defaultNsf` names it and defaults to `kyber.nsf`. Put the design elements you want to reuse in that database. An empty create copies a match by name, with optional `?template=` to pick which one and `?kind=` for an agent, a script library, or a Java source. Without `?template=`, Kyber uses the first match by case-insensitive name. A missing `?template=` is **400**. When the template database has no such element and `template` is omitted, Kyber uses the starter DXL in the JAR (`resources/defaults`). Kyber creates `kyber.nsf` on the first design write if the file is missing. The new file explains itself in About and Using and holds no templates until you add them. Those two documents, and the database icon, are not templates.
 
@@ -473,7 +473,7 @@ A LotusScript class written as its own `<code event>` is stored in `declarations
 | Method | Path |
 |--------|------|
 | GET | `/api/kyber-v1/sharedactions?nsfPath=` |
-| POST | `/api/kyber-v1/sharedactions?nsfPath=` (`text/xml` sharedactions DXL; optional `?name=`) |
+| POST | `/api/kyber-v1/sharedactions?nsfPath=` (`text/xml` sharedactions DXL; optional `?name=`. Empty create requires `$ACTIONS`) |
 | GET | `/api/kyber-v1/sharedactions/{name}?nsfPath=` |
 | PUT | `/api/kyber-v1/sharedactions/{name}?nsfPath=` (`text/xml`; **404** if missing) |
 | DELETE | `/api/kyber-v1/sharedactions/{name}?nsfPath=` |

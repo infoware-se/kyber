@@ -191,7 +191,7 @@ final class DesignElementImport {
       }
       case "sharedactions" -> {
         dxl = DesignDxl.ensureSharedActionsDxl(dxl, preferredName);
-        DesignDxl.requireSharedActionsName(dxl);
+        DesignDxl.requireSharedActionsSingleton(DesignDxl.requireSharedActionsName(dxl));
         dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
       }
@@ -220,6 +220,10 @@ final class DesignElementImport {
             DesignDxl.requireDesignName(
                 dxl, "note", "fileresource", "navigator", "webservice", "agent", "appletresource");
         WebContent.requireOutsideWebInf(name);
+        DxlDesignPatch.importDesign(importer, dxl, db, mode);
+      }
+      case "image" -> {
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
       }
       default -> DxlDesignPatch.importDesign(importer, dxl, db, mode);
@@ -319,6 +323,7 @@ final class DesignElementImport {
       case "sharedactions" -> {
         dxl = DesignDxl.ensureSharedActionsDxl(dxl, preferredName);
         name = DesignDxl.requireSharedActionsName(dxl);
+        DesignDxl.requireSharedActionsSingleton(name);
         dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         final String sharedActionsName = name;
@@ -346,6 +351,7 @@ final class DesignElementImport {
       }
       case "image" -> {
         name = DesignDxl.requireRootName(dxl, "imageresource");
+        dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         if (DesignElementLookup.isDbIconName(name)) {
           DbIcon.allowDesignRefresh(db);
@@ -382,9 +388,8 @@ final class DesignElementImport {
           trace.accept(signNamed(lib, "ScriptLibrary", name, dxl, comments));
         } else if (dxl.toLowerCase(Locale.ROOT).contains("<javaproject")
             && !dxl.contains("%%object%%.jar")) {
-          // sign() stores an empty %%object%%.jar. Designer then reports compilation errors
-          // until the project is cleaned. A later import that includes the compiled jar is signed.
-          trace.accept(saveRawNote(lib, "ScriptLibrary", name, dxl, comments));
+          // Design-element sign() stores an empty %%object%%.jar. Sign the note document instead.
+          trace.accept(signRawNote(lib, "ScriptLibrary", name, dxl, comments));
         } else {
           // Design-element sign/save rewrites the library and drops JavaScript, SSJS and Java.
           trace.accept(signRawNote(lib, "ScriptLibrary", name, dxl, comments));
@@ -669,7 +674,7 @@ final class DesignElementImport {
     }
 
     // Domino DXL gaps corrected in one place — see docs/dxl-roundtrip-fixes.md
-    String afterWarn = DxlImportFixes.afterImport(db, t, name, dxl);
+    String afterWarn = DxlImportFixes.afterImport(importer, db, t, name, dxl);
     // Hide-variant staging notes are renamed kyberhide*; repair runs after clone REPLACE.
     boolean hideStaging = name != null && name.startsWith("kyberhide");
     if ("frameset".equals(t) && name != null && !hideStaging) {
@@ -803,17 +808,6 @@ final class DesignElementImport {
       }
       throw new KeepExceptionServer("XPages class cleanup failed: %s", message);
     }
-  }
-
-  /** Save without signing. Used when signing would replace a Java library with an empty jar. */
-  private static SignOutcome saveRawNote(
-      Optional<? extends DesignElement> opt,
-      String label,
-      String name,
-      String dxl,
-      CommentUpdate comments)
-      throws KeepExceptionServer {
-    return writeRawNote(opt, label, name, dxl, comments, false);
   }
 
   /** Sign the note itself. Design-element save drops non-LotusScript library source. */

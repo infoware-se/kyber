@@ -1,6 +1,7 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -17,6 +18,8 @@ class KindAdaptersTest {
     assertEquals(AgentKinds.IMPORTEDJAVA, AgentKinds.normalize("imported-java"));
     assertEquals("-importedjava", AgentKinds.embeddedSuffix("importedjava"));
     assertEquals("Default-JavaAgent", AgentKinds.defaultName("java"));
+    assertEquals("ProbeAgentJava", DesignNames.javaTypeName("ProbeAgentJava"));
+    assertEquals("My_Agent", DesignNames.javaTypeName("My Agent"));
 
     assertEquals(AgentKinds.IMPORTEDJAVA, AgentKinds.detect("<javaproject imported='true'>"));
     assertEquals(AgentKinds.IMPORTEDJAVA, AgentKinds.detect("<agent agenttype='java'/>"));
@@ -86,5 +89,47 @@ class KindAdaptersTest {
     String out = AgentKinds.withName(dxl, "RenamedAgent");
     assertTrue(out.contains("name=\"RenamedAgent\"") || out.contains("name='RenamedAgent'"));
     assertTrue(out.toLowerCase().contains("<!doctype agent"));
+  }
+
+  @Test
+  void agentAndLibraryWithNameRewriteStarterComments() throws Exception {
+    String agent =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of("src/main/resources/defaults/agent.dxl"));
+    String namedAgent = AgentKinds.withName(agent, "ProbeAgentLs");
+    assertTrue(namedAgent.contains("Agent ProbeAgentLs"));
+    assertFalse(namedAgent.contains("newagentlotusscript"));
+    String library =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of("src/main/resources/defaults/scriptlibrary.dxl"));
+    String namedLibrary = ScriptLibraryKinds.withName(library, "ProbeLibLs");
+    assertTrue(namedLibrary.contains("Library ProbeLibLs"));
+    assertFalse(namedLibrary.contains("newscriptlibrarylotusscript"));
+  }
+
+  @Test
+  void javaAgentAndLibraryFollowTheRequestedName() throws Exception {
+    String agent =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of("src/main/resources/defaults/agent-java.dxl"));
+    String namedAgent = AgentKinds.withName(agent, "ProbeAgentJava");
+    assertTrue(
+        namedAgent.contains("ProbeAgentJava.java")
+            || namedAgent.contains("name=\"ProbeAgentJava.java\""));
+    assertTrue(
+        namedAgent.contains("class ProbeAgentJava")
+            || namedAgent.contains("class=\"ProbeAgentJava"));
+    assertFalse(namedAgent.contains("JavaAgent.java"));
+    assertFalse(namedAgent.contains("Program Files"));
+    assertFalse(namedAgent.contains("agentContext"));
+    String library =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of("src/main/resources/defaults/scriptlibrary-java.dxl"));
+    String namedLibrary = ScriptLibraryKinds.withName(library, "ProbeLibJava");
+    assertTrue(
+        namedLibrary.contains("ProbeLibJava.java")
+            || namedLibrary.contains("name=\"ProbeLibJava.java\""));
+    assertTrue(namedLibrary.contains("class ProbeLibJava"));
+    assertFalse(namedLibrary.contains("DefaultJava"));
   }
 }

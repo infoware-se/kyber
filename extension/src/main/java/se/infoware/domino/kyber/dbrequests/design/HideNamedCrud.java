@@ -16,7 +16,9 @@ final class HideNamedCrud {
     Database db = request.db();
     DesignElement el =
         HideSiblings.require(db, type, name, RequestParams.optionalHide(request.incoming), null);
-    String dxl = DxlExportOptions.create(db).exportDocument(el.getDocument());
+    String dxl =
+        DesignElementLookup.repairExportedDxl(
+            db, type, name, DxlExportOptions.create(db).exportDocument(el.getDocument()));
     request.emit(DesignPayload.note(name, dxl));
   }
 

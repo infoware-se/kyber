@@ -123,6 +123,12 @@ class DxlImportFixesTest {
             + " readers='true'><text>[Admins]</text></item></view>";
     String v = DxlImportFixes.prepareIncoming(null, "view", view);
     assertFalse(v.contains("$Readers"));
+    assertTrue(v.contains("bgcolor='white'"));
+
+    String formRef = "<form name='X'><par def='1'><subformref name='ProbeSubform'/></par></form>";
+    String preparedFormRef = DxlImportFixes.prepareIncoming(null, "form", formRef);
+    assertTrue(preparedFormRef.contains("<subformref name='ProbeSubform'/>"));
+    assertFalse(preparedFormRef.contains("<par def='1'><subformref"));
 
     String library =
         "<scriptlibrary name='ProbeLib'><code event='declarations'><lotusscript>Dim Flag As"

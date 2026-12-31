@@ -1,6 +1,7 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
 import com.hcl.domino.data.Database;
+import com.hcl.domino.dxl.DxlImporter;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -44,6 +45,8 @@ final class DxlImportFixes {
     Map<String, Set<String>> fixes = new LinkedHashMap<>();
     fixes.put("frameset_columns_rows", Set.of("frameset"));
     fixes.put("frameset_client_hide", Set.of("frameset"));
+    fixes.put("image_mime_imagename", Set.of("image"));
+    fixes.put("sharedcolumn_value_formula", Set.of("sharedcolumn", "view", "folder"));
     REGISTERED_FIXES = Map.copyOf(fixes);
 
     Map<String, Set<String>> prepare = new LinkedHashMap<>();
@@ -52,8 +55,27 @@ final class DxlImportFixes {
     prepare.put("formula_dnt_begin", Set.of("form", "subform", "page"));
     prepare.put("picture_button_hidewhen", Set.of("form", "subform", "page"));
     prepare.put("view_readers", Set.of("view", "folder"));
+    prepare.put("view_readable_defaults", Set.of("view"));
+    prepare.put("subformref_in_par", Set.of("form", "subform", "page"));
+    prepare.put("image_mime_imagename", Set.of("image"));
     prepare.put(
         "scriptlibrary_class_declarations",
+        Set.of(
+            "scriptlibrary",
+            "agent",
+            "form",
+            "page",
+            "subform",
+            "view",
+            "folder",
+            "databasescript",
+            "sharedfield",
+            "sharedactions",
+            "about",
+            "using",
+            "navigator"));
+    prepare.put(
+        "scriptlibrary_options_layout",
         Set.of(
             "scriptlibrary",
             "agent",
@@ -111,8 +133,10 @@ final class DxlImportFixes {
           ScriptLibraryDxlFix.prepareIncomingDxl(ViewDxlFix.prepareIncomingDxl(db, dxl));
       case "form", "page", "subform" ->
           ScriptLibraryDxlFix.prepareIncomingDxl(
-              PictureDxlFix.prepareIncomingDxl(
-                  FormulaDxlFix.prepareIncomingDxl(TableDxlFix.prepareIncomingDxl(dxl))));
+              SubformRefDxlFix.prepareIncomingDxl(
+                  PictureDxlFix.prepareIncomingDxl(
+                      FormulaDxlFix.prepareIncomingDxl(TableDxlFix.prepareIncomingDxl(dxl)))));
+      case "image" -> ImageDxlFix.prepareIncomingDxl(dxl);
       case "scriptlibrary",
           "agent",
           "databasescript",
@@ -146,12 +170,20 @@ final class DxlImportFixes {
    * @return warning from the fix, or {@code null} when nothing failed
    */
   static String afterImport(Database db, String type, String name, String dxl) {
+    return afterImport(null, db, type, name, dxl);
+  }
+
+  static String afterImport(
+      DxlImporter importer, Database db, String type, String name, String dxl) {
     if (db == null || dxl == null || dxl.isBlank()) {
       return null;
     }
     String t = type == null ? "" : DesignBulkTypes.normalize(type);
     return switch (t) {
       case "frameset" -> FramesetDxlFix.applyAfterImport(db, name, dxl);
+      case "image" -> ImageDxlFix.applyAfterImport(importer, db, name, dxl);
+      case "sharedcolumn", "view", "folder" ->
+          SharedColumnDxlFix.applyAfterImport(db, t, name, dxl);
       default -> null;
     };
   }
@@ -188,6 +220,13 @@ final class DxlImportFixes {
       case "frameset" ->
           "Re-apply columns/rows from DXL onto FramesetLayout after Domino mis-builds $FrameSet;"
               + " restore $Flags client hide after the last REPLACE";
+      case "image" ->
+          "Stamp $MimeType from the image bytes and restore imagename after Domino drops both";
+      case "sharedcolumn" ->
+          "Restore a dropped shared-column value formula on the live column after import";
+      case "view" -> "Restore dropped view column value formulas on the live columns after import";
+      case "folder" ->
+          "Restore dropped folder column value formulas on the live columns after import";
       default -> "";
     };
   }

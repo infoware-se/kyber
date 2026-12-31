@@ -165,61 +165,76 @@ final class DesignElementLookup {
       return Optional.empty();
     }
     String n = name.trim();
-    return switch (t) {
-      case "form",
-          "page",
-          "outline",
-          "frameset",
-          "view",
-          "folder",
-          "subform",
-          "sharedfield",
-          "sharedcolumn",
-          "agent",
-          "scriptlibrary",
-          "image",
-          "navigator" ->
-          exportHideSibling(db, exporter, t, n, hintDxl);
-      case "sharedactions" ->
-          exportDoc(exporter, SharedActionsNotes.find(db, n).map(DesignElement::getDocument));
-      case "fileresource" ->
-          exportDoc(exporter, db.getDesign().getFileResource(n).map(DesignElement::getDocument));
-      case "stylesheet" ->
-          exportDoc(exporter, db.getDesign().getStyleSheet(n).map(DesignElement::getDocument));
-      case "theme" ->
-          exportDoc(exporter, db.getDesign().getTheme(n).map(DesignElement::getDocument));
-      case "xpage" ->
-          exportDoc(exporter, db.getDesign().getXPage(n).map(DesignElement::getDocument));
-      case "wiringproperties" ->
-          exportDoc(
-              exporter,
-              db.getDesign().getWiringPropertiesElement(n).map(DesignElement::getDocument));
-      case "compositeapplication" ->
-          exportDoc(
-              exporter, db.getDesign().getCompositeApplication(n).map(DesignElement::getDocument));
-      case "compositecomponent" ->
-          exportDoc(
-              exporter, db.getDesign().getCompositeComponent(n).map(DesignElement::getDocument));
-      case "customcontrol" ->
-          exportDoc(exporter, CustomControls.find(db, n).map(CustomControls.Entry::document));
-      case "webservice" ->
-          exportDoc(
-              exporter,
-              WebServices.find(db, WebServices.Kind.PROVIDER, n).map(WebServices.Entry::document));
-      case "webserviceconsumer" ->
-          exportDoc(
-              exporter,
-              WebServices.find(db, WebServices.Kind.CONSUMER, n).map(WebServices.Entry::document));
-      case "jar",
-          "applet",
-          "javasource",
-          "dataconnection",
-          "webcontent",
-          "xpagesresource",
-          "designnote" ->
-          exportDoc(exporter, BulkOnlyNotes.find(db, t, n).map(BulkOnlyNotes.Entry::document));
-      default -> Optional.empty();
-    };
+    Optional<String> exported =
+        switch (t) {
+          case "form",
+              "page",
+              "outline",
+              "frameset",
+              "view",
+              "folder",
+              "subform",
+              "sharedfield",
+              "sharedcolumn",
+              "agent",
+              "scriptlibrary",
+              "image",
+              "navigator" ->
+              exportHideSibling(db, exporter, t, n, hintDxl);
+          case "sharedactions" ->
+              exportDoc(exporter, SharedActionsNotes.find(db, n).map(DesignElement::getDocument));
+          case "fileresource" ->
+              exportDoc(
+                  exporter, db.getDesign().getFileResource(n).map(DesignElement::getDocument));
+          case "stylesheet" ->
+              exportDoc(exporter, db.getDesign().getStyleSheet(n).map(DesignElement::getDocument));
+          case "theme" ->
+              exportDoc(exporter, db.getDesign().getTheme(n).map(DesignElement::getDocument));
+          case "xpage" ->
+              exportDoc(exporter, db.getDesign().getXPage(n).map(DesignElement::getDocument));
+          case "wiringproperties" ->
+              exportDoc(
+                  exporter,
+                  db.getDesign().getWiringPropertiesElement(n).map(DesignElement::getDocument));
+          case "compositeapplication" ->
+              exportDoc(
+                  exporter,
+                  db.getDesign().getCompositeApplication(n).map(DesignElement::getDocument));
+          case "compositecomponent" ->
+              exportDoc(
+                  exporter,
+                  db.getDesign().getCompositeComponent(n).map(DesignElement::getDocument));
+          case "customcontrol" ->
+              exportDoc(exporter, CustomControls.find(db, n).map(CustomControls.Entry::document));
+          case "webservice" ->
+              exportDoc(
+                  exporter,
+                  WebServices.find(db, WebServices.Kind.PROVIDER, n)
+                      .map(WebServices.Entry::document));
+          case "webserviceconsumer" ->
+              exportDoc(
+                  exporter,
+                  WebServices.find(db, WebServices.Kind.CONSUMER, n)
+                      .map(WebServices.Entry::document));
+          case "jar",
+              "applet",
+              "javasource",
+              "dataconnection",
+              "webcontent",
+              "xpagesresource",
+              "designnote" ->
+              exportDoc(exporter, BulkOnlyNotes.find(db, t, n).map(BulkOnlyNotes.Entry::document));
+          default -> Optional.empty();
+        };
+    return exported.map(dxl -> repairExportedDxl(db, t, n, dxl));
+  }
+
+  static String repairExportedDxl(Database db, String type, String name, String dxl) {
+    String repaired = SharedColumnDxlFix.restoreExportedDxl(db, type, name, dxl);
+    if ("image".equals(type)) {
+      return ImageDxlFix.restoreExportedDxl(repaired, name);
+    }
+    return repaired;
   }
 
   /**

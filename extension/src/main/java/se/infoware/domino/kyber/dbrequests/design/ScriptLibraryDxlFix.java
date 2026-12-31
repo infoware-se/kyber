@@ -2,6 +2,7 @@ package se.infoware.domino.kyber.dbrequests.design;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -23,6 +24,12 @@ import java.util.regex.Pattern;
  * database script, shared fields, shared actions, About, Using, and navigators. Action-bar {@code
  * click} events stay on the action. Sub/Function reorder runs inside one action or among note-level
  * events, not across those scopes.
+ *
+ * <p>Designer keeps {@code Option}, {@code Use}, and {@code UseLSX} in {@code options}. A {@code
+ * Const}, {@code Dim}, {@code Type}, {@code Class}, or {@code Declare} left in {@code options} is
+ * marked to move into {@code declarations}. A {@code Sub}, {@code Function}, or {@code Property}
+ * left in {@code options} is marked to move into its own event. Those Designer warnings draw the
+ * yellow underlines on imported LotusScript even after {@code compileLotusScript} succeeds.
  */
 final class ScriptLibraryDxlFix {
 
@@ -39,6 +46,20 @@ final class ScriptLibraryDxlFix {
       Pattern.compile("(?i)^(?:(?:Public|Private)\\s+)?Sub\\s+[A-Za-z_]");
   private static final Pattern ROUTINE_FUNCTION =
       Pattern.compile("(?i)^(?:(?:Public|Private)\\s+)?Function\\s+[A-Za-z_]");
+  private static final Pattern ROUTINE_PROPERTY =
+      Pattern.compile("(?i)^(?:(?:Public|Private)\\s+)?Property\\s+(?:Get|Set|Let)\\s+[A-Za-z_]");
+  private static final Pattern ROUTINE_NAME =
+      Pattern.compile(
+          "(?i)^(?:(?:Public|Private)\\s+)?(?:Sub|Function|Property\\s+(?:Get|Set|Let))\\s+"
+              + "([A-Za-z_][A-Za-z0-9_]*)");
+  private static final Pattern END_SUB = Pattern.compile("(?i)^\\s*End\\s+Sub\\b");
+  private static final Pattern END_FUNCTION = Pattern.compile("(?i)^\\s*End\\s+Function\\b");
+  private static final Pattern END_PROPERTY = Pattern.compile("(?i)^\\s*End\\s+Property\\b");
+  private static final Pattern TYPE_START =
+      Pattern.compile("(?i)^\\s*(?:(?:Public|Private)\\s+)?Type\\s+[A-Za-z_]");
+  private static final Pattern END_TYPE = Pattern.compile("(?i)^\\s*End\\s+Type\\b");
+  private static final Pattern DECL_STMT =
+      Pattern.compile("(?i)^\\s*(?:(?:Public|Private)\\s+)?(?:Const|Dim|Declare)\\b");
   private static final Pattern REM_START = Pattern.compile("(?i)^\\s*%REM\\b");
   private static final Pattern REM_END = Pattern.compile("(?i)^\\s*%END\\s+REM\\b");
   private static final Pattern ROOT_OPEN =
@@ -91,7 +112,57 @@ final class ScriptLibraryDxlFix {
     if (!lower.contains("<lotusscript") || !lower.contains("<code")) {
       return dxl;
     }
-    return reorderFunctionsThenSubs(moveClassesIntoDeclarations(dxl));
+    return reorderFunctionsThenSubs(moveClassesIntoDeclarations(splitOptionsSections(dxl)));
+  }
+
+  /**
+   * Move Designer declaration statements out of {@code options} and give each method its own event.
+   * Already-split Designer notes stay unchanged.
+   */
+  private static String splitOptionsSections(String dxl) {
+    List<CodeBlock> blocks = parseCodeBlocks(dxl);
+    if (blocks.isEmpty()) {
+      return dxl;
+    }
+    List<int[]> ranges = actionRanges(dxl);
+    Map<Integer, String> declsByScope = new LinkedHashMap<>();
+    Map<Integer, List<ExtractedMethod>> methodsByScope = new LinkedHashMap<>();
+    Map<Integer, Set<String>> eventsByScope = eventsByScope(blocks, ranges);
+    boolean changed = false;
+    for (CodeBlock block : blocks) {
+      if (block.lotusScript == null || !"options".equalsIgnoreCase(block.event)) {
+        continue;
+      }
+      int scope = scopeOf(block.start, ranges);
+      OptionsSplit split =
+          splitOptions(block.lotusScript, eventsByScope.getOrDefault(scope, Set.of()));
+      if (!split.changed) {
+        continue;
+      }
+      changed = true;
+      block.lotusScript = split.options;
+      if (!split.declarations.isBlank()) {
+        declsByScope.merge(scope, split.declarations, ScriptLibraryDxlFix::joinDeclarations);
+      }
+      if (!split.methods.isEmpty()) {
+        methodsByScope.computeIfAbsent(scope, key -> new ArrayList<>()).addAll(split.methods);
+      }
+    }
+    if (!changed) {
+      return dxl;
+    }
+    String rewritten = rewriteBlocks(dxl, blocks);
+    List<Integer> declScopes = new ArrayList<>(declsByScope.keySet());
+    declScopes.sort((a, b) -> Integer.compare(b, a));
+    for (int scope : declScopes) {
+      rewritten = placeClasses(rewritten, scope, declsByScope.get(scope));
+    }
+    List<Integer> methodScopes = new ArrayList<>(methodsByScope.keySet());
+    methodScopes.sort((a, b) -> Integer.compare(b, a));
+    for (int scope : methodScopes) {
+      rewritten = insertMethods(rewritten, scope, methodsByScope.get(scope));
+    }
+    return rewritten;
   }
 
   private static String moveClassesIntoDeclarations(String dxl) {
@@ -261,6 +332,224 @@ final class ScriptLibraryDxlFix {
       return false;
     }
     return RESERVED_EVENTS.contains(event.toLowerCase(Locale.ROOT));
+  }
+
+  private static Map<Integer, Set<String>> eventsByScope(
+      List<CodeBlock> blocks, List<int[]> ranges) {
+    Map<Integer, Set<String>> events = new LinkedHashMap<>();
+    for (CodeBlock block : blocks) {
+      if (block.event == null || block.event.isBlank()) {
+        continue;
+      }
+      int scope = scopeOf(block.start, ranges);
+      events
+          .computeIfAbsent(scope, key -> new LinkedHashSet<>())
+          .add(block.event.toLowerCase(Locale.ROOT));
+    }
+    return events;
+  }
+
+  private static String rewriteBlocks(String dxl, List<CodeBlock> blocks) {
+    StringBuilder out = new StringBuilder(dxl.length() + 128);
+    int cursor = 0;
+    for (CodeBlock block : blocks) {
+      out.append(dxl, cursor, block.start);
+      if (block.lotusOpen != null && block.lotusScript != null) {
+        out.append(rewriteLotusScript(block, block.lotusScript));
+      } else {
+        out.append(dxl, block.start, block.end);
+      }
+      cursor = block.end;
+    }
+    out.append(dxl, cursor, dxl.length());
+    return out.toString();
+  }
+
+  private static OptionsSplit splitOptions(String source, Set<String> existingEvents) {
+    OptionsSplit split = new OptionsSplit();
+    if (source == null || source.isEmpty()) {
+      split.options = source == null ? "" : source;
+      return split;
+    }
+    String[] lines = splitKeepEnds(source);
+    boolean[] drop = new boolean[lines.length];
+    boolean[] inRem = remMask(lines);
+    int i = 0;
+    while (i < lines.length) {
+      if (inRem[i] || drop[i]) {
+        i++;
+        continue;
+      }
+      String stmt = statementText(lines[i]);
+      if (stmt == null) {
+        i++;
+        continue;
+      }
+      String trimmed = stmt.trim();
+      if (isClassStart(lines, i) || TYPE_START.matcher(trimmed).find()) {
+        int end =
+            isClassStart(lines, i)
+                ? findEndClass(lines, inRem, i)
+                : findEnd(lines, inRem, i, END_TYPE);
+        if (end < 0) {
+          i++;
+          continue;
+        }
+        int from = includeLeadingRem(lines, drop, i);
+        split.declarations = joinDeclarations(split.declarations, slice(lines, from, end));
+        markDrop(drop, from, end);
+        split.changed = true;
+        i = end + 1;
+        continue;
+      }
+      if (DECL_STMT.matcher(trimmed).find()) {
+        int end = continuedEnd(lines, i);
+        int from = includeLeadingRem(lines, drop, i);
+        split.declarations = joinDeclarations(split.declarations, slice(lines, from, end));
+        markDrop(drop, from, end);
+        split.changed = true;
+        i = end + 1;
+        continue;
+      }
+      Matcher method = ROUTINE_NAME.matcher(trimmed);
+      if (method.find() && isMethodStart(trimmed)) {
+        String name = method.group(1);
+        String event = methodEvent(name);
+        int end = findEnd(lines, inRem, i, methodEnd(trimmed));
+        if (end < 0) {
+          i++;
+          continue;
+        }
+        if (existingEvents.contains(event.toLowerCase(Locale.ROOT))) {
+          i = end + 1;
+          continue;
+        }
+        int from = includeLeadingRem(lines, drop, i);
+        ExtractedMethod extracted = new ExtractedMethod();
+        extracted.event = event;
+        extracted.body = slice(lines, from, end);
+        split.methods.add(extracted);
+        markDrop(drop, from, end);
+        split.changed = true;
+        i = end + 1;
+        continue;
+      }
+      i++;
+    }
+    StringBuilder options = new StringBuilder();
+    for (int n = 0; n < lines.length; n++) {
+      if (!drop[n]) {
+        options.append(lines[n]);
+      }
+    }
+    split.options = options.toString();
+    return split;
+  }
+
+  private static boolean isMethodStart(String trimmed) {
+    return ROUTINE_SUB.matcher(trimmed).find()
+        || ROUTINE_FUNCTION.matcher(trimmed).find()
+        || ROUTINE_PROPERTY.matcher(trimmed).find();
+  }
+
+  private static Pattern methodEnd(String trimmed) {
+    if (ROUTINE_FUNCTION.matcher(trimmed).find()) {
+      return END_FUNCTION;
+    }
+    if (ROUTINE_PROPERTY.matcher(trimmed).find()) {
+      return END_PROPERTY;
+    }
+    return END_SUB;
+  }
+
+  private static String methodEvent(String name) {
+    String lower = name.toLowerCase(Locale.ROOT);
+    return RESERVED_EVENTS.contains(lower) ? lower : name;
+  }
+
+  private static int findEnd(String[] lines, boolean[] inRem, int start, Pattern endPattern) {
+    for (int i = start + 1; i < lines.length; i++) {
+      if (inRem[i]) {
+        continue;
+      }
+      String stmt = statementText(lines[i]);
+      if (stmt != null && endPattern.matcher(stmt).find()) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  private static int continuedEnd(String[] lines, int start) {
+    int i = start;
+    while (i < lines.length - 1 && stripNewline(lines[i]).trim().endsWith("_")) {
+      i++;
+    }
+    return i;
+  }
+
+  private static String slice(String[] lines, int from, int end) {
+    StringBuilder out = new StringBuilder();
+    for (int i = from; i <= end; i++) {
+      out.append(lines[i]);
+    }
+    return trimClassBlock(out.toString());
+  }
+
+  private static void markDrop(boolean[] drop, int from, int end) {
+    for (int i = from; i <= end; i++) {
+      drop[i] = true;
+    }
+  }
+
+  private static String joinDeclarations(String left, String right) {
+    return appendDeclarations(left, right);
+  }
+
+  private static String insertMethods(String dxl, int scope, List<ExtractedMethod> methods) {
+    if (methods == null || methods.isEmpty()) {
+      return dxl;
+    }
+    List<int[]> ranges = actionRanges(dxl);
+    List<CodeBlock> blocks = parseCodeBlocks(dxl);
+    Set<String> existing = eventsByScope(blocks, ranges).getOrDefault(scope, Set.of());
+    StringBuilder insert = new StringBuilder();
+    for (ExtractedMethod method : methods) {
+      if (existing.contains(method.event.toLowerCase(Locale.ROOT))) {
+        continue;
+      }
+      insert
+          .append("<code event='")
+          .append(escapeXmlAttr(method.event))
+          .append("'><lotusscript>")
+          .append(escapeXml(method.body))
+          .append("</lotusscript></code>");
+    }
+    if (insert.length() == 0) {
+      return dxl;
+    }
+    int at = insertAfterReserved(blocks, ranges, scope, dxl.length());
+    return dxl.substring(0, at) + insert + dxl.substring(at);
+  }
+
+  private static int insertAfterReserved(
+      List<CodeBlock> blocks, List<int[]> ranges, int scope, int fallback) {
+    int at = -1;
+    for (CodeBlock block : blocks) {
+      if (scopeOf(block.start, ranges) != scope) {
+        continue;
+      }
+      if (isReservedEvent(block.event) || "options".equalsIgnoreCase(block.event)) {
+        at = block.end;
+      }
+    }
+    if (at >= 0) {
+      return at;
+    }
+    if (scope >= 0 && scope < ranges.size()) {
+      return ranges.get(scope)[1];
+    }
+    return fallback;
   }
 
   private static List<CodeBlock> parseCodeBlocks(String dxl) {
@@ -575,6 +864,10 @@ final class ScriptLibraryDxlFix {
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
   }
 
+  private static String escapeXmlAttr(String text) {
+    return escapeXml(text).replace("'", "&apos;").replace("\"", "&quot;");
+  }
+
   private static final class CodeBlock {
     int start;
     int end;
@@ -589,5 +882,17 @@ final class ScriptLibraryDxlFix {
   private static final class Extracted {
     final List<String> classes = new ArrayList<>();
     String remainder = "";
+  }
+
+  private static final class OptionsSplit {
+    String options = "";
+    String declarations = "";
+    final List<ExtractedMethod> methods = new ArrayList<>();
+    boolean changed;
+  }
+
+  private static final class ExtractedMethod {
+    String event;
+    String body;
   }
 }

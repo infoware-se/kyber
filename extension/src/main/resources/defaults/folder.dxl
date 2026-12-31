@@ -1,17 +1,27 @@
 <?xml version='1.0' encoding='utf-8'?>
 <!DOCTYPE folder SYSTEM 'xmlschemas/domino_14_5_1.dtd'>
 <folder name='Default-Folder' xmlns='http://www.lotus.com/dxl' version='14.5' maintenanceversion='1.0'
- showinmenu='false' publicaccess='false' designerversion='8.5.3'
+ showinmenu='true' publicaccess='false' designerversion='8.5.3'
  comment='https://help.hcl-software.com/dom_designer/14.5.1/index.html' unreadmarks='none'
- onopengoto='lastopened' onrefresh='displayindicator' headers='beveled' opencollapsed='false'
+ onopengoto='lastopened' onrefresh='displayindicator' headers='flat' opencollapsed='false'
  showresponsehierarchy='true' showmargin='true' shrinkrows='false' extendlastcolumn='false'
- showhierarchies='false' unreadcolor='black' rowlinecount='1' headerlinecount='1'
- rowspacing='1' bgcolor='white' totalscolor='black' headerbgcolor='white'
- boldunreadrows='false' evaluateactions='false' allownewdocuments='false'
+ showhierarchies='false' unreadcolor='#0066b0' rowlinecount='1' headerlinecount='1'
+ rowspacing='1.5' bgcolor='white' altrowcolor='#f7f7f7' totalscolor='#0066b0'
+ headerbgcolor='#0066b0' boldunreadrows='true' evaluateactions='false' allownewdocuments='false'
  allowcustomizations='true' hidemarginborder='false' marginwidth='0px' marginbgcolor='white'
  uniquekeys='false'>
+<actionbar borderstyle='none' bgcolor='#0066b0' bordercolor='black'><actionbarstyle
+ height='5ex'><font size='9pt' name='Arial' pitch='variable' truetype='true'
+ familyid='20'/></actionbarstyle>
+<actionbuttonstyle heighttype='fixed' height='29' bgcolor='#0066b0' widthtype='background'
+ internalmargin='2px'/><font name='Arial' pitch='variable' truetype='true'
+ familyid='20' size='10pt' color='#f7f7f7'/><border style='solid' width='0px 0px 1px'
+ color='silver'/>
+<action title='(Menu separator)' displaytype='menuseparator'/></actionbar>
 <column hidedetailrows='false' itemname='$0' width='10' resizable='true' separatemultiplevalues='false'
- sortnoaccent='true' sortnocase='true' showaslinks='false'><columnheader title='#'><font
- size='9pt' style='bold'/></columnheader><code event='value'><formula>@DocNumber</formula></code></column>
+ sortnoaccent='true' sortnocase='true' showaslinks='false'><font name='Arial'
+ pitch='variable' truetype='true' familyid='20'/><columnheader title='#'><font
+ size='9pt' color='#f7f7f7' name='Arial' pitch='variable' truetype='true'
+ familyid='20'/></columnheader><code event='value'><formula>@DocNumber</formula></code></column>
 <item name='$Name' sign='true'><text>newfolder</text></item>
 <item name='$DesignerBuild'><text>Build V1451FP1_06262026</text></item></folder>

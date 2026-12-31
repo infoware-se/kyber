@@ -374,6 +374,101 @@ class ScriptLibraryDxlFixTest {
   }
 
   @Test
+  void splitsOptionsMethodsIntoOwnEvents() {
+    String in =
+        "<scriptlibrary name='ProbeLib'>"
+            + "<code event='options'><lotusscript>Option Public\n"
+            + "Option Declare\n"
+            + "\n"
+            + "Function ProbeHello() As String\n"
+            + "  ProbeHello = \"hello\"\n"
+            + "End Function\n"
+            + "</lotusscript></code></scriptlibrary>";
+    String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
+    assertEquals("options,ProbeHello", events(out));
+    assertFalse(options(out).contains("Function ProbeHello"));
+    assertTrue(out.contains("event='ProbeHello'"));
+    assertTrue(out.contains("ProbeHello = \"hello\""));
+  }
+
+  @Test
+  void splitsAgentInitializeOutOfOptions() {
+    String in =
+        "<agent name='ApplyProposal'>"
+            + "<code event='options'><lotusscript>Option Public\n"
+            + "Option Declare\n"
+            + "Use \"BraccaLib\"\n"
+            + "\n"
+            + "Sub Initialize\n"
+            + "  Dim session As New NotesSession\n"
+            + "End Sub\n"
+            + "</lotusscript></code></agent>";
+    String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
+    assertEquals("options,initialize", events(out));
+    assertTrue(options(out).contains("Use \"BraccaLib\""));
+    assertFalse(options(out).contains("Sub Initialize"));
+    assertTrue(out.contains("event='initialize'"));
+    assertTrue(out.contains("Dim session As New NotesSession"));
+  }
+
+  @Test
+  void movesOptionsConstAndDimIntoDeclarations() {
+    String in =
+        "<scriptlibrary name='ProbeDecl'>"
+            + "<code event='options'><lotusscript>Option Public\n"
+            + "Option Declare\n"
+            + "Const PROBE_CONST = \"c\"\n"
+            + "Dim ProbeFlag As Integer\n"
+            + "</lotusscript></code></scriptlibrary>";
+    String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
+    assertTrue(out.contains("event='declarations'"));
+    assertTrue(declarations(out).contains("Const PROBE_CONST"));
+    assertTrue(declarations(out).contains("Dim ProbeFlag As Integer"));
+    assertFalse(options(out).contains("Const PROBE_CONST"));
+    assertFalse(options(out).contains("Dim ProbeFlag"));
+    assertTrue(options(out).contains("Option Declare"));
+  }
+
+  @Test
+  void keepsDesignerOptionsLayout() {
+    String in =
+        "<scriptlibrary name='Default-LotusScript'>"
+            + "<code event='options'><lotusscript>Option Public\n"
+            + "Option Declare\n"
+            + "</lotusscript></code>"
+            + "<code event='myFunction'><lotusscript>Function myFunction As String\n"
+            + "  myFunction = \"HelloWorld\"\n"
+            + "End Function\n"
+            + "</lotusscript></code></scriptlibrary>";
+    assertEquals(in, ScriptLibraryDxlFix.prepareIncomingDxl(in));
+  }
+
+  @Test
+  void ignoresMethodTextInsideRemInOptions() {
+    String in =
+        "<scriptlibrary name='Lib'><code event='options'><lotusscript>%REM\n"
+            + "Function NotAMethod\n"
+            + "%END REM\n"
+            + "Option Public\n"
+            + "</lotusscript></code></scriptlibrary>";
+    assertEquals(in, ScriptLibraryDxlFix.prepareIncomingDxl(in));
+  }
+
+  @Test
+  void mapsFormQueryopenFromOptions() {
+    String in =
+        "<form name='ProbeFormLs'><code event='options'><lotusscript>Option Public\n"
+            + "Sub Queryopen(Source As Notesuidocument, Mode As Integer, Isnewdoc As Variant,"
+            + " Continue As Variant)\n"
+            + "End Sub\n"
+            + "</lotusscript></code><body><richtext><par"
+            + " def='1'>probe</par></richtext></body></form>";
+    String out = ScriptLibraryDxlFix.prepareIncomingDxl(in);
+    assertEquals("options,queryopen", events(out));
+    assertFalse(options(out).contains("Sub Queryopen"));
+  }
+
+  @Test
   void keepsInterleavedSubFunctionOrder() {
     String in =
         "<scriptlibrary name='IASControls'>"
@@ -390,6 +485,12 @@ class ScriptLibraryDxlFixTest {
 
   private static String declarations(String dxl) {
     int start = dxl.indexOf("event='declarations'");
+    int end = dxl.indexOf("</code>", start);
+    return dxl.substring(start, end);
+  }
+
+  private static String options(String dxl) {
+    int start = dxl.indexOf("event='options'");
     int end = dxl.indexOf("</code>", start);
     return dxl.substring(start, end);
   }

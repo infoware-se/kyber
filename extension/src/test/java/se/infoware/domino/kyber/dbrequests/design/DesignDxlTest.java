@@ -1,5 +1,6 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -216,6 +217,24 @@ class DesignDxlTest {
   }
 
   @Test
+  void collapseCommentItemsKeepsTheLastNonEmptyComment() {
+    String dxl =
+        """
+        <note class='form'>
+        <item name='$TITLE'><text>Smoke.theme</text></item>
+        <item name='$Comment' sign='true'><text/></item>
+        <item name='$Comment'><text>Hello World</text></item>
+        </note>
+        """;
+    String out = DesignDxl.collapseCommentItems(dxl);
+    assertEquals(1, out.split("\\$Comment", -1).length - 1);
+    assertTrue(out.contains("Hello World"));
+    assertFalse(out.contains("<text/>"));
+    String one = "<note><item name='$Comment'><text>One</text></item></note>";
+    assertEquals(one, DesignDxl.collapseCommentItems(one));
+  }
+
+  @Test
   void withoutReplicaIdKeepsTheDesignNote() {
     String dxl =
         "<form name='X' replicaid='C1258E90004E3F19'><noteinfo unid='U'/></noteinfo></form>";
@@ -264,6 +283,54 @@ class DesignDxlTest {
     assertTrue(out.contains("<item name='$ClassData0'"));
     assertTrue(out.contains("<item name='$ClassData1'"));
     assertTrue(out.contains("WEB-INF/classes/xsp/Newxpage.class"));
+  }
+
+  @Test
+  void withNameRewritesFolderNameAndSharedField() throws Exception {
+    String folder =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of("src/main/resources/defaults/folder.dxl"));
+    String namedFolder = DesignDxl.withName(folder, "ProbeFolder", "folder");
+    assertEquals("ProbeFolder", DesignDxl.requireDesignName(namedFolder, "folder"));
+    assertTrue(namedFolder.contains("<item name='$Name' sign='true'><text>ProbeFolder</text>"));
+    assertFalse(namedFolder.contains(">newfolder<"));
+
+    String field =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of("src/main/resources/defaults/sharedfield.dxl"));
+    String namedField = DesignDxl.withName(field, "ProbeSharedField", "sharedfield");
+    assertEquals("ProbeSharedField", DesignDxl.requireDesignName(namedField, "sharedfield"));
+    assertTrue(namedField.contains("name='ProbeSharedField'"));
+    assertFalse(namedField.contains("newsharedfield"));
+  }
+
+  @Test
+  void withNameRewritesNonXspFileNames() throws Exception {
+    String jar =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of("src/main/resources/defaults/jar.dxl"));
+    String namedJar = DesignDxl.withName(jar, "ProbeJar.jar", "note");
+    assertTrue(namedJar.contains("<text>ProbeJar.jar</text>"));
+    assertFalse(namedJar.contains("Default-Jar.jar"));
+
+    String theme =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of("src/main/resources/defaults/theme.dxl"));
+    String namedTheme = DesignDxl.withName(theme, "ProbeTheme", "note");
+    assertTrue(namedTheme.contains("<text>ProbeTheme.theme</text>"));
+    assertFalse(namedTheme.contains("newtheme.theme"));
+  }
+
+  @Test
+  void rewriteStarterCommentsUsesRequestedName() {
+    String agent = "<lotusscript>Agent newagentlotusscript</lotusscript>";
+    assertEquals(
+        "<lotusscript>Agent ProbeAgentLs</lotusscript>",
+        DesignDxl.rewriteStarterComments(agent, "ProbeAgentLs"));
+    String library = "<lotusscript>Library newscriptlibrarylotusscript</lotusscript>";
+    assertEquals(
+        "<lotusscript>Library ProbeLibLs</lotusscript>",
+        DesignDxl.rewriteStarterComments(library, "ProbeLibLs"));
   }
 
   @Test
@@ -358,6 +425,93 @@ class DesignDxlTest {
     assertTrue(fixed.contains("name='$ACTIONS'") || fixed.contains("name=\"$ACTIONS\""));
     assertTrue(fixed.contains("$$ScriptName"));
     assertTrue(fixed.contains("$ACTIONS"));
+  }
+
+  @Test
+  void sharedActionsRejectsANonSingletonName() {
+    assertThrows(
+        KeepExceptionWrongDataRequest.class,
+        () -> DesignDxl.requireSharedActionsSingleton("ProbeSharedActions"));
+  }
+
+  @Test
+  void withNameRewritesAppletStarterClass() throws Exception {
+    String applet =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of("src/main/resources/defaults/applet.dxl"));
+    String named = DesignDxl.withName(applet, "ProbeApplet", "appletresource");
+    assertTrue(named.contains("name='ProbeApplet'") || named.contains("name=\"ProbeApplet\""));
+    assertTrue(named.contains("ProbeApplet.java"));
+    assertTrue(named.contains("class ProbeApplet"));
+    assertFalse(named.contains("DefaultApplet"));
+  }
+
+  @Test
+  void withNameRewritesImageStarterIdentity() throws Exception {
+    String image =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of("src/main/resources/defaults/image.dxl"));
+    String gif = DesignDxl.withName(image, "ProbeImage.gif", "imageresource");
+    assertTrue(gif.contains("imagename='ProbeImage.gif'"));
+    assertTrue(gif.contains("<gif>"));
+    assertFalse(gif.contains("<png>"));
+    assertTrue(gif.contains("image/gif"));
+    assertFalse(gif.contains("projectkeep.png"));
+    String png = DesignDxl.withName(image, "ProbeImage.png", "imageresource");
+    assertTrue(png.contains("imagename='ProbeImage.png'"));
+    assertTrue(png.contains("<png>"));
+    assertTrue(png.contains("image/png"));
+  }
+
+  @Test
+  void forNewNoteStripsDesignerHelpComment() throws Exception {
+    String dxl =
+        """
+        <?xml version='1.0'?>
+        <view name='X' comment='https://help.hcl-software.com/dom_designer/14.5.1/index.html'
+         xmlns='http://www.lotus.com/dxl'>
+        <item name='$Comment'><text>https://help.hcl-software.com/dom_designer/14.5.1/index.html</text></item>
+        </view>
+        """;
+    String out = DesignDxl.forNewNote(dxl);
+    assertFalse(out.contains("help.hcl-software.com"));
+  }
+
+  @Test
+  void compositeStarterRewritesFileNames() throws Exception {
+    String dxl =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of("src/main/resources/defaults/compositeapplication.dxl"));
+    String named = DesignDxl.withName(dxl, "ProbeCompositeApp", "note");
+    assertTrue(named.contains("ProbeCompositeApp.xml"));
+    assertFalse(named.contains("DefaultCompositeApplication.xml"));
+  }
+
+  @Test
+  void compositeComponentStarterRewritesInnerName() throws Exception {
+    String dxl =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of("src/main/resources/defaults/compositecomponent.dxl"));
+    String named = DesignDxl.withName(dxl, "ProbeCompositeComponent", "note");
+    assertTrue(named.contains("ProbeCompositeComponent.component"));
+    byte[] raw =
+        java.util.Base64.getMimeDecoder()
+            .decode(
+                named
+                    .replaceAll("(?is).*<rawitemdata[^>]*>", "")
+                    .replaceAll("(?is)</rawitemdata>.*", "")
+                    .replaceAll("\\s+", ""));
+    String xml = new String(raw, 42, raw.length - 42, java.nio.charset.StandardCharsets.UTF_8);
+    assertTrue(xml.contains("name=\"ProbeCompositeComponent\""));
+    assertFalse(xml.contains("Default-CompositeComponent"));
+    byte[] starter =
+        java.util.Base64.getMimeDecoder()
+            .decode(
+                dxl.replaceAll("(?is).*<rawitemdata[^>]*>", "")
+                    .replaceAll("(?is)</rawitemdata>.*", "")
+                    .replaceAll("\\s+", ""));
+    assertEquals(starter.length, raw.length);
+    assertArrayEquals(java.util.Arrays.copyOf(starter, 42), java.util.Arrays.copyOf(raw, 42));
   }
 
   @Test

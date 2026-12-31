@@ -32,6 +32,33 @@ class DesignDefaultsClasspathTest {
   @Test
   void embeddedClasspathCoversKindedStarters() {
     assertTrue(DesignDefaults.classpathDxl("form").isPresent());
+    String view = DesignDefaults.classpathDxl("view").orElseThrow();
+    assertTrue(view.contains("<actionbar"));
+    assertTrue(view.contains("bgcolor='#0066b0'"));
+    assertTrue(view.contains("headerbgcolor='#0066b0'"));
+    assertTrue(view.contains("altrowcolor='#f7f7f7'"));
+    assertTrue(view.contains("color='#f7f7f7'"));
+    assertTrue(view.contains("showinmenu='true'"));
+    String form = DesignDefaults.classpathDxl("form").orElseThrow();
+    assertTrue(form.contains("<actionbar"));
+    assertTrue(form.contains("bgcolor='#0066b0'"));
+    assertTrue(form.indexOf("<actionbar") < form.indexOf("<body"));
+    String page = DesignDefaults.classpathDxl("page").orElseThrow();
+    assertTrue(page.contains("<actionbar"));
+    assertTrue(page.indexOf("<actionbar") < page.indexOf("<body"));
+    String folder = DesignDefaults.classpathDxl("folder").orElseThrow();
+    assertTrue(folder.contains("<actionbar"));
+    assertTrue(folder.contains("showinmenu='true'"));
+    String subform = DesignDefaults.classpathDxl("subform").orElseThrow();
+    assertTrue(subform.contains("<actionbar"));
+    assertTrue(subform.indexOf("<actionbar") < subform.indexOf("<body"));
+    String column = DesignDefaults.classpathDxl("sharedcolumn").orElseThrow();
+    assertTrue(column.contains("default='false'"));
+    assertFalse(column.contains("default='true'"));
+    String formula = DesignDefaults.classpathDxl("agent", "formula").orElseThrow();
+    assertTrue(formula.contains("SELECT @All"));
+    String simple = DesignDefaults.classpathDxl("agent", "simpleaction").orElseThrow();
+    assertTrue(simple.contains("<simpleaction"));
     assertTrue(DesignDefaults.classpathDxl("agent", "lotusscript").isPresent());
     assertTrue(DesignDefaults.classpathDxl("agent", "formula").isPresent());
     assertTrue(DesignDefaults.classpathDxl("agent", "simpleaction").isPresent());
@@ -45,7 +72,11 @@ class DesignDefaultsClasspathTest {
     assertEquals("ssjs", ScriptLibraryKinds.detect(ssjs));
     assertTrue(ssjs.indexOf("<code") < ssjs.indexOf("<item"), "code must precede items");
     assertTrue(clientJs.indexOf("<code") < clientJs.indexOf("<item"));
-    assertTrue(DesignDefaults.classpathDxl("scriptlibrary", "java").isPresent());
+    String javaLib = DesignDefaults.classpathDxl("scriptlibrary", "java").orElseThrow();
+    assertTrue(javaLib.contains("public class DefaultJava"));
+    String javaAgent = DesignDefaults.classpathDxl("agent", "java").orElseThrow();
+    assertTrue(javaAgent.contains("documentset type='all'"));
+    assertFalse(javaAgent.contains("agentContext"));
     assertTrue(DesignDefaults.classpathDxl("javasource", "class").isPresent());
     assertTrue(DesignDefaults.classpathDxl("javasource", "interface").isPresent());
     assertTrue(DesignDefaults.classpathDxl("javasource", "enum").isPresent());

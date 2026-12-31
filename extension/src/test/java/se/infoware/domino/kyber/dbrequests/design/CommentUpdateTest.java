@@ -29,4 +29,14 @@ class CommentUpdateTest {
         CommentUpdate.preserve(null).decision("<scriptlibrary name='ProductsLib'></scriptlibrary>");
     assertFalse(decision.change());
   }
+
+  @Test
+  void aCommentItemIsStampedWhenTheDxlHasNoCommentAttribute() {
+    CommentUpdate.Decision decision =
+        CommentUpdate.preserve("Previous")
+            .decision(
+                "<view name='All'><item name='$Comment'><text>Hello World</text></item></view>");
+    assertTrue(decision.change());
+    assertEquals("Hello World", decision.value());
+  }
 }

@@ -37,13 +37,37 @@ class ViewDxlFixTest {
     String fixed = ViewDxlFix.prepareIncomingDxl(WITH_READERS, Set.of("SearchSiteAdmin"));
     assertTrue(fixed.contains("$Readers"));
     assertTrue(fixed.contains("[SearchSiteAdmin]"));
-    assertEquals(WITH_READERS, fixed);
+    assertTrue(fixed.contains("SELECT @All"));
   }
 
   @Test
   void keepsReadersWhenRoleListedWithBrackets() {
     String fixed = ViewDxlFix.prepareIncomingDxl(WITH_READERS, Set.of("[SearchSiteAdmin]"));
     assertTrue(fixed.contains("$Readers"));
+    assertTrue(fixed.contains("bgcolor='white'"));
+  }
+
+  @Test
+  void fillsReadableDefaultsWhenColorsAreOmitted() {
+    String dxl =
+        """
+        <view name='ProbePlainView'>
+        <code event='selection'><formula>SELECT @All</formula></code>
+        </view>
+        """;
+    String fixed = ViewDxlFix.prepareIncomingDxl(dxl);
+    assertTrue(fixed.contains("bgcolor='white'"));
+    assertTrue(fixed.contains("headerlinecount='1'"));
+    assertFalse(fixed.contains("bgcolor='black'"));
+    assertEquals(fixed, ViewDxlFix.prepareIncomingDxl(fixed));
+  }
+
+  @Test
+  void keepsAnExplicitViewBackground() {
+    String dxl = "<view name='X' bgcolor='yellow' headerlinecount='2'></view>";
+    String fixed = ViewDxlFix.withReadableDefaults(dxl);
+    assertTrue(fixed.contains("bgcolor='yellow'"));
+    assertTrue(fixed.contains("headerlinecount='2'"));
   }
 
   @Test

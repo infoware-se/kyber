@@ -21,6 +21,9 @@ import se.infoware.domino.kyber.KyberLog;
  * or unreachable ({@code getView} empty / Domino {@code 0x1}). Strip reader items when a referenced
  * role is absent on the target ACL; keep them when every bracketed role already exists (ACL is
  * imported first on a full round-trip). Strips are logged via {@link KyberLog}.
+ *
+ * <p>{@code view_readable_defaults} (pre-import): view DXL that omits color attributes is stored as
+ * {@code bgcolor='black'} and {@code headerlinecount='0'}. Fill those from the starter view.
  */
 final class ViewDxlFix {
 
@@ -33,8 +36,9 @@ final class ViewDxlFix {
   private ViewDxlFix() {}
 
   /**
-   * Strip every {@code $Readers} item. Prefer {@link #prepareIncomingDxl(Database, String)} when
-   * the target ACL is known so roles that already exist are kept.
+   * Strip every {@code $Readers} item and fill omitted view display defaults. Prefer {@link
+   * #prepareIncomingDxl(Database, String)} when the target ACL is known so roles that already exist
+   * are kept.
    */
   static String prepareIncomingDxl(String dxl) {
     return prepareIncomingDxl(dxl, null);
@@ -50,9 +54,50 @@ final class ViewDxlFix {
    *     {@code $Readers} items (unknown ACL). An empty set strips when any bracketed role appears.
    */
   static String prepareIncomingDxl(String dxl, Set<String> knownRoles) {
-    if (dxl == null || dxl.isBlank() || !dxl.contains("$Readers")) {
+    if (dxl == null || dxl.isBlank()) {
       return dxl;
     }
+    String stripped = dxl;
+    if (dxl.contains("$Readers")) {
+      stripped = stripMissingReaders(dxl, knownRoles);
+    }
+    return withReadableDefaults(stripped);
+  }
+
+  /**
+   * Domino stores omitted view colors as {@code bgcolor='black'} and {@code headerlinecount='0'}.
+   * Fill those attributes from the starter view when the caller left them out.
+   */
+  static String withReadableDefaults(String dxl) {
+    if (dxl == null || dxl.isBlank()) {
+      return dxl;
+    }
+    Matcher root = Pattern.compile("(?is)<view\\b([^>]*)>").matcher(dxl);
+    if (!root.find()) {
+      return dxl;
+    }
+    String attrs = root.group(1);
+    String updated = attrs;
+    updated = ensureAttr(updated, "bgcolor", "white");
+    updated = ensureAttr(updated, "headerlinecount", "1");
+    updated = ensureAttr(updated, "unreadcolor", "#0066b0");
+    updated = ensureAttr(updated, "headers", "flat");
+    updated = ensureAttr(updated, "altrowcolor", "#f7f7f7");
+    updated = ensureAttr(updated, "headerbgcolor", "#0066b0");
+    if (updated.equals(attrs)) {
+      return dxl;
+    }
+    return dxl.substring(0, root.start()) + "<view" + updated + ">" + dxl.substring(root.end());
+  }
+
+  private static String ensureAttr(String attrs, String name, String value) {
+    if (Pattern.compile("(?i)\\b" + Pattern.quote(name) + "\\s*=").matcher(attrs).find()) {
+      return attrs;
+    }
+    return attrs + " " + name + "='" + value + "'";
+  }
+
+  private static String stripMissingReaders(String dxl, Set<String> knownRoles) {
     if (knownRoles == null) {
       List<String> roles = missingBracketedRoles(dxl, Set.of());
       String out = READERS_ITEM.matcher(dxl).replaceAll("");

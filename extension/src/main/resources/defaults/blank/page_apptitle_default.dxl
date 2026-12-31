@@ -12,11 +12,11 @@
 <tablerow>
 <tablecell valign='center' borderwidth='0px'>
 <pardef id='3' leftmargin='0%' keepwithnext='true' keeptogether='true'/>
-<par def='3'><run><font style='bold' name='Arial' pitch='variable' truetype='true'
- familyid='20' color='#f7f7f7'/></run><run><font style='bold' name='Arial'
+<par def='3'><run><font style='bold' size='14pt' name='Arial' pitch='variable' truetype='true'
+ familyid='20' color='#f7f7f7'/></run><run><font style='bold' size='14pt' name='Arial'
  pitch='variable' truetype='true' familyid='20' color='#f7f7f7'/><computedtext
 ><code event='value'><formula>@DbTitle</formula></code></computedtext></run><run
-><font style='bold' name='Arial' pitch='variable' truetype='true' familyid='20'
+><font style='bold' size='14pt' name='Arial' pitch='variable' truetype='true' familyid='20'
  color='#f7f7f7'/></run></par></tablecell></tablerow></table>
 <pardef id='4' leftmargin='0.7500in'/>
 <par def='4'><run><font name='Arial' pitch='variable' truetype='true' familyid='20'

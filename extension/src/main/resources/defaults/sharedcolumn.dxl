@@ -2,7 +2,7 @@
 <!DOCTYPE sharedcolumn SYSTEM 'xmlschemas/domino_14_5_1.dtd'>
 <sharedcolumn name='Default-SharedColumn' xmlns='http://www.lotus.com/dxl' version='14.5'
  maintenanceversion='1.0' noreplace='true' designerversion='8.5.3'
- default='true' comment='https://help.hcl-software.com/dom_designer/14.5.1/index.html'>
+ default='false' comment='https://help.hcl-software.com/dom_designer/14.5.1/index.html'>
 <column hidedetailrows='false' itemname='$0' width='10' resizable='true' separatemultiplevalues='false'
  sortnoaccent='true' sortnocase='true' showaslinks='false'><columnheader title='#'><font
  size='9pt' style='bold'/></columnheader><code event='value'><formula>@DocNumber</formula></code></column>

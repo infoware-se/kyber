@@ -51,7 +51,8 @@ final class DesignImportCheck {
           DesignDxl.requireRootOnlyReturningLocalName(dxl, "note", "database");
       case "about" -> DesignDxl.requireRootOnly(dxl, "helpaboutdocument");
       case "using" -> DesignDxl.requireRootOnly(dxl, "helpusingdocument");
-      case "sharedactions" -> DesignDxl.requireSharedActionsName(dxl);
+      case "sharedactions" ->
+          DesignDxl.requireSharedActionsSingleton(DesignDxl.requireSharedActionsName(dxl));
       case "databasescript" -> DesignDxl.requireRootOnly(dxl, "databasescript");
       case "dbicon" -> requireDbIcon(dxl);
       case "launchsettings" ->

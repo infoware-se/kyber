@@ -61,4 +61,31 @@ class WebServicesCompileTest {
             + " {}</text></item></note>";
     assertFalse(WebServices.isLotusScriptDxl(dxl, WebServices.Kind.PROVIDER));
   }
+
+  @Test
+  void emptyCreateRewritesProviderAndConsumerIdentity() throws Exception {
+    String provider =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of("src/main/resources/defaults/webservice.dxl"));
+    String namedProvider =
+        WebServices.withName(
+            DesignDxl.withName(provider, "ProbeWebService", "note"),
+            "ProbeWebService",
+            WebServices.Kind.PROVIDER);
+    assertTrue(namedProvider.contains("<text>ProbeWebService</text>"));
+    assertFalse(namedProvider.contains("DefaultProvider"));
+    assertFalse(namedProvider.contains("$AgentHScript_O"));
+    String consumer =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of("src/main/resources/defaults/webserviceconsumer.dxl"));
+    String namedConsumer =
+        WebServices.withName(
+            DesignDxl.withName(consumer, "ProbeConsumer", "note"),
+            "ProbeConsumer",
+            WebServices.Kind.CONSUMER);
+    assertTrue(namedConsumer.contains("Class ProbeConsumer"));
+    assertFalse(namedConsumer.contains("DefaultProvider"));
+    assertFalse(namedConsumer.contains("http://localhost"));
+    assertFalse(namedConsumer.contains("$ScriptLib_O"));
+  }
 }

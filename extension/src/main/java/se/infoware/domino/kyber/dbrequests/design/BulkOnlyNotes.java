@@ -190,6 +190,10 @@ final class BulkOnlyNotes {
     if (WebContent.isWebContent(lower, flagsExt)) {
       return "webcontent";
     }
+    // XPages project files use $Flags ~C4g. A root name such as kyber-empty.txt is still that type.
+    if (flags != null && flags.contains("C4g")) {
+      return "xpagesresource";
+    }
     if (lower.startsWith("web-inf/")
         || lower.startsWith(".settings/")
         || lower.startsWith("icons/")
