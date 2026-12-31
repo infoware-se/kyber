@@ -29,4 +29,19 @@ class RequestParamsTest {
         KeepExceptionWrongDataRequest.class,
         () -> RequestParams.requireType(new JsonObject().put("type", "designnote")));
   }
+
+  @Test
+  void optionalHideReadsClientAndKeepsHideAlias() throws Exception {
+    assertNull(RequestParams.optionalHide(new JsonObject()));
+    assertEquals("web", RequestParams.optionalHide(new JsonObject().put("client", "web")));
+    assertEquals("web", RequestParams.optionalHide(new JsonObject().put("hide", "web")));
+    assertEquals("", RequestParams.optionalHide(new JsonObject().put("client", "")));
+    assertEquals(
+        "notes",
+        RequestParams.optionalHide(new JsonObject().put("client", "notes").put("hide", "NOTES")));
+    assertThrows(
+        KeepExceptionWrongDataRequest.class,
+        () ->
+            RequestParams.optionalHide(new JsonObject().put("client", "web").put("hide", "notes")));
+  }
 }

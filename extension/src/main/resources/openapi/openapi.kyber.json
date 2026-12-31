@@ -119,7 +119,9 @@
       "parameters": [
         { "name": "nsfPath", "in": "query", "required": true, "schema": { "type": "string" } },
         { "name": "type", "in": "query", "required": true, "schema": { "type": "string" } },
-        { "name": "name", "in": "query", "required": true, "schema": { "type": "string" } }
+        { "name": "name", "in": "query", "required": true, "schema": { "type": "string" } },
+        { "name": "client", "in": "query", "required": false, "schema": { "type": "string" }, "description": "Notes, Web, or Mobile sibling when several notes share the title. hide= is an alias." },
+        { "name": "hide", "in": "query", "required": false, "schema": { "type": "string" }, "description": "Alias for client." }
       ],
       "patch": {
         "tags": ["design-element"],
@@ -1473,8 +1475,17 @@
           "required": true
         },
         {
+          "name": "client",
+          "description": "Notes, Web, or Mobile sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409. hide= is an alias.",
+          "schema": {
+            "type": "string"
+          },
+          "in": "query",
+          "required": false
+        },
+        {
           "name": "hide",
-          "description": "Designer client hide (notes, web, mobile) when several notes of a hide-capable type share the same title. Empty selects the sibling with no hide=. Required when the title is not unique.",
+          "description": "Alias for client. Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=.",
           "schema": {
             "type": "string"
           },
@@ -1916,8 +1927,17 @@
           "required": true
         },
         {
+          "name": "client",
+          "description": "Notes, Web, or Mobile sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409. hide= is an alias.",
+          "schema": {
+            "type": "string"
+          },
+          "in": "query",
+          "required": false
+        },
+        {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Alias for client. Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=.",
           "schema": {
             "type": "string"
           },
@@ -2375,8 +2395,17 @@
           "required": true
         },
         {
+          "name": "client",
+          "description": "Notes, Web, or Mobile sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409. hide= is an alias.",
+          "schema": {
+            "type": "string"
+          },
+          "in": "query",
+          "required": false
+        },
+        {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Alias for client. Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=.",
           "schema": {
             "type": "string"
           },
@@ -2834,8 +2863,17 @@
           "required": true
         },
         {
+          "name": "client",
+          "description": "Notes, Web, or Mobile sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409. hide= is an alias.",
+          "schema": {
+            "type": "string"
+          },
+          "in": "query",
+          "required": false
+        },
+        {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several framesets share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Alias for client. Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=.",
           "schema": {
             "type": "string"
           },
@@ -2849,7 +2887,7 @@
         ],
         "operationId": "getFrameset",
         "summary": "Get frameset as DXL",
-        "description": "Export one frameset as Domino DXL. Requires ?nsfPath=. Pass hide= when several framesets share the title. 404 if missing. 409 if the title is shared and hide= is omitted. The response includes noteId and unid, plus aliases when the note has them.",
+        "description": "Export one frameset as Domino DXL. Requires ?nsfPath=. Pass client= when several framesets share the title. hide= is an alias. 404 if missing. 409 if the title is shared and client= is omitted. The response includes noteId and unid, plus aliases when the note has them.",
         "x-keep-version": 1,
         "security": [
           {
@@ -3293,8 +3331,17 @@
           "required": true
         },
         {
+          "name": "client",
+          "description": "Notes, Web, or Mobile sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409. hide= is an alias.",
+          "schema": {
+            "type": "string"
+          },
+          "in": "query",
+          "required": false
+        },
+        {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Alias for client. Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=.",
           "schema": {
             "type": "string"
           },
@@ -3752,8 +3799,17 @@
           "required": true
         },
         {
+          "name": "client",
+          "description": "Notes, Web, or Mobile sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409. hide= is an alias.",
+          "schema": {
+            "type": "string"
+          },
+          "in": "query",
+          "required": false
+        },
+        {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Alias for client. Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=.",
           "schema": {
             "type": "string"
           },
@@ -4211,8 +4267,17 @@
           "required": true
         },
         {
+          "name": "client",
+          "description": "Notes, Web, or Mobile sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409. hide= is an alias.",
+          "schema": {
+            "type": "string"
+          },
+          "in": "query",
+          "required": false
+        },
+        {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Alias for client. Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=.",
           "schema": {
             "type": "string"
           },
@@ -4670,8 +4735,17 @@
           "required": true
         },
         {
+          "name": "client",
+          "description": "Notes, Web, or Mobile sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409. hide= is an alias.",
+          "schema": {
+            "type": "string"
+          },
+          "in": "query",
+          "required": false
+        },
+        {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Alias for client. Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=.",
           "schema": {
             "type": "string"
           },
@@ -5129,8 +5203,17 @@
           "required": true
         },
         {
+          "name": "client",
+          "description": "Notes, Web, or Mobile sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409. hide= is an alias.",
+          "schema": {
+            "type": "string"
+          },
+          "in": "query",
+          "required": false
+        },
+        {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Alias for client. Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=.",
           "schema": {
             "type": "string"
           },
@@ -5588,8 +5671,17 @@
           "required": true
         },
         {
+          "name": "client",
+          "description": "Notes, Web, or Mobile sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409. hide= is an alias.",
+          "schema": {
+            "type": "string"
+          },
+          "in": "query",
+          "required": false
+        },
+        {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Alias for client. Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=.",
           "schema": {
             "type": "string"
           },
@@ -6047,8 +6139,17 @@
           "required": true
         },
         {
+          "name": "client",
+          "description": "Notes, Web, or Mobile sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409. hide= is an alias.",
+          "schema": {
+            "type": "string"
+          },
+          "in": "query",
+          "required": false
+        },
+        {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Alias for client. Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=.",
           "schema": {
             "type": "string"
           },
@@ -9004,8 +9105,17 @@
           "required": true
         },
         {
+          "name": "client",
+          "description": "Notes, Web, or Mobile sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409. hide= is an alias.",
+          "schema": {
+            "type": "string"
+          },
+          "in": "query",
+          "required": false
+        },
+        {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Alias for client. Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=.",
           "schema": {
             "type": "string"
           },
@@ -9538,8 +9648,17 @@
           "required": true
         },
         {
+          "name": "client",
+          "description": "Notes, Web, or Mobile sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409. hide= is an alias.",
+          "schema": {
+            "type": "string"
+          },
+          "in": "query",
+          "required": false
+        },
+        {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Alias for client. Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=.",
           "schema": {
             "type": "string"
           },
@@ -13100,8 +13219,17 @@
           "required": true
         },
         {
+          "name": "client",
+          "description": "Notes, Web, or Mobile sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409. hide= is an alias.",
+          "schema": {
+            "type": "string"
+          },
+          "in": "query",
+          "required": false
+        },
+        {
           "name": "hide",
-          "description": "Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=. Required when the title is not unique; otherwise HTTP 409.",
+          "description": "Alias for client. Designer client hide of the sibling to address when several notes share the same title (notes, web, mobile). Empty selects the sibling with no hide=.",
           "schema": {
             "type": "string"
           },

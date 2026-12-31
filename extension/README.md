@@ -29,7 +29,7 @@ Standard collection CRUD:
 | **Delete** | `DELETE /agents/{name}` | `deleteAgent` |
 | **Special names** | `GET\|PUT\|DELETE /named/{type}?name=` (e.g. type `subform`, name `(SignatureOption)`) | `getNamed` / `updateNamed` / `deleteNamed` |
 
-Same pattern for other named types (`/forms`, `/scriptlibraries`, `/xpagesresources`, …). Write responses include exported `dxl`. Use `/named/{type}?name=` when the Domino title has parentheses or other characters that Vert.x rejects **raw** in a path segment (encode `%28`/`%29` also works on `/…/{name}`). When several Notes/Web/Mobile copies share a title, pass `hide=` (`notes`, `web`, `mobile`). Distinct hide siblings without `hide=` are HTTP 409.
+Same pattern for other named types (`/forms`, `/scriptlibraries`, `/xpagesresources`, …). Write responses include exported `dxl`. Use `/named/{type}?name=` when the Domino title has parentheses or other characters that Vert.x rejects **raw** in a path segment (encode `%28`/`%29` also works on `/…/{name}`). When several Notes/Web/Mobile copies share a title, pass `client=` (`notes`, `web`, `mobile`). `hide=` remains an alias. Distinct hide siblings without `client=` are HTTP 409.
 
 A list keeps the name array and adds `elements`: `name`, `noteId`, and `unid`, plus `fileName`, `aliases` and `kind` when the note has them. `unid` stays when the name changes. `kind` is filled for agents, script libraries and Java sources. `aliases` is the part of the name after `|`, the name used by a URL or `OpenForm`.
 
