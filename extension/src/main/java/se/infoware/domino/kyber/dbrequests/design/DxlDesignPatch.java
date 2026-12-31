@@ -11,8 +11,8 @@ import java.io.IOException;
 /**
  * Shared DxlImporter settings for design element import - aligned with HCL UpdateDxl.
  *
- * <p>Display defaults (e.g. view bgcolor) live in starter DXL under {@code /defaults} and optional
- * {@code kyber.nsf} — not injected here.
+ * <p>Empty create uses starter DXL under {@code /defaults} and optional {@code kyber.nsf}. Incoming
+ * view DXL that omits color attributes gets readable defaults in {@link ViewDxlFix}.
  *
  * <p>Every import removes the DXL {@code replicaid} attribute before Domino reads the payload, so
  * the target NSF keeps its own replica id. Design import does not replace database properties. Data
@@ -40,7 +40,9 @@ final class DxlDesignPatch {
       throws IOException {
     configureCommon(importer, designOption(mode));
     importer.setReplaceDbProperties(false);
-    importer.importDxl(DesignDxl.withClassIndex(DesignDxl.withoutReplicaId(dxl)), db);
+    importer.importDxl(
+        DesignDxl.withClassIndex(DesignDxl.collapseCommentItems(DesignDxl.withoutReplicaId(dxl))),
+        db);
     // exitOnFirstFatalError is false so Domino can continue; still fail the note when the
     // importer logged an error (otherwise callers only see "missing after import" at sign).
     return requireCleanImportLog(importer, "DXL import logged an error");
@@ -56,7 +58,7 @@ final class DxlDesignPatch {
       throws IOException {
     configureCommon(importer, designOption(mode));
     importer.setReplaceDbProperties(true);
-    importer.importDxl(DesignDxl.withoutReplicaId(dxl), db);
+    importer.importDxl(DesignDxl.collapseCommentItems(DesignDxl.withoutReplicaId(dxl)), db);
     return requireCleanImportLog(importer, "DXL import logged an error");
   }
 

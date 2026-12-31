@@ -40,11 +40,33 @@ class BlankBaselineTest {
       String dxl = new String(in.readAllBytes(), StandardCharsets.UTF_8);
       assertTrue(dxl.contains("SELECT @All"), dxl.substring(0, Math.min(200, dxl.length())));
       assertTrue(
-          dxl.contains("name='All Documents'") || dxl.contains("name=\"All Documents\""),
-          "blank default view must be named All Documents");
+          dxl.contains("name='($Kyber)'") || dxl.contains("name=\"($Kyber)\""),
+          "blank default view must be named ($Kyber)");
+      assertTrue(
+          dxl.contains("showinmenu='false'") || dxl.contains("showinmenu=\"false\""),
+          "blank default view stays hidden from the View menu");
       assertTrue(
           dxl.contains("default='true'") || dxl.contains("default=\"true\""),
           "curated blank view must be Domino default (star)");
+    }
+  }
+
+  @Test
+  void blankTitleUsesLargerDbTitleFont() throws Exception {
+    try (InputStream in =
+        getClass().getResourceAsStream("/defaults/blank/page_apptitle_default.dxl")) {
+      String dxl = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+      assertTrue(dxl.contains("@DbTitle"));
+      assertTrue(dxl.contains("size='14pt'"), "blank title needs an explicit larger font size");
+    }
+  }
+
+  @Test
+  void blankViewFramesetOpensHiddenDefaultView() throws Exception {
+    try (InputStream in =
+        getClass().getResourceAsStream("/defaults/blank/frameset_view_default.dxl")) {
+      String dxl = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+      assertTrue(dxl.contains("name='($Kyber)'") || dxl.contains("name=\"($Kyber)\""));
     }
   }
 

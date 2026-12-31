@@ -129,6 +129,9 @@ final class DesignCrud {
         DesignElementLookup.normalizeImageNameCheck(name);
       }
     }
+    if ("sharedactions".equals(t)) {
+      DesignDxl.requireSharedActionsSingleton(name);
+    }
 
     Database db = request.db();
     JsonObject xpagesProject = null;
@@ -418,6 +421,14 @@ final class DesignCrud {
     }
     if ("xpagesresource".equals(type)) {
       return XPagesResource.withName(dxl, name);
+    }
+    if ("webservice".equals(type)) {
+      return WebServices.withName(
+          DesignDxl.withName(dxl, name, dxlRoots), name, WebServices.Kind.PROVIDER);
+    }
+    if ("webserviceconsumer".equals(type)) {
+      return WebServices.withName(
+          DesignDxl.withName(dxl, name, dxlRoots), name, WebServices.Kind.CONSUMER);
     }
     return DesignDxl.withName(dxl, name, dxlRoots);
   }

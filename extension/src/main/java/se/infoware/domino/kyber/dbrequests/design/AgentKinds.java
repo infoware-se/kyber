@@ -153,15 +153,33 @@ final class AgentKinds {
       if (javas.getLength() == 0) {
         javas = root.getElementsByTagName("java");
       }
+      String javaType = DesignNames.javaTypeName(wanted);
+      NodeList projects = root.getElementsByTagNameNS("*", "javaproject");
+      if (projects.getLength() == 0) {
+        projects = root.getElementsByTagName("javaproject");
+      }
+      for (int i = 0; i < projects.getLength(); i++) {
+        if (projects.item(i) instanceof Element project) {
+          String cls = project.getAttribute("class");
+          if (cls != null && cls.toLowerCase(Locale.ROOT).endsWith(".class")) {
+            project.setAttribute("class", javaType + ".class");
+          }
+          String codepath = project.getAttribute("codepath");
+          if (codepath != null && codepath.toLowerCase(Locale.ROOT).contains("notes")) {
+            project.setAttribute("codepath", "");
+          }
+        }
+      }
       for (int i = 0; i < javas.getLength(); i++) {
         if (javas.item(i) instanceof Element javaEl) {
           String jn = javaEl.getAttribute("name");
           if (jn != null && jn.toLowerCase(Locale.ROOT).endsWith(".java")) {
-            // Keep Designer-style JavaAgent.java class file name for AgentBase agents
-            if ("JavaAgent.java".equalsIgnoreCase(jn)) {
-              continue;
+            javaEl.setAttribute("name", javaType + ".java");
+            String source = javaEl.getTextContent();
+            if (source != null && source.contains("class ")) {
+              javaEl.setTextContent(
+                  source.replaceFirst("(public\\s+class\\s+)\\w+", "$1" + javaType));
             }
-            javaEl.setAttribute("name", wanted + ".java");
           }
         }
       }
@@ -181,7 +199,7 @@ final class AgentKinds {
           out = doctype + out;
         }
       }
-      return out;
+      return DesignDxl.rewriteStarterComments(out, wanted);
     } catch (KeepExceptionWrongDataRequest e) {
       throw e;
     } catch (Exception e) {

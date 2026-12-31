@@ -5,8 +5,8 @@
  designerversion='8.5.3' comment='https://help.hcl-software.com/dom_designer/14.5.1/index.html'>
 <designchange><datetime dst='true'>20260803T163419,31+02</datetime></designchange>
 <trigger type='actionsmenu'/>
-<documentset type='selected'/><code event='action'><javaproject class='JavaAgent.class'
- codepath='c:\Program Files\HCL\Notes\Data'><java name='JavaAgent.java'>import lotus.domino.*;
+<documentset type='all'/><code event='action'><javaproject class='JavaAgent.class'
+ codepath=''><java name='JavaAgent.java'>import lotus.domino.*;
 
 public class JavaAgent extends AgentBase {
 
@@ -14,7 +14,6 @@ public class JavaAgent extends AgentBase {
 
       try {
           Session session = getSession();
-          AgentContext agentContext = session.getAgentContext();
 
           // (Your code goes here)
 

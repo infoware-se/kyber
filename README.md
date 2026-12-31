@@ -219,7 +219,7 @@ About, Using, the database script, and Xsp Properties are one note per database:
 
 Bulk `PUT /import` does not run `XPagesProject.ensure`; a non-empty payload is the source of truth for project files, including extra `.classpath` copies. `POST /xpages`, and creating a Java agent, imported-Java agent, Java script library, Java source, or XPage, runs `XPagesProject.ensure`: create-if-absent for missing project notes (`plugin.xml`, `META-INF/MANIFEST.MF` with `Bundle-SymbolicName: kyber_nsf`, `.project`, `Local/plugin/Activator.java`, `.classpath`, `build.properties`, `faces-config`, compiled Activator when importable, `xsp.properties`), then heal/dedupe when Designer pollution is present. The stored `.classpath` lists JRE + plug-in containers only — not Designer's temp `Local/` source folder. Stored `plugin.xml` omits `class=plugin.Activator` (that attribute forces a missing Local build path). The create JSON may include `xpagesProject` with `created`, `skipped`, `failed`, and `repaired` (for example `.classpath` after a Local/ heal). JRE System Library, Plug-in Dependencies, Referenced Libraries, and Data are views Designer builds — not design notes. Jars stored in the NSF are under `/jars`.
 
-The blank-NSF baseline under [`extension/src/main/resources/defaults/blank/`](extension/src/main/resources/defaults/blank/) holds the DXL empty create uses (`All Documents` default view, outline, pages, framesets, launch) plus reference ACL/props/icon files and `manifest.json`. A sync uses the baseline so those notes are not treated as application design to remove. They are not the templates in `kyber.nsf`.
+The blank-NSF baseline under [`extension/src/main/resources/defaults/blank/`](extension/src/main/resources/defaults/blank/) holds the DXL empty create uses (`($Kyber)` default view, outline, pages, framesets, launch) plus reference ACL/props/icon files and `manifest.json`. A sync uses the baseline so those notes are not treated as application design to remove. They are not the templates in `kyber.nsf`.
 
 Endpoint tables for each collection are in [extension/README.md](extension/README.md).
 
@@ -508,7 +508,7 @@ Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here;
 
 **Shipped in 0.26.2**
 
-1. Blank empty-create chrome uses `defaults/blank/*_default.dxl` (`All Documents` view, 56px title row, titled **Kyber Blank**).
+1. Blank empty-create chrome uses `defaults/blank/*_default.dxl` (`($Kyber)` view, 56px title row, titled **Kyber Blank**).
 2. Domino’s empty-`$TITLE` view stub is removed after create so Designer does not show a duplicate untitled view.
 3. `kyber_jar.nsf` is starters-only (no blank chrome); `-Seed`/`-Sync` rewrite top-level `defaults/*.dxl` for JAR defaults.
 4. `xpagesresource` starter is a valid empty `local/…` note (importable); Eclipse `.project` stays under `xpages-project/`.

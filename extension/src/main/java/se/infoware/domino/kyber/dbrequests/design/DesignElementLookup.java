@@ -222,6 +222,14 @@ final class DesignElementLookup {
     };
   }
 
+  static String repairExportedDxl(Database db, String type, String name, String dxl) {
+    String repaired = SharedColumnDxlFix.restoreExportedDxl(db, type, name, dxl);
+    if ("image".equals(type)) {
+      return ImageDxlFix.restoreExportedDxl(repaired, name);
+    }
+    return JavaDesignCompile.restoreExportedDxl(db, type, name, repaired);
+  }
+
   /**
    * Resolve one frameset. {@code hide} {@code null} means the query omitted {@code hide=}: a unique
    * title is enough, several hide siblings are a conflict. Incoming DXL UNID or {@code hide=} wins
@@ -484,7 +492,21 @@ final class DesignElementLookup {
     if (doc.isEmpty()) {
       return Optional.empty();
     }
-    return Optional.of(exporter.exportDocument(doc.get()));
+    com.hcl.domino.data.Document note = doc.get();
+    String dxl = exporter.exportDocument(note);
+    Database parent = null;
+    try {
+      parent = note.getParentDatabase();
+    } catch (Exception ignored) {
+      parent = null;
+    }
+    String root = DesignDxl.rootLocalName(dxl);
+    String type = root == null ? "" : root.toLowerCase(Locale.ROOT);
+    if ("imageresource".equals(type)) {
+      type = "image";
+    }
+    String repaired = repairExportedDxl(parent, type, DesignDxl.designName(dxl), dxl);
+    return Optional.of(SignatureDxlFix.restoreExportedDxl(note, repaired));
   }
 
   private static Optional<String> exportSingleton(Database db, String type, DxlExporter exporter)

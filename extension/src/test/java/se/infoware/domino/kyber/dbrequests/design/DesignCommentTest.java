@@ -2,6 +2,7 @@ package se.infoware.domino.kyber.dbrequests.design;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.junit.jupiter.api.Test;
 
@@ -53,6 +54,23 @@ class DesignCommentTest {
   void aCommentThatOnlyStartsWithKyberIsKept() {
     assertEquals(
         "Kyber 0.24.4 Infoware - Kyber rocks", DesignComment.apply("Kyber rocks", "0.24.4"));
+  }
+
+  @Test
+  void aCommentItemIsReadWhenTheAttributeIsMissing() {
+    String dxl = "<view name='All'><item name='$Comment'><text>Hello World</text></item></view>";
+    assertNull(DesignComment.commentItem(null));
+    assertEquals("Hello World", DesignComment.commentItem(dxl));
+    assertEquals(
+        "Hello World",
+        DesignComment.commentItem(
+            "<note><item name='$Comment' sign='true'><text/></item>"
+                + "<item name='$Comment'><text>Hello World</text></item></note>"));
+    assertEquals("Hello World", DesignComment.importedComment(dxl));
+    assertEquals(
+        "From DXL",
+        DesignComment.importedComment(
+            "<view comment='From DXL'><item name='$Comment'><text>Ignored</text></item></view>"));
   }
 
   @Test

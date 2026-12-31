@@ -6,8 +6,10 @@ import com.hcl.domino.design.DesignElement;
 /**
  * Comment stored after a design import.
  *
- * <p>A {@code comment} attribute in the DXL is left as imported. Otherwise the comment from before
- * the import is restored. There is no separate comment field on the write body.
+ * <p>A {@code comment} attribute in the DXL is left as imported. A {@code $Comment} item is stamped
+ * when the DXL has no comment attribute, because views, folders, and framesets drop that item on
+ * import. Otherwise the comment from before the import is restored. There is no separate comment
+ * field on the write body.
  */
 final class CommentUpdate {
 
@@ -24,6 +26,10 @@ final class CommentUpdate {
   Decision decision(String dxl) {
     if (DesignComment.commentAttribute(dxl) != null) {
       return new Decision(false, null);
+    }
+    String item = DesignComment.commentItem(dxl);
+    if (item != null) {
+      return new Decision(true, item);
     }
     if (previous == null) {
       return new Decision(false, null);

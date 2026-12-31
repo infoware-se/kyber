@@ -22,6 +22,11 @@ class DxlImportFixesTest {
     assertTrue(DxlImportFixes.REGISTERED_FIXES.containsKey("frameset_client_hide"));
     assertFalse(DxlImportFixes.fixIdFor("frameset").isBlank());
     assertFalse(DxlImportFixes.describe("frameset").isBlank());
+    assertFalse(DxlImportFixes.describe("image").isBlank());
+    assertFalse(DxlImportFixes.describe("sharedcolumn").isBlank());
+    assertFalse(DxlImportFixes.describe("view").isBlank());
+    assertFalse(DxlImportFixes.describe("folder").isBlank());
+    assertEquals("", DxlImportFixes.describe(null));
   }
 
   @Test
@@ -99,10 +104,12 @@ class DxlImportFixesTest {
     assertTrue(DxlImportFixes.hasPrepareIncomingFix("about"));
     assertTrue(DxlImportFixes.hasPrepareIncomingFix("using"));
     assertTrue(DxlImportFixes.hasPrepareIncomingFix("navigator"));
+    assertTrue(DxlImportFixes.hasPrepareIncomingFix("compositeapplication"));
+    assertTrue(DxlImportFixes.hasPrepareIncomingFix("wiringproperties"));
   }
 
   @Test
-  void prepareIncomingAppliesRegisteredRewrites() {
+  void prepareIncomingAppliesRegisteredRewrites() throws Exception {
     String form =
         "<form name='x'><tablerow><par def='1'>a</par></tablerow>"
             + "<code event='hidewhen'><formula>REM {DNT Begin}; Pathname = \"\"</formula></code>"
@@ -123,6 +130,12 @@ class DxlImportFixesTest {
             + " readers='true'><text>[Admins]</text></item></view>";
     String v = DxlImportFixes.prepareIncoming(null, "view", view);
     assertFalse(v.contains("$Readers"));
+    assertTrue(v.contains("bgcolor='white'"));
+
+    String formRef = "<form name='X'><par def='1'><subformref name='ProbeSubform'/></par></form>";
+    String preparedFormRef = DxlImportFixes.prepareIncoming(null, "form", formRef);
+    assertTrue(preparedFormRef.contains("<subformref name='ProbeSubform'/>"));
+    assertFalse(preparedFormRef.contains("<par def='1'><subformref"));
 
     String library =
         "<scriptlibrary name='ProbeLib'><code event='declarations'><lotusscript>Dim Flag As"
@@ -218,6 +231,31 @@ class DxlImportFixesTest {
         preparedField.indexOf("event='weekly_data'") < preparedField.indexOf("event='Helper'"));
 
     assertEquals("keep", DxlImportFixes.prepareIncoming(null, "agent", "keep"));
+
+    String image = "<imageresource name='ProbePng.png'><png>iVBORw0KGgo=</png></imageresource>";
+    String preparedImage = DxlImportFixes.prepareIncoming(null, "image", image);
+    assertTrue(preparedImage.contains("imagename='ProbePng.png'"));
+    assertTrue(preparedImage.contains("image/png"));
+    String composite =
+        Files.readString(Path.of("src/main/resources/defaults/compositeapplication.dxl"));
+    String preparedComposite =
+        DxlImportFixes.prepareIncoming(null, "compositeapplication", composite);
+    assertTrue(preparedComposite.contains("$FileData"));
+    String wiring = Files.readString(Path.of("src/main/resources/defaults/wiringproperties.dxl"));
+    String preparedWiring = DxlImportFixes.prepareIncoming(null, "wiringproperties", wiring);
+    assertFalse(preparedWiring.contains("name='$Body'"));
+
+    assertEquals(null, DxlImportFixes.afterImport(null, "image", "ProbePng.png", image));
+    assertEquals(
+        null, DxlImportFixes.afterImport(null, "sharedcolumn", "ProbeSharedColumn", image));
+    assertEquals(null, DxlImportFixes.afterImport(null, "view", "ProbeView", image));
+    assertTrue(DxlImportFixes.hasAfterImportFix("image"));
+    assertTrue(DxlImportFixes.hasAfterImportFix("sharedcolumn"));
+    assertTrue(DxlImportFixes.hasAfterImportFix("agent"));
+    assertTrue(DxlImportFixes.hasAfterImportFix("scriptlibrary"));
+    assertTrue(DxlImportFixes.hasAfterImportFix("xpage"));
+    assertTrue(DxlImportFixes.hasAfterImportFix("customcontrol"));
+    assertTrue(DxlImportFixes.hasPrepareIncomingFix("image"));
   }
 
   @Test

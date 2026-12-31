@@ -23,15 +23,17 @@ import java.util.List;
  * here so Designer does not warn {@code Project has no explicit encoding set} on an empty NSF.
  *
  * <p>{@code createDatabase} leaves a view note with empty {@code $TITLE} that Designer shows as
- * {@code (untitled)}. Kyber then imports the curated {@code All Documents} default view. {@link
+ * {@code (untitled)}. Kyber then imports the curated {@code ($Kyber)} default view. {@link
  * #removeEmptyTitledViews} deletes those Domino stubs so only the starred curated view remains (and
- * {@code $ViewFrameset} can open it by name).
+ * {@code $ViewFrameset} can open it by name). The parentheses keep {@code ($Kyber)} out of the
+ * Notes navigator and View menu. Notes displays {@code ($All)} as All Documents, so the blank view
+ * uses {@code ($Kyber)}.
  */
 final class BlankApplication {
 
   private static final String RESOURCE_DIR = "/defaults/blank/";
   private static final String MAIN_FRAMESET = "$MainFrameset";
-  private static final String DEFAULT_VIEW = "All Documents";
+  private static final String DEFAULT_VIEW = "($Kyber)";
 
   /** Same note {@link XPagesProject} installs first — encoding only, not the full OSGi skeleton. */
   private static final String ENCODING_PREFS = ".settings/org.eclipse.core.resources.prefs";
@@ -154,8 +156,8 @@ final class BlankApplication {
 
   /**
    * Deletes Domino's auto-created view notes that have a blank {@code $TITLE}. Those notes are
-   * invisible to {@code getView("All Documents")} but still appear as a second untitled row in
-   * Designer beside the curated default view.
+   * invisible to {@code getView("($Kyber)")} but still appear as a second untitled row in Designer
+   * beside the curated default view.
    */
   static void removeEmptyTitledViews(Database db, JsonArray created, JsonArray failed) {
     List<Integer> stubIds = new ArrayList<>();

@@ -312,7 +312,7 @@ final class SameTitleDupFix {
               "Same-title frameset repair for %s failed: %s", finalName, warn);
         }
       } else {
-        DxlImportFixes.afterImport(db, type, finalName, toImport);
+        DxlImportFixes.afterImport(importer, db, type, finalName, toImport);
       }
       restoreItemsFromDxl(db, twin, stagingDxl);
       restoreBinaryPayload(importer, db, twin, stagingDxl);

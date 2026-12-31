@@ -2,6 +2,7 @@ package se.infoware.domino.kyber.dbrequests.design;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Set;
@@ -37,13 +38,37 @@ class ViewDxlFixTest {
     String fixed = ViewDxlFix.prepareIncomingDxl(WITH_READERS, Set.of("SearchSiteAdmin"));
     assertTrue(fixed.contains("$Readers"));
     assertTrue(fixed.contains("[SearchSiteAdmin]"));
-    assertEquals(WITH_READERS, fixed);
+    assertTrue(fixed.contains("SELECT @All"));
   }
 
   @Test
   void keepsReadersWhenRoleListedWithBrackets() {
     String fixed = ViewDxlFix.prepareIncomingDxl(WITH_READERS, Set.of("[SearchSiteAdmin]"));
     assertTrue(fixed.contains("$Readers"));
+    assertTrue(fixed.contains("bgcolor='white'"));
+  }
+
+  @Test
+  void fillsReadableDefaultsWhenColorsAreOmitted() {
+    String dxl =
+        """
+        <view name='ProbePlainView'>
+        <code event='selection'><formula>SELECT @All</formula></code>
+        </view>
+        """;
+    String fixed = ViewDxlFix.prepareIncomingDxl(dxl);
+    assertTrue(fixed.contains("bgcolor='white'"));
+    assertTrue(fixed.contains("headerlinecount='1'"));
+    assertFalse(fixed.contains("bgcolor='black'"));
+    assertEquals(fixed, ViewDxlFix.prepareIncomingDxl(fixed));
+  }
+
+  @Test
+  void keepsAnExplicitViewBackground() {
+    String dxl = "<view name='X' bgcolor='yellow' headerlinecount='2'></view>";
+    String fixed = ViewDxlFix.withReadableDefaults(dxl);
+    assertTrue(fixed.contains("bgcolor='yellow'"));
+    assertTrue(fixed.contains("headerlinecount='2'"));
   }
 
   @Test
@@ -71,5 +96,12 @@ class ViewDxlFixTest {
     String fixed = ViewDxlFix.prepareIncomingDxl(dxl, Set.of());
     assertTrue(fixed.contains("$Readers"));
     assertTrue(fixed.contains("CN=Alice/O=Org"));
+  }
+
+  @Test
+  void readableDefaultsLeaveNonViewsUnchanged() {
+    assertNull(ViewDxlFix.withReadableDefaults(null));
+    assertEquals("plain", ViewDxlFix.withReadableDefaults("plain"));
+    assertEquals("  ", ViewDxlFix.prepareIncomingDxl("  "));
   }
 }

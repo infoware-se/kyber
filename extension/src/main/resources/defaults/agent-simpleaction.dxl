@@ -7,6 +7,7 @@
 <designchange><datetime dst='true'>20260803T163419,45+02</datetime></designchange>
 <trigger type='actionsmenu'/>
 <documentset type='selected'/>
+<code event='action'><simpleaction action='modifyfield' field='KyberStarter' value='Kyber'/></code>
 <rundata processeddocs='0' exitcode='0'>
 <agentmodified><datetime dst='true'>20260803T163419,45+02</datetime></agentmodified></rundata>
 <item name='$DesignerBuild'><text>Build V1451FP1_06262026</text></item></agent>

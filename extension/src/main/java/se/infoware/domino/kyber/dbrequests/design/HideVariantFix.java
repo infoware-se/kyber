@@ -343,7 +343,7 @@ final class HideVariantFix {
               "Hide-variant frameset repair for %s failed: %s", finalName, warn);
         }
       } else {
-        DxlImportFixes.afterImport(db, type, finalName.trim(), toImport);
+        DxlImportFixes.afterImport(importer, db, type, finalName.trim(), toImport);
       }
     } catch (KeepExceptionServer e) {
       throw e;

@@ -5,7 +5,7 @@
  designerversion='8.5.3' language='en' rows='98% 0px' spacing='0px' borderwidth='0px'
  bordercolor='silver'>
 <frame name='NotesView' targetframe='NotesPreview' border3d='false'><namedelementlink
- type='view' name='All Documents'/></frame>
+ type='view' name='($Kyber)'/></frame>
 <frame name='NotesPreview' border3d='false'><bordercaption show='caption arrows'
  justify='center' open='40%'><code event='value'><formula>"Preview"</formula></code></bordercaption></frame>
 <item name='$$ScriptName' summary='false' sign='true'><text>$ViewFrameset|$ViewFrameset</text></item>

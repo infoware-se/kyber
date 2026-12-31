@@ -23,6 +23,9 @@ import org.w3c.dom.NodeList;
  */
 final class DesignDxl {
 
+  private static final Pattern COMMENT_ITEM =
+      Pattern.compile("(?is)<item\\s+name=(['\"])\\$Comment\\1[^>]*>.*?</item>");
+
   private DesignDxl() {}
 
   static String requireRootName(String dxl, String expectedRoot)
@@ -262,8 +265,10 @@ final class DesignDxl {
   }
 
   /**
-   * Rewrite root {@code name} attribute and sync {@code $TITLE} / {@code $$ScriptName} text items
-   * when present. Used when applying starter DXL to a caller-chosen name.
+   * Rewrite root {@code name} attribute and sync {@code $TITLE} / {@code $$ScriptName} / {@code
+   * $Name} text items when present. Shared-field starters also rename the inner field. File-backed
+   * starters rewrite {@code $FileNames}. An {@code .xsp} rename also rewrites compiled class names
+   * so HTTP can load {@code xsp.NewName}. Used when applying starter DXL to a caller-chosen name.
    */
   static String withName(String dxl, String name, String... expectedRoots)
       throws KeepExceptionWrongDataRequest {
@@ -272,11 +277,58 @@ final class DesignDxl {
     }
     String wanted = name.trim();
     // Validate the root, then edit the original text. A DOM round-trip drops XPage class bytes.
-    parseAndRequireRoot(dxl, expectedRoots);
+    Element root = parseAndRequireRoot(dxl, expectedRoots);
+    String local = root.getLocalName() != null ? root.getLocalName() : root.getTagName();
     String out = replaceRootNameAttribute(dxl, wanted);
-    out = replaceItemText(out, "$TITLE", wanted);
-    out = replaceItemText(out, "$$ScriptName", wanted);
+    out = replaceItemText(out, "$TITLE", xmlText(wanted));
+    out = replaceItemText(out, "$$ScriptName", xmlText(wanted));
+    out = replaceItemText(out, "$Name", xmlText(wanted));
+    if ("sharedfield".equalsIgnoreCase(local)) {
+      out = replaceSharedFieldName(out, wanted);
+    }
+    if ("sharedactions".equalsIgnoreCase(local)) {
+      out =
+          out.replace("title='newsharedaction'", "title='Shared Action'")
+              .replace("title=\"newsharedaction\"", "title=\"Shared Action\"");
+    }
+    if ("imageresource".equalsIgnoreCase(local)) {
+      out = ImageStarter.withName(out, wanted);
+    }
+    if ("appletresource".equalsIgnoreCase(local)) {
+      out = AppletStarter.withName(out, wanted);
+    }
+    out = replaceStarterFileNames(out, wanted);
+    String fileName = XPagesCompiled.fileName(out);
+    if (fileName != null && fileName.toLowerCase(Locale.ROOT).endsWith(".xsp")) {
+      out = XPagesCompiled.withFileName(out, wanted);
+    }
+    out = CompositeComponentStarter.withName(out, wanted);
+    out = CompositeApplicationStarter.withName(out, wanted);
+    out = WiringStarter.withName(out, wanted);
     return out;
+  }
+
+  /**
+   * Domino stores one Shared Actions note per NSF, named {@code $ACTIONS}. A different name imports
+   * that singleton and then fails the later lookup.
+   */
+  static void requireSharedActionsSingleton(String name) throws KeepExceptionWrongDataRequest {
+    if (name != null && "$ACTIONS".equalsIgnoreCase(name.trim())) {
+      return;
+    }
+    throw new KeepExceptionWrongDataRequest("Shared Actions name must be $ACTIONS");
+  }
+
+  /**
+   * Starter LotusScript headers still name the JAR element. Empty create replaces those tokens with
+   * the requested design name.
+   */
+  static String rewriteStarterComments(String dxl, String wanted) {
+    if (dxl == null || dxl.isBlank() || wanted == null || wanted.isBlank()) {
+      return dxl;
+    }
+    String name = wanted.trim();
+    return dxl.replace("newagentlotusscript", name).replace("newscriptlibrarylotusscript", name);
   }
 
   /**
@@ -339,7 +391,23 @@ final class DesignDxl {
     String out =
         dxl.replaceAll("(?is)<noteinfo\\b[^>]*/>", "")
             .replaceAll("(?is)<noteinfo\\b[^>]*>.*?</noteinfo>", "");
-    return withoutReplicaId(out);
+    return withoutDesignerHelpComment(withoutReplicaId(out));
+  }
+
+  /**
+   * JAR starters carry the Designer help URL as the design comment. Empty create leaves the comment
+   * empty, matching a Designer-created note.
+   */
+  static String withoutDesignerHelpComment(String dxl) {
+    if (dxl == null || dxl.isBlank()) {
+      return dxl;
+    }
+    String out =
+        dxl.replaceAll(
+            "(?i)\\scomment=(['\"])https://help\\.hcl-software\\.com/dom_designer/[^'\"]*\\1", "");
+    return out.replaceAll(
+        "(?is)(<item\\s+name=(['\"])\\$Comment\\2[^>]*>\\s*<text>)https://help\\.hcl-software\\.com/dom_designer/[^<]*(</text>)",
+        "$1$3");
   }
 
   /**
@@ -351,6 +419,70 @@ final class DesignDxl {
       return dxl;
     }
     return DxlScan.peelQuotedAttrs(dxl, Set.of("replicaid"));
+  }
+
+  /**
+   * Domino theme import of two {@code $Comment} items rewrites {@code $TITLE}, {@code $Flags}, and
+   * {@code $FileNames} as text lists, and the note is no longer a theme. Keep one {@code $Comment}:
+   * the last non-empty item, otherwise the last item.
+   */
+  static String collapseCommentItems(String dxl) {
+    if (dxl == null || dxl.isBlank()) {
+      return dxl;
+    }
+    Matcher matcher = COMMENT_ITEM.matcher(dxl);
+    List<int[]> spans = new ArrayList<>();
+    List<String> texts = new ArrayList<>();
+    while (matcher.find()) {
+      spans.add(new int[] {matcher.start(), matcher.end()});
+      texts.add(commentItemText(matcher.group()));
+    }
+    if (spans.size() < 2) {
+      return dxl;
+    }
+    int keep = spans.size() - 1;
+    for (int i = spans.size() - 1; i >= 0; i--) {
+      if (!texts.get(i).isEmpty()) {
+        keep = i;
+        break;
+      }
+    }
+    StringBuilder out = new StringBuilder(dxl.length());
+    int cursor = 0;
+    for (int i = 0; i < spans.size(); i++) {
+      int start = spans.get(i)[0];
+      int end = spans.get(i)[1];
+      out.append(dxl, cursor, start);
+      if (i == keep) {
+        out.append(dxl, start, end);
+      }
+      cursor = end;
+    }
+    out.append(dxl, cursor, dxl.length());
+    return out.toString();
+  }
+
+  private static String commentItemText(String item) {
+    if (item == null || item.isBlank()) {
+      return "";
+    }
+    String lower = item.toLowerCase(Locale.ROOT);
+    int open = lower.indexOf("<text");
+    if (open < 0) {
+      return "";
+    }
+    int gt = item.indexOf('>', open);
+    if (gt < 0) {
+      return "";
+    }
+    if (gt > open && item.charAt(gt - 1) == '/') {
+      return "";
+    }
+    int close = lower.indexOf("</text>", gt);
+    if (close < 0) {
+      return "";
+    }
+    return item.substring(gt + 1, close).trim();
   }
 
   /**
@@ -588,6 +720,55 @@ final class DesignDxl {
     }
     return matcher.replaceFirst(
         Matcher.quoteReplacement(matcher.group(1) + wanted + matcher.group(3)));
+  }
+
+  private static String replaceSharedFieldName(String dxl, String wanted) {
+    Matcher field = Pattern.compile("(?is)(<field\\b[^>]*\\bname=)(['\"])(.*?)\\2").matcher(dxl);
+    if (!field.find()) {
+      return dxl;
+    }
+    String quote = field.group(2);
+    return dxl.substring(0, field.start())
+        + field.group(1)
+        + quote
+        + xmlAttr(wanted, quote)
+        + quote
+        + dxl.substring(field.end());
+  }
+
+  /**
+   * Point {@code $FileNames} at the requested name. {@code .xsp} notes are rewritten later so the
+   * compiled class names stay aligned with that file.
+   */
+  private static String replaceStarterFileNames(String dxl, String wanted) {
+    Pattern item =
+        Pattern.compile(
+            "(?is)(<item\\s+name=(['\"])\\$FileNames\\2[^>]*>\\s*<text>)([^<]*)(</text>)");
+    Matcher matcher = item.matcher(dxl);
+    if (!matcher.find()) {
+      return dxl;
+    }
+    String current = matcher.group(3).trim();
+    if (current.toLowerCase(Locale.ROOT).endsWith(".xsp")) {
+      return dxl;
+    }
+    String next = fileNameForWanted(current, wanted);
+    return matcher.replaceFirst(
+        Matcher.quoteReplacement(matcher.group(1) + xmlText(next) + matcher.group(4)));
+  }
+
+  private static String fileNameForWanted(String current, String wanted) {
+    String leaf = wanted.replace('\\', '/');
+    int slash = leaf.lastIndexOf('/');
+    String base = slash >= 0 ? leaf.substring(slash + 1) : leaf;
+    if (base.contains(".")) {
+      return wanted.replace('\\', '/');
+    }
+    int dot = current.lastIndexOf('.');
+    if (dot > 0 && current.indexOf('/') < 0 && current.indexOf('\\') < 0) {
+      return wanted + current.substring(dot);
+    }
+    return wanted;
   }
 
   private static boolean hasTextItem(String dxl, String itemName) {

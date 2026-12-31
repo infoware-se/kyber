@@ -160,7 +160,7 @@ final class BulkOnlyNotes {
    * Prefer specific bulk types; otherwise {@code designnote} catch-all so nothing titled is
    * dropped.
    */
-  private static String classify(String title, String flags, String flagsExt) {
+  static String classify(String title, String flags, String flagsExt) {
     String lower = title.toLowerCase(Locale.ROOT).replace('\\', '/');
     if (lower.startsWith("unid:")) {
       return "designnote";
@@ -189,6 +189,10 @@ final class BulkOnlyNotes {
     }
     if (WebContent.isWebContent(lower, flagsExt)) {
       return "webcontent";
+    }
+    // XPages project files use $Flags ~C4g. A root name such as kyber-empty.txt is still that type.
+    if (flags != null && flags.contains("C4g")) {
+      return "xpagesresource";
     }
     if (lower.startsWith("web-inf/")
         || lower.startsWith(".settings/")

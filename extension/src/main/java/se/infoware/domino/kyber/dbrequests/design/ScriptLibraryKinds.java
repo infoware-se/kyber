@@ -143,7 +143,13 @@ final class ScriptLibraryKinds {
         if (javas.item(i) instanceof Element javaEl) {
           String jn = javaEl.getAttribute("name");
           if (jn != null && jn.toLowerCase(Locale.ROOT).endsWith(".java")) {
-            javaEl.setAttribute("name", wanted + ".java");
+            String javaType = DesignNames.javaTypeName(wanted);
+            javaEl.setAttribute("name", javaType + ".java");
+            String source = javaEl.getTextContent();
+            if (source != null && source.contains("class ")) {
+              javaEl.setTextContent(
+                  source.replaceFirst("(public\\s+class\\s+)\\w+", "$1" + javaType));
+            }
           }
         }
       }
@@ -164,7 +170,7 @@ final class ScriptLibraryKinds {
           out = doctype + out;
         }
       }
-      return out;
+      return DesignDxl.rewriteStarterComments(out, wanted);
     } catch (KeepExceptionWrongDataRequest e) {
       throw e;
     } catch (Exception e) {
