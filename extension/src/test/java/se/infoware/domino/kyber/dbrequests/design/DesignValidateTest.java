@@ -21,6 +21,8 @@ class DesignValidateTest {
         "dry_run_unavailable",
         DesignValidate.codeOf("Importer dry-run needs Create databases & templates"));
     assertEquals("importer_error", DesignValidate.codeOf("DXL import logged an error"));
+    assertEquals(
+        "option_public", DesignValidate.codeOf(DatabaseScriptDxlFix.OPTION_PUBLIC_MESSAGE));
     assertEquals("rejected", DesignValidate.codeOf("something else"));
   }
 

@@ -104,6 +104,21 @@ final class JavaSourceKinds {
   }
 
   /**
+   * Rewrite package and public type so they match the current {@code .java} file name. Copy,
+   * rename, and a named write can otherwise keep the source type.
+   */
+  static String alignToFileName(String dxl) throws KeepExceptionWrongDataRequest {
+    String name = DesignDxl.designName(dxl);
+    if (name == null || name.isBlank()) {
+      return dxl;
+    }
+    if (!name.trim().toLowerCase(Locale.ROOT).endsWith(".java")) {
+      return dxl;
+    }
+    return withName(dxl, name);
+  }
+
+  /**
    * Set the note {@code name}, {@code $TITLE} and {@code $FileNames}, and rewrite package/type in
    * {@code $FileData}. The note name is what the importer looks up after create.
    */

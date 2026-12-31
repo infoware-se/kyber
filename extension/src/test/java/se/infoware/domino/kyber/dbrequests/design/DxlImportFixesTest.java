@@ -111,6 +111,7 @@ class DxlImportFixesTest {
     assertTrue(DxlImportFixes.hasPrepareIncomingFix("compositeapplication"));
     assertTrue(DxlImportFixes.hasPrepareIncomingFix("wiringproperties"));
     assertTrue(DxlImportFixes.hasPrepareIncomingFix("designnote"));
+    assertTrue(DxlImportFixes.hasPrepareIncomingFix("javasource"));
   }
 
   @Test

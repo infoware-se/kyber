@@ -50,7 +50,7 @@ final class DesignUpsert {
         && !"dbicon".equals(t)) {
       String fromDxl = DesignDxl.designName(dxl);
       if (fromDxl != null && !nameHint.equalsIgnoreCase(fromDxl)) {
-        dxl = DesignDxl.withName(dxl, nameHint, rootHints(t).split(","));
+        dxl = DesignCopyRename.renamedDxl(t, dxl, nameHint, rootHints(t));
       }
     }
     JsonObject check = new JsonObject().put("type", t).put("dxl", dxl);

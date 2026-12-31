@@ -222,6 +222,10 @@ final class DesignElementImport {
         WebContent.requireOutsideWebInf(name);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
       }
+      case "javasource" -> {
+        dxl = JavaSourceKinds.alignToFileName(DxlImportFixes.prepareIncoming(db, t, dxl));
+        DxlDesignPatch.importDesign(importer, dxl, db, mode);
+      }
       case "image" -> {
         dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
@@ -669,8 +673,12 @@ final class DesignElementImport {
         if ("webcontent".equals(t)
             || "xspproperties".equals(t)
             || "xpagesresource".equals(t)
-            || "designnote".equals(t)) {
+            || "designnote".equals(t)
+            || "javasource".equals(t)) {
           dxl = DxlImportFixes.prepareIncoming(db, t, dxl);
+        }
+        if ("javasource".equals(t)) {
+          dxl = JavaSourceKinds.alignToFileName(dxl);
         }
         DxlDesignPatch.importDesign(importer, dxl, db, mode);
         final String bulkType = t;

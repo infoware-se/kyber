@@ -55,6 +55,13 @@ public class ValidateDesign extends KyberRequest {
         errors.add(DesignValidate.errorRow(i, element, message));
         precheckOk[i] = false;
       }
+      if (precheckOk[i]
+          && !element.getBoolean("delete", false)
+          && "databasescript".equals(DesignBulkTypes.normalize(element.getString("type", "")))
+          && DatabaseScriptDxlFix.hasOptionPublic(element.getString("dxl", ""))) {
+        errors.add(DesignValidate.errorRow(i, element, DatabaseScriptDxlFix.OPTION_PUBLIC_MESSAGE));
+        precheckOk[i] = false;
+      }
     }
 
     DesignValidateDryRun.Result dry =

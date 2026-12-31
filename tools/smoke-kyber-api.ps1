@@ -2520,6 +2520,12 @@ $code = Invoke-Design GET (Design-Url "databasescript") -OutFile $out
 Assert-Code "GET /databasescript after layout" $code @("200")
 $dbGot = [string]((Get-ResponseText | ConvertFrom-Json).dxl)
 Assert-ClassInDeclarations "databasescript" $dbGot "SmokeDbClass"
+if ($dbGot -match '(?i)Option Public') {
+  Fail "GET /databasescript still has Option Public"
+}
+if ($dbGot -notmatch "Option Declare") {
+  Fail "GET /databasescript lost Option Declare"
+}
 $dbEvents = (Get-DxlEvents $dbGot) -join ","
 if ($dbEvents -ne "options,declarations,initialize,Helper,weekly_data") {
   Fail "databasescript event order '$dbEvents'"
