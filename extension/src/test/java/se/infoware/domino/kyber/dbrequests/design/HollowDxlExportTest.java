@@ -90,6 +90,28 @@ class HollowDxlExportTest {
   }
 
   @Test
+  void styleSheetAndSharedColumnAreExportable() {
+    assertTrue(
+        DesignElementExport.hasRoundTripBody(
+            """
+            <?xml version='1.0' encoding='utf-8'?>
+            <!DOCTYPE stylesheetresource SYSTEM 'xmlschemas/domino_14_5_1.dtd'>
+            <stylesheetresource name='ProbeCss.css' xmlns='http://www.lotus.com/dxl'>
+            <filedata>Ym9keSB7IGNvbG9yOiBibHVlOyB9</filedata>
+            </stylesheetresource>
+            """));
+    assertTrue(
+        DesignElementExport.hasRoundTripBody(
+            """
+            <?xml version='1.0' encoding='utf-8'?>
+            <!DOCTYPE sharedcolumn SYSTEM 'xmlschemas/domino_14_5_1.dtd'>
+            <sharedcolumn name='ProbeSharedColumn' xmlns='http://www.lotus.com/dxl'>
+            <column itemname='$0'><code event='value'><formula>Subject</formula></code></column>
+            </sharedcolumn>
+            """));
+  }
+
+  @Test
   void appletResourceAndDataConnectionAreExportable() {
     // Bulk residual export previously dropped these roots (hasExportableDxl gap).
     assertTrue(

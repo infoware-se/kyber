@@ -170,6 +170,23 @@ final class DesignDxl {
   }
 
   /**
+   * Residual design notes can export as an unnamed {@code <note>}. Round-trip import then uses the
+   * {@code unid:} key from the export row.
+   */
+  static String designNameOrPreferred(String dxl, String preferredName, String... expectedRoots)
+      throws KeepExceptionWrongDataRequest {
+    String named = designName(dxl);
+    if (named != null) {
+      return requireDesignName(dxl, expectedRoots);
+    }
+    requireRootOnlyReturningLocalName(dxl, expectedRoots);
+    if (preferredName != null && !preferredName.isBlank()) {
+      return preferredName.trim();
+    }
+    return requireDesignName(dxl, expectedRoots);
+  }
+
+  /**
    * Shared Actions name: {@code name} attribute, {@code $TITLE}, or {@code $$ScriptName} (often
    * {@code $ACTIONS}). Domino often exports the system note with none of those in DXL while the
    * live note still has {@code $$ScriptName=$ACTIONS}; default to {@code $ACTIONS} so round-trip

@@ -109,11 +109,19 @@ class WebServicesCompileTest {
     assertFalse(namedConsumer.contains("http://localhost"));
     assertFalse(namedConsumer.contains("$ScriptLib_O"));
     assertTrue(namedConsumer.contains("?OpenWebService"));
+    if (WebServices.httpHost(null) != null) {
+      assertTrue(namedConsumer.contains("https://"));
+    }
     assertFalse(namedConsumer.contains("\", \"\", \""));
     String jarText = decodedConsumerJar(namedConsumer);
     assertTrue(jarText.contains("ProbeConsumer"));
     assertFalse(jarText.contains("DefaultProvider.wsdl"));
     assertFalse(jarText.contains("http://localhost"));
+    assertEquals(
+        "dantooine.oninfoware.local",
+        WebServices.preferredHttpHost("emb-mc16250", "dantooine.oninfoware.local"));
+    assertEquals("Dantooine", WebServices.preferredHttpHost("localhost", "Dantooine"));
+    assertEquals(null, WebServices.preferredHttpHost("localhost", " "));
     assertEquals(
         "/ProbeConsumer?OpenWebService",
         WebServices.consumerEndpoint(null, "ProbeConsumer", "ProbeConsumer"));

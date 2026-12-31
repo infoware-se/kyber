@@ -256,7 +256,7 @@ final class DesignUpsert {
       case "scriptlibrary" -> "scriptlibrary";
       case "image", "dbicon" -> "imageresource";
       case "fileresource" -> "fileresource,note";
-      case "stylesheet" -> "stylesheet,note,fileresource";
+      case "stylesheet" -> "stylesheetresource,stylesheet,note,fileresource";
       case "theme" -> "theme,note,fileresource";
       case "sharedfield" -> "sharedfield";
       case "sharedcolumn" -> "sharedcolumn";

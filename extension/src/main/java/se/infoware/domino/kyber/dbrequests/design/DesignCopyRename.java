@@ -104,7 +104,7 @@ final class DesignCopyRename {
     return out;
   }
 
-  private static String rootHints(String type) {
+  static String rootHints(String type) {
     return switch (DesignBulkTypes.normalize(type)) {
       case "form" -> "form";
       case "view" -> "view";
@@ -117,7 +117,7 @@ final class DesignCopyRename {
       case "scriptlibrary" -> "scriptlibrary";
       case "image", "dbicon" -> "imageresource";
       case "fileresource" -> "fileresource,note";
-      case "stylesheet" -> "stylesheet,note,fileresource";
+      case "stylesheet" -> "stylesheetresource,stylesheet,note,fileresource";
       case "theme" -> "theme,note,fileresource";
       case "sharedfield" -> "sharedfield";
       case "sharedcolumn" -> "sharedcolumn";

@@ -116,7 +116,9 @@ final class DesignCrud {
       String fromDxl =
           "sharedactions".equals(t)
               ? DesignDxl.requireSharedActionsName(dxl)
-              : DesignDxl.requireDesignName(dxl, dxlRoots);
+              : "designnote".equals(t)
+                  ? DesignDxl.designNameOrPreferred(dxl, nameParam, dxlRoots)
+                  : DesignDxl.requireDesignName(dxl, dxlRoots);
       NamedBody named =
           applyNameParam(
               dxl,
@@ -158,7 +160,7 @@ final class DesignCrud {
 
     DxlImporter importer = request.session().getDxlImporter();
     JsonObject imported =
-        DesignElementImport.importOne(importer, db, t, dxl, request.session(), importMode);
+        DesignElementImport.importOne(importer, db, t, dxl, request.session(), importMode, name);
     String exported = DesignElementLookup.exportDxl(db, t, name, dxl).orElse(dxl);
 
     JsonObject out =
@@ -267,7 +269,7 @@ final class DesignCrud {
 
     DxlImporter importer = request.session().getDxlImporter();
     JsonObject imported =
-        DesignElementImport.importOne(importer, db, t, dxl, request.session(), importMode);
+        DesignElementImport.importOne(importer, db, t, dxl, request.session(), importMode, name);
     String exported = DesignElementLookup.exportDxl(db, t, name, dxl).orElse(dxl);
 
     JsonObject out =
@@ -435,8 +437,9 @@ final class DesignCrud {
   }
 
   /**
-   * On create, a {@code name} query that differs from the DXL renames the note and strips note
-   * identity so the source UNID is not replaced. On replace, a different name is rejected.
+   * On create, strip note identity so GET DXL posted under a new name cannot replace the source
+   * UNID. A {@code name} query that differs from the DXL also rewrites the name. On replace, a
+   * different name is rejected.
    */
   static NamedBody applyNameParam(
       String dxl,
@@ -446,11 +449,13 @@ final class DesignCrud {
       NameRewriter rewriter)
       throws KeepExceptionWrongDataRequest {
     if (nameParam == null || nameParam.isBlank()) {
-      return new NamedBody(dxl, nameFromDxl);
+      String body = mode == DxlDesignPatch.Mode.CREATE ? DesignDxl.forNewNote(dxl) : dxl;
+      return new NamedBody(body, nameFromDxl);
     }
     String wanted = nameParam.trim();
     if (wanted.equalsIgnoreCase(nameFromDxl)) {
-      return new NamedBody(dxl, wanted);
+      String body = mode == DxlDesignPatch.Mode.CREATE ? DesignDxl.forNewNote(dxl) : dxl;
+      return new NamedBody(body, wanted);
     }
     if (mode != DxlDesignPatch.Mode.CREATE) {
       throw new KeepExceptionWrongDataRequest(

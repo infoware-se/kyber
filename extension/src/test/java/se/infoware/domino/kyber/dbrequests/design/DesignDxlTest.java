@@ -69,7 +69,7 @@ class DesignDxlTest {
   }
 
   @Test
-  void roundTripLeavesOutAgentDataAndUntitledViews() {
+  void roundTripLeavesOutAgentDataAndUntitledViews() throws Exception {
     assertEquals(
         "agentdata", DesignDxl.rootLocalName("<agentdata><agent agentname='X'/></agentdata>"));
     assertNull(
@@ -89,6 +89,42 @@ class DesignDxlTest {
             "designnote", "unid:ABC", "<note name='Extra'></note>");
     assertEquals("designnote", note.getString("type"));
     assertEquals("unid:ABC", note.getString("name"));
+    var unnamed =
+        DesignElementExport.residualRoundTrip(
+            "designnote",
+            "unid:ABC",
+            "<note xmlns='http://www.lotus.com/dxl'><item"
+                + " name='$FormulaClass'><text>20108</text></item></note>");
+    assertEquals("designnote", unnamed.getString("type"));
+    assertEquals("unid:ABC", unnamed.getString("name"));
+    assertEquals("", ResidualDesign.fallbackNoteDxl(null));
+    String prepared =
+        ResidualDesign.prepareIncomingDxl(
+            "<note xmlns='http://www.lotus.com/dxl'><item"
+                + " name='$Formula'><formula></formula></item><item"
+                + " name='$FormulaClass'><text>20108</text></item><item"
+                + " name='$Collation'><rawitemdata"
+                + " type='2'>AgATAAEAAEQAZgAAAAYAJFRJVExF</rawitemdata></item><item"
+                + " name='$Collection'><rawitemdata"
+                + " type='3'>AwABACYBAAA=</rawitemdata></item></note>");
+    assertTrue(prepared.contains("class='form'"));
+    assertFalse(prepared.contains("name='$Formula'"));
+    assertFalse(prepared.contains("$Collation"));
+    assertFalse(prepared.contains("$Collection"));
+    assertTrue(prepared.contains("$FormulaClass"));
+    assertEquals(prepared, ResidualDesign.prepareIncomingDxl(prepared));
+    assertEquals(
+        "unid:ABC",
+        DesignDxl.designNameOrPreferred(
+            "<note xmlns='http://www.lotus.com/dxl'><item"
+                + " name='$FormulaClass'><text>20108</text></item></note>",
+            "unid:ABC",
+            "note"));
+    assertThrows(
+        KeepExceptionWrongDataRequest.class,
+        () ->
+            DesignDxl.designNameOrPreferred(
+                "<note xmlns='http://www.lotus.com/dxl'/>", "  ", "note"));
     var icon =
         DesignElementExport.residualRoundTrip(
             "image", "$DBIcon", "<imageresource name='$DBIcon'><png>aa</png></imageresource>");

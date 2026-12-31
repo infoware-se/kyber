@@ -56,6 +56,31 @@ class DesignCrudNameTest {
             FORM, "Old", "  ", DxlDesignPatch.Mode.CREATE, (body, name) -> body);
     assertEquals("Old", out.name());
     assertTrue(out.dxl().contains("name='Old'") || out.dxl().contains("name=\"Old\""));
+    assertFalse(out.dxl().toLowerCase().contains("<noteinfo"));
+  }
+
+  @Test
+  void createKeepsNameAndDropsSourceUnidWhenDxlWasAlreadyRenamed() throws Exception {
+    String renamed = FORM.replace("name='Old'", "name='Clone'").replace(">Old<", ">Clone<");
+    DesignCrud.NamedBody out =
+        DesignCrud.applyNameParam(
+            renamed,
+            "Clone",
+            "Clone",
+            DxlDesignPatch.Mode.CREATE,
+            (body, name) -> DesignDxl.withName(body, name, "form"));
+    assertEquals("Clone", out.name());
+    assertEquals("Clone", DesignDxl.requireDesignName(out.dxl(), "form"));
+    assertFalse(out.dxl().toLowerCase().contains("<noteinfo"));
+    assertFalse(out.dxl().toLowerCase().contains("replicaid="));
+  }
+
+  @Test
+  void replaceKeepsNoteIdentity() throws Exception {
+    DesignCrud.NamedBody out =
+        DesignCrud.applyNameParam(
+            FORM, "Old", "Old", DxlDesignPatch.Mode.REPLACE, (body, name) -> body);
+    assertEquals("Old", out.name());
     assertTrue(out.dxl().toLowerCase().contains("<noteinfo"));
   }
 }
