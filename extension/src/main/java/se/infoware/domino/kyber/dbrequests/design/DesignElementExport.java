@@ -751,7 +751,7 @@ final class DesignElementExport {
     }
   }
 
-  private static void exportBulkOnly(
+  static void exportBulkOnly(
       JsonArray elements,
       Database db,
       DxlExporter exporter,

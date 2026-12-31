@@ -1297,7 +1297,8 @@ function Invoke-ProductSurfaceSmoke {
   $code = Invoke-Design GET (Design-Url "designnotes/NoSuchDesignNote") -OutFile $out
   Assert-NotFound "GET /designnotes missing" $code (Get-ResponseText)
   $designNoteFile = Join-Path $env:TEMP "smoke-designnote.xml"
-  [IO.File]::WriteAllText($designNoteFile, "<note class='form' name='SmokeDesignNote'><item name='`$TITLE'><text>SmokeDesignNote</text></item></note>")
+  # class='form' plus $TITLE imports as a form. $Flags F keeps a named residual design note.
+  [IO.File]::WriteAllText($designNoteFile, "<note name='SmokeDesignNote'><item name='`$TITLE'><text>SmokeDesignNote</text></item><item name='`$Flags'><text>F</text></item></note>")
   $code = Invoke-Design POST (Design-Url "designnotes" "name=SmokeDesignNote") `
     -BodyFile $designNoteFile -ContentType "text/xml" -OutFile $out
   if ($code -eq "409") {

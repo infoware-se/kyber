@@ -26,16 +26,11 @@ public class CreateDatabaseFromTemplate extends KyberRequest {
 
   @Override
   public void process(DbRequestParameters<JsonObject> request) throws Exception {
+    JsonObject incoming = request.incoming;
     String target =
-        firstNonBlank(
-            request.incoming.getString("targetNsfPath"), request.incoming.getString("nsfPath"));
-    String template = request.incoming.getString("templateNsfPath");
-    if (target == null || target.isBlank()) {
-      throw new KeepExceptionWrongDataRequest("nsfPath (target) is required");
-    }
-    if (template == null || template.isBlank()) {
-      throw new KeepExceptionWrongDataRequest("templateNsfPath is required");
-    }
+        firstNonBlank(incoming.getString("targetNsfPath"), incoming.getString("nsfPath"));
+    String template = incoming.getString("templateNsfPath");
+    requirePaths(target, template);
     target = target.trim();
     template = template.trim();
     if (ImportDesign.isKeepConfig(target)) {
@@ -44,7 +39,7 @@ public class CreateDatabaseFromTemplate extends KyberRequest {
 
     KeepJnxSession session = request.session();
     DominoClient.Encryption encryption =
-        ImportDesign.encryptionOf(request.incoming.getString("encryption"));
+        ImportDesign.encryptionOf(incoming.getString("encryption"));
     if (ImportDesign.databaseExists(session, target)) {
       throw KeepException.status(
           "Database already exists: " + target, ErrorClassification.CONFLICT);
@@ -53,6 +48,27 @@ public class CreateDatabaseFromTemplate extends KyberRequest {
     DesignAccess.requireCreateDatabase(session);
     DominoClient client = session.getClient();
     requireTemplate(session, template);
+    request.emit(
+        finishFromTemplate(
+            client, target, template, encryption, blankToNull(incoming.getString("dbTitle"))));
+  }
+
+  static void requirePaths(String target, String template) throws KeepExceptionWrongDataRequest {
+    if (target == null || target.isBlank()) {
+      throw new KeepExceptionWrongDataRequest("nsfPath (target) is required");
+    }
+    if (template == null || template.isBlank()) {
+      throw new KeepExceptionWrongDataRequest("templateNsfPath is required");
+    }
+  }
+
+  static JsonObject finishFromTemplate(
+      DominoClient client,
+      String target,
+      String template,
+      DominoClient.Encryption encryption,
+      String title)
+      throws Exception {
     String[] dest = ImportDesign.serverAndPath(target);
     String[] src = ImportDesign.serverAndPath(template);
     Database created = null;
@@ -63,7 +79,6 @@ public class CreateDatabaseFromTemplate extends KyberRequest {
       }
       // Use the handle returned by create. Re-opening as the REST user fails when the template ACL
       // leaves that user at No Access.
-      String title = blankToNull(request.incoming.getString("dbTitle"));
       if (title != null) {
         created.setTitle(title);
       }
@@ -83,7 +98,7 @@ public class CreateDatabaseFromTemplate extends KyberRequest {
       if (title != null) {
         out.put("dbTitle", title);
       }
-      request.emit(out);
+      return out;
     } catch (Exception failed) {
       discardCreated(client, dest, created);
       if (failed instanceof KeepException keep) {
@@ -96,20 +111,27 @@ public class CreateDatabaseFromTemplate extends KyberRequest {
     }
   }
 
-  private static void requireTemplate(KeepJnxSession session, String template)
+  static void requireTemplate(KeepJnxSession session, String template)
       throws KeepExceptionNotFound {
+    requireTemplate(session == null ? null : session.getClient(), template);
+  }
+
+  static void requireTemplate(DominoClient client, String template) throws KeepExceptionNotFound {
     try {
-      if (!ImportDesign.databaseExists(session, template)) {
+      if (client == null) {
+        return;
+      }
+      String[] where = ImportDesign.serverAndPath(template);
+      client.openDatabase(where[0], where[1]);
+    } catch (Exception openFailed) {
+      if (ImportDesign.isMissingDatabase(openFailed)) {
         throw new KeepExceptionNotFound("Template not found: " + template);
       }
-    } catch (KeepExceptionNotFound missing) {
-      throw missing;
-    } catch (Exception ignored) {
       // The user may be unable to open the template even when the server can copy it.
     }
   }
 
-  private static void discardCreated(DominoClient client, String[] dest, Database created) {
+  static void discardCreated(DominoClient client, String[] dest, Database created) {
     if (created != null) {
       try {
         created.close();
@@ -127,7 +149,7 @@ public class CreateDatabaseFromTemplate extends KyberRequest {
     }
   }
 
-  private static String firstNonBlank(String a, String b) {
+  static String firstNonBlank(String a, String b) {
     if (a != null && !a.isBlank()) {
       return a;
     }
@@ -137,7 +159,7 @@ public class CreateDatabaseFromTemplate extends KyberRequest {
     return null;
   }
 
-  private static String blankToNull(String value) {
+  static String blankToNull(String value) {
     if (value == null) {
       return null;
     }
