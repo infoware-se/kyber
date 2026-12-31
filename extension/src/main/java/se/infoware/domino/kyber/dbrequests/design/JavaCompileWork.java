@@ -1,12 +1,13 @@
 package se.infoware.domino.kyber.dbrequests.design;
 
 import java.io.IOException;
-import java.nio.file.FileSystems;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,28 +21,50 @@ import java.util.concurrent.TimeUnit;
  */
 final class JavaCompileWork {
 
+  private static final Set<PosixFilePermission> DIR_PERMS =
+      EnumSet.of(
+          PosixFilePermission.OWNER_READ,
+          PosixFilePermission.OWNER_WRITE,
+          PosixFilePermission.OWNER_EXECUTE);
+  private static final Set<PosixFilePermission> FILE_PERMS =
+      EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE);
+
   private JavaCompileWork() {}
 
   static Path tempDirectory(String prefix) throws IOException {
     Path dir = unique(prefix);
-    if (posix()) {
+    if (posix(dir)) {
       Files.createDirectory(dir, ownerDir());
     } else {
       Files.createDirectory(dir);
-      ownerOnly(dir, true);
     }
     return dir;
   }
 
   static Path tempFile(String prefix, String suffix) throws IOException {
     Path file = unique(prefix + suffix);
-    if (posix()) {
+    if (posix(file)) {
       Files.createFile(file, ownerFile());
     } else {
       Files.createFile(file);
-      ownerOnly(file, false);
     }
     return file;
+  }
+
+  static Path createDirectory(Path dir) throws IOException {
+    if (dir == null) {
+      throw new IOException("Compile path is missing");
+    }
+    if (Files.notExists(dir)) {
+      if (posix(dir)) {
+        Files.createDirectory(dir, ownerDir());
+      } else {
+        Files.createDirectory(dir);
+      }
+    } else if (posix(dir)) {
+      Files.setPosixFilePermissions(dir, DIR_PERMS);
+    }
+    return dir;
   }
 
   static Path inside(Path work, String fileName) throws IOException {
@@ -56,11 +79,23 @@ final class JavaCompileWork {
     return file;
   }
 
+  static void writeSource(Path file, String source) throws IOException {
+    if (posix(file)) {
+      if (!Files.exists(file)) {
+        Files.createFile(file, ownerFile());
+      } else {
+        Files.setPosixFilePermissions(file, FILE_PERMS);
+      }
+    }
+    Files.writeString(file, source, StandardCharsets.UTF_8);
+    if (posix(file)) {
+      Files.setPosixFilePermissions(file, FILE_PERMS);
+    }
+  }
+
   static void runJavac(Path work, List<String> command) throws IOException, InterruptedException {
     Process process = new ProcessBuilder(command).directory(work.toFile()).start();
-    String stderr =
-        new String(
-            process.getErrorStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+    String stderr = new String(process.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
     if (!process.waitFor(60, TimeUnit.SECONDS)) {
       process.destroyForcibly();
       throw new IOException("javac timed out");
@@ -104,26 +139,15 @@ final class JavaCompileWork {
     return Path.of(System.getProperty("java.io.tmpdir"), safe + UUID.randomUUID());
   }
 
-  private static boolean posix() {
-    return FileSystems.getDefault().supportedFileAttributeViews().contains("posix");
+  private static boolean posix(Path path) {
+    return path.getFileSystem().supportedFileAttributeViews().contains("posix");
   }
 
   private static FileAttribute<Set<PosixFilePermission>> ownerDir() {
-    return PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"));
+    return PosixFilePermissions.asFileAttribute(DIR_PERMS);
   }
 
   private static FileAttribute<Set<PosixFilePermission>> ownerFile() {
-    return PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"));
-  }
-
-  private static void ownerOnly(Path path, boolean executable) {
-    path.toFile().setReadable(false, false);
-    path.toFile().setWritable(false, false);
-    path.toFile().setExecutable(false, false);
-    path.toFile().setReadable(true, true);
-    path.toFile().setWritable(true, true);
-    if (executable) {
-      path.toFile().setExecutable(true, true);
-    }
+    return PosixFilePermissions.asFileAttribute(FILE_PERMS);
   }
 }

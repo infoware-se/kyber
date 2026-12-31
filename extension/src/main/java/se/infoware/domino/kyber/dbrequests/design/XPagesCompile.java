@@ -265,10 +265,9 @@ final class XPagesCompile {
     }
     Path work = JavaCompileWork.tempDirectory("kyber-xpage-");
     try {
-      Path srcDir = JavaCompileWork.inside(work, "xsp");
-      Files.createDirectories(srcDir);
+      Path srcDir = JavaCompileWork.createDirectory(JavaCompileWork.inside(work, "xsp"));
       Path file = JavaCompileWork.inside(srcDir, simple + ".java");
-      Files.writeString(file, source, StandardCharsets.UTF_8);
+      JavaCompileWork.writeSource(file, source);
       List<String> command = new ArrayList<>();
       command.add(javac.toString());
       command.add("-Xlint:-options");

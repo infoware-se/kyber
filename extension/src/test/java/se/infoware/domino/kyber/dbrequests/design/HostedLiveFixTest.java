@@ -58,7 +58,11 @@ class HostedLiveFixTest {
       assertTrue(Files.isDirectory(dir));
       assertTrue(Files.isRegularFile(file));
       assertEquals(dir.resolve("Keep.java"), JavaCompileWork.inside(dir, "Keep.java"));
+      JavaCompileWork.writeSource(dir.resolve("Keep.java"), "class Keep {}");
+      JavaCompileWork.createDirectory(dir.resolve("xsp"));
       assertThrows(Exception.class, () -> JavaCompileWork.inside(dir, "../Escape.java"));
+      assertThrows(Exception.class, () -> JavaCompileWork.inside(null, "Keep.java"));
+      assertThrows(Exception.class, () -> JavaCompileWork.createDirectory(null));
       JavaCompileWork.deleteTree(dir);
       JavaCompileWork.deleteTree(file);
       JavaCompileWork.deleteTree(null);

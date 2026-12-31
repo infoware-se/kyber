@@ -373,7 +373,7 @@ final class JavaDesignCompile {
       }
       for (JavaSource source : sources) {
         Path file = JavaCompileWork.inside(work, safeFileName(source.fileName()));
-        Files.writeString(file, source.body(), StandardCharsets.UTF_8);
+        JavaCompileWork.writeSource(file, source.body());
         command.add(file.toString());
       }
       JavaCompileWork.runJavac(work, command);
