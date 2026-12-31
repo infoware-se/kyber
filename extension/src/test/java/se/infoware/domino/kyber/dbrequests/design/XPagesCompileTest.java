@@ -6,9 +6,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class XPagesCompileTest {
+
+  @BeforeAll
+  static void useHostedStubsWhenDesignerJarsAreMissing() {
+    Path stubs = Path.of("target-hosted/test-classes");
+    if (Files.isDirectory(stubs)
+        && (System.getProperty("kyber.xpages.classpath") == null
+            || System.getProperty("kyber.xpages.classpath").isBlank())) {
+      System.setProperty("kyber.xpages.classpath", stubs.toAbsolutePath().toString());
+    }
+  }
 
   @Test
   void fileDataXmlReadsTheStarterView() throws Exception {
@@ -111,15 +122,8 @@ class XPagesCompileTest {
     String named =
         XPagesCompiled.withFileName(XPagesCompiled.dropClasses(starter), "ProbeXpage.xsp");
     assertFalse(XPagesCompiled.hasClassData(named));
-    String compiled;
-    try {
-      compiled = XPagesCompile.withCompiledClasses(named, false);
-    } catch (Exception e) {
-      return;
-    }
-    if (!XPagesCompiled.hasClassData(compiled)) {
-      return;
-    }
+    String compiled = XPagesCompile.withCompiledClasses(named, false);
+    assertTrue(XPagesCompiled.hasClassData(compiled));
     assertTrue(compiled.contains("WEB-INF/classes/xsp/ProbeXpage.class"));
     assertEquals("ProbeXpage.xsp", XPagesCompiled.fileName(compiled));
   }

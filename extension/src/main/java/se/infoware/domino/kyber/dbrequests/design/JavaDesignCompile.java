@@ -22,7 +22,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.jar.JarEntry;
 import java.util.jar.JarInputStream;
 import java.util.jar.JarOutputStream;
@@ -233,7 +232,11 @@ final class JavaDesignCompile {
         if (entry.isDirectory()) {
           continue;
         }
-        out.put(entry.getName(), in.readAllBytes());
+        String safe = safeJarEntry(entry.getName());
+        if (safe == null) {
+          continue;
+        }
+        out.put(safe, in.readAllBytes());
       }
     }
     return out;
@@ -355,7 +358,7 @@ final class JavaDesignCompile {
     if (javac == null) {
       throw new IOException("javac is required to compile Java design");
     }
-    Path work = Files.createTempDirectory("kyber-java-");
+    Path work = JavaCompileWork.tempDirectory("kyber-java-");
     try {
       List<String> command = new ArrayList<>();
       command.add(javac.toString());
@@ -369,33 +372,18 @@ final class JavaDesignCompile {
         command.add(notesJar.toString() + System.getProperty("path.separator") + work);
       }
       for (JavaSource source : sources) {
-        Path file = work.resolve(safeFileName(source.fileName()));
+        Path file = JavaCompileWork.inside(work, safeFileName(source.fileName()));
         Files.writeString(file, source.body(), StandardCharsets.UTF_8);
         command.add(file.toString());
       }
-      Process process = new ProcessBuilder(command).directory(work.toFile()).start();
-      String stderr = new String(process.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
-      if (!process.waitFor(60, TimeUnit.SECONDS)) {
-        process.destroyForcibly();
-        throw new IOException("javac timed out");
-      }
-      if (process.exitValue() != 0) {
-        throw new IOException("javac failed: " + stderr.trim());
-      }
-      Map<String, byte[]> classes = new LinkedHashMap<>();
-      try (var stream = Files.walk(work)) {
-        for (Path path :
-            stream.filter(p -> p.getFileName().toString().endsWith(".class")).toList()) {
-          classes.put(
-              work.relativize(path).toString().replace('\\', '/'), Files.readAllBytes(path));
-        }
-      }
+      JavaCompileWork.runJavac(work, command);
+      Map<String, byte[]> classes = JavaCompileWork.classFiles(work);
       if (classes.isEmpty()) {
         throw new IOException("javac produced no class files");
       }
       return classes;
     } finally {
-      deleteTree(work);
+      JavaCompileWork.deleteTree(work);
     }
   }
 
@@ -498,7 +486,7 @@ final class JavaDesignCompile {
     if (doc.getAttachment(fileName).isPresent()) {
       doc.removeAttachment(fileName);
     }
-    Path temp = Files.createTempFile("kyber-java-", ".jar");
+    Path temp = JavaCompileWork.tempFile("kyber-java-", ".jar");
     try {
       Files.write(temp, bytes);
       doc.attachFile(temp.toString(), fileName, Attachment.Compression.NONE);
@@ -584,8 +572,31 @@ final class JavaDesignCompile {
     return body.replace("\r\n", "\n").replace('\r', '\n').trim();
   }
 
+  static String safeJarEntry(String fileName) {
+    if (fileName == null || fileName.isBlank()) {
+      return null;
+    }
+    String normalized = fileName.replace('\\', '/');
+    if (normalized.startsWith("/")
+        || normalized.contains(":")
+        || normalized.contains("..")
+        || normalized.contains("\0")) {
+      return null;
+    }
+    Path relative = Path.of(normalized).normalize();
+    if (relative.isAbsolute() || relative.startsWith("..")) {
+      return null;
+    }
+    String safe = relative.toString().replace('\\', '/');
+    return safe.isBlank() || safe.contains("..") ? null : safe;
+  }
+
   private static String safeFileName(String fileName) {
-    String name = Path.of(fileName.replace('\\', '/')).getFileName().toString();
+    String safe = safeJarEntry(fileName);
+    if (safe == null) {
+      return "Source.java";
+    }
+    String name = Path.of(safe).getFileName().toString();
     if (name.isBlank() || name.contains("..")) {
       return "Source.java";
     }
@@ -604,25 +615,6 @@ final class JavaDesignCompile {
 
   private static int lastIndexOfIgnoreCase(String text, String needle, int from) {
     return text.toLowerCase(Locale.ROOT).lastIndexOf(needle.toLowerCase(Locale.ROOT), from);
-  }
-
-  private static void deleteTree(Path root) {
-    if (root == null || !Files.exists(root)) {
-      return;
-    }
-    try (var stream = Files.walk(root)) {
-      stream
-          .sorted((a, b) -> b.compareTo(a))
-          .forEach(path -> {
-            try {
-              Files.deleteIfExists(path);
-            } catch (IOException ignored) {
-              // Temp cleanup is best-effort.
-            }
-          });
-    } catch (IOException ignored) {
-      // Temp cleanup is best-effort.
-    }
   }
 
   record JavaSource(String fileName, String body) {}

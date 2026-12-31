@@ -10,12 +10,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Base64;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -265,11 +263,11 @@ final class XPagesCompile {
     if (classpath.isEmpty()) {
       throw new IOException("XPages compiler jars are missing");
     }
-    Path work = Files.createTempDirectory("kyber-xpage-");
+    Path work = JavaCompileWork.tempDirectory("kyber-xpage-");
     try {
-      Path srcDir = work.resolve("xsp");
+      Path srcDir = JavaCompileWork.inside(work, "xsp");
       Files.createDirectories(srcDir);
-      Path file = srcDir.resolve(simple + ".java");
+      Path file = JavaCompileWork.inside(srcDir, simple + ".java");
       Files.writeString(file, source, StandardCharsets.UTF_8);
       List<String> command = new ArrayList<>();
       command.add(javac.toString());
@@ -281,29 +279,14 @@ final class XPagesCompile {
       command.add("-d");
       command.add(work.toString());
       command.add(file.toString());
-      Process process = new ProcessBuilder(command).directory(work.toFile()).start();
-      String stderr = new String(process.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
-      if (!process.waitFor(60, TimeUnit.SECONDS)) {
-        process.destroyForcibly();
-        throw new IOException("javac timed out");
-      }
-      if (process.exitValue() != 0) {
-        throw new IOException("javac failed: " + stderr.trim());
-      }
-      Map<String, byte[]> classes = new LinkedHashMap<>();
-      try (var stream = Files.walk(work)) {
-        for (Path path :
-            stream.filter(p -> p.getFileName().toString().endsWith(".class")).toList()) {
-          classes.put(
-              work.relativize(path).toString().replace('\\', '/'), Files.readAllBytes(path));
-        }
-      }
+      JavaCompileWork.runJavac(work, command);
+      Map<String, byte[]> classes = JavaCompileWork.classFiles(work);
       if (classes.isEmpty()) {
         throw new IOException("javac produced no XPage class files");
       }
       return classes;
     } finally {
-      deleteTree(work);
+      JavaCompileWork.deleteTree(work);
     }
   }
 
@@ -373,6 +356,16 @@ final class XPagesCompile {
     addJar(found, findPluginJar("com.ibm.xsp.extsn_", "lwpd.xsp.extsn.jar"));
     addJar(found, findPluginJar("com.ibm.xsp.domino_", "lwpd.xsp.domino.jar"));
     addJar(found, findJsfJar());
+    if (found.isEmpty()) {
+      String extra = System.getProperty("kyber.xpages.classpath");
+      if (extra != null && !extra.isBlank()) {
+        for (String part : extra.split(Pattern.quote(System.getProperty("path.separator")))) {
+          if (!part.isBlank() && Files.exists(Path.of(part.trim()))) {
+            found.add(Path.of(part.trim()));
+          }
+        }
+      }
+    }
     return found;
   }
 
@@ -496,18 +489,6 @@ final class XPagesCompile {
 
   private static String escapeJava(String value) {
     return value.replace("\\", "\\\\").replace("\"", "\\\"");
-  }
-
-  private static void deleteTree(Path root) throws IOException {
-    if (root == null || !Files.exists(root)) {
-      return;
-    }
-    try (var stream = Files.walk(root)) {
-      List<Path> paths = stream.sorted((a, b) -> b.compareTo(a)).toList();
-      for (Path path : paths) {
-        Files.deleteIfExists(path);
-      }
-    }
   }
 
   private static final class PageModel {

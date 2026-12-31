@@ -2,7 +2,6 @@ package se.infoware.domino.kyber.dbrequests.design;
 
 import com.hcl.domino.data.Database;
 import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 
 /**
  * Empty composite-application create keeps a Notes Discussion clone inside {@code $FileData},
@@ -13,7 +12,6 @@ import java.util.Base64;
  */
 final class CompositeApplicationStarter {
 
-  private static final int HEADER = 42;
   private static final String PLACEHOLDER = "[rep_id]";
 
   private CompositeApplicationStarter() {}
@@ -34,17 +32,19 @@ final class CompositeApplicationStarter {
     if (dxl == null || dxl.isBlank()) {
       return dxl;
     }
-    FileDataSpan span = fileData(dxl);
+    CdFileData.Span span = CdFileData.fileData(dxl);
     if (span == null) {
       return dxl;
     }
     try {
-      byte[] raw = Base64.getMimeDecoder().decode(span.body.replaceAll("\\s+", ""));
-      if (raw.length <= HEADER) {
+      byte[] raw = CdFileData.decode(span.body());
+      if (raw.length <= CdFileData.HEADER) {
         return dxl;
       }
-      int xmlEnd = xmlEnd(raw);
-      String xml = new String(raw, HEADER, xmlEnd - HEADER, StandardCharsets.ISO_8859_1);
+      int xmlEnd = CdFileData.xmlEnd(raw);
+      String xml =
+          new String(
+              raw, CdFileData.HEADER, xmlEnd - CdFileData.HEADER, StandardCharsets.ISO_8859_1);
       boolean starter = xml.contains(PLACEHOLDER) || xml.contains("com.ibm.portal.blank.paa");
       byte[] next = raw;
       if (starter && wanted != null && !wanted.isBlank()) {
@@ -62,7 +62,7 @@ final class CompositeApplicationStarter {
       if (next == raw) {
         return dxl;
       }
-      return replaceBody(dxl, span, next);
+      return CdFileData.replaceBody(dxl, span, next);
     } catch (IllegalArgumentException e) {
       return dxl;
     }
@@ -79,27 +79,15 @@ final class CompositeApplicationStarter {
             + "</base:nls-string>\n"
             + "  </base:title>\n"
             + "</ibm-portal-composite>\n";
-    byte[] body = xml.getBytes(StandardCharsets.UTF_8);
-    int xmlLen = xmlEnd - HEADER;
-    if (body.length > xmlLen) {
-      return null;
-    }
-    byte[] next = new byte[raw.length];
-    System.arraycopy(raw, 0, next, 0, HEADER);
-    System.arraycopy(body, 0, next, HEADER, body.length);
-    for (int i = HEADER + body.length; i < xmlEnd; i++) {
-      next[i] = ' ';
-    }
-    System.arraycopy(raw, xmlEnd, next, xmlEnd, raw.length - xmlEnd);
-    return next;
+    return CdFileData.padPrefix(raw, xmlEnd, xml.getBytes(StandardCharsets.UTF_8));
   }
 
   static byte[] blankDiscussion(byte[] raw) {
-    if (raw == null || raw.length <= HEADER) {
+    if (raw == null || raw.length <= CdFileData.HEADER) {
       return raw;
     }
-    int xmlEnd = xmlEnd(raw);
-    String latin = new String(raw, StandardCharsets.ISO_8859_1);
+    int xmlEnd = CdFileData.xmlEnd(raw);
+    String latin = CdFileData.latin(raw);
     String tail = latin.substring(xmlEnd);
     String[] tokens = {
       "discussiontabicon",
@@ -123,11 +111,11 @@ final class CompositeApplicationStarter {
     if (raw == null || replica == null || replica.length() != 16) {
       return raw;
     }
-    String latin = new String(raw, StandardCharsets.ISO_8859_1);
+    String latin = CdFileData.latin(raw);
     if (!latin.contains(PLACEHOLDER)) {
       return raw;
     }
-    int xmlEnd = xmlEnd(raw);
+    int xmlEnd = CdFileData.xmlEnd(raw);
     String prefix = latin.substring(0, xmlEnd);
     String tail = latin.substring(xmlEnd);
     String nextPrefix = bindSameLength(prefix, replica);
@@ -170,54 +158,7 @@ final class CompositeApplicationStarter {
     return removed == need ? out.toString() : null;
   }
 
-  private static int xmlEnd(byte[] raw) {
-    for (int i = HEADER; i < raw.length; i++) {
-      if (raw[i] == 0) {
-        return i;
-      }
-    }
-    return raw.length;
-  }
-
-  private static FileDataSpan fileData(String dxl) {
-    int item = indexOfItem(dxl, "$FileData");
-    if (item < 0) {
-      return null;
-    }
-    int rawStart = dxl.indexOf("<rawitemdata", item);
-    if (rawStart < 0) {
-      return null;
-    }
-    int bodyStart = dxl.indexOf('>', rawStart);
-    int bodyEnd = dxl.indexOf("</rawitemdata>", bodyStart);
-    if (bodyStart < 0 || bodyEnd < 0) {
-      return null;
-    }
-    return new FileDataSpan(bodyStart + 1, bodyEnd, dxl.substring(bodyStart + 1, bodyEnd));
-  }
-
-  private static int indexOfItem(String dxl, String name) {
-    String single = "name='" + name + "'";
-    String dbl = "name=\"" + name + "\"";
-    int a = dxl.indexOf(single);
-    int b = dxl.indexOf(dbl);
-    if (a < 0) {
-      return b;
-    }
-    if (b < 0) {
-      return a;
-    }
-    return Math.min(a, b);
-  }
-
-  private static String replaceBody(String dxl, FileDataSpan span, byte[] raw) {
-    String b64 = Base64.getEncoder().encodeToString(raw);
-    return dxl.substring(0, span.start) + "\n" + b64 + "\n" + dxl.substring(span.end);
-  }
-
   private static String xmlText(String value) {
     return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
   }
-
-  private record FileDataSpan(int start, int end, String body) {}
 }

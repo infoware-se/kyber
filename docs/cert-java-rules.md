@@ -7,8 +7,8 @@ Kyber is a KEEP extension. These SEI CERT Oracle Coding Standard for Java rules 
 | IDS00-J Prevent SQL injection | No JDBC in this extension | Not used |
 | IDS01-J Normalize strings before validating them | Design names, NSF paths, and DXL roots are compared after trim and case rules | Existing request validators |
 | IDS03-J Do not log unsanitized user input | Design names and NSF paths reach `KyberLog` | `KyberLog` writes one line and replaces CR/LF |
-| IDS04-J Safely extract files from ZipInputStream | Kyber does not unpack uploaded archives | Not used |
-| IDS07-J Sanitize untrusted data passed to Runtime.exec() | No process launch | Not used |
+| IDS04-J Safely extract files from ZipInputStream | Java design compile reads `%%source%%.jar` and `%%object%%.jar` entries | `JavaDesignCompile.readJar` skips absolute names, drive letters, and `..` segments |
+| IDS07-J Sanitize untrusted data passed to Runtime.exec() | Java agents, Java libraries, and XPages compile with `javac` | `JavaDesignCompile.findJavac` resolves `javac` from `JAVA_HOME` or a JDK path. Arguments are flags and files inside an owner-only work directory |
 | IDS10-J Prevent XML external entity attacks | Every design write parses DXL | `DxlXml` enables secure processing, disables external entities, and blocks external DTDs. Designer `DOCTYPE` stays allowed |
 | IDS16-J Prevent XML injection | Some DXL is still built as text | Element text and class names are escaped. `$ClassIndexItem` class names must match a Java internal-name charset. About/Using text is escaped before it is written |
 | STR02-J Specify locale for case conversion | Design type and hide tokens are case-folded | Call sites that already use `Locale.ROOT` stay that way; remaining `toLowerCase()` sites are review items, not a merge gate |
