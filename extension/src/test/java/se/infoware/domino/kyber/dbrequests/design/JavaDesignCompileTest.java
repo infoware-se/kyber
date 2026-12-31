@@ -28,6 +28,10 @@ class JavaDesignCompileTest {
     assertEquals("ProbeAgentJava.java", sources.get(0).fileName());
     assertTrue(sources.get(0).body().contains("class ProbeAgentJava"));
     assertEquals(List.of("ProbeLibJava"), JavaDesignCompile.libraryRefs(dxl));
+    String listed =
+        "<agent name='KyberJavaLibRun'><item name='$SharedLibraryList'><text>KyberLibJava</text>"
+            + "</item></agent>";
+    assertEquals(List.of("KyberLibJava"), JavaDesignCompile.libraryRefs(listed));
     assertTrue(JavaDesignCompile.isJavaDesign("agent", dxl));
     assertFalse(JavaDesignCompile.isJavaDesign("form", dxl));
   }
@@ -103,6 +107,33 @@ class JavaDesignCompileTest {
   }
 
   @Test
+  void compilesAnAgentAgainstAJavaLibraryJar() throws Exception {
+    if (JavaDesignCompile.findJavac() == null) {
+      return;
+    }
+    Map<String, byte[]> library =
+        JavaDesignCompile.compileSources(
+            List.of(
+                new JavaDesignCompile.JavaSource(
+                    "KyberLibJava.java",
+                    "public class KyberLibJava { public static String hello() { return \"ok\"; }"
+                        + " }")),
+            null);
+    byte[] libraryJar = JavaDesignCompile.packJar(library);
+    Map<String, byte[]> agent =
+        JavaDesignCompile.compileSources(
+            List.of(
+                new JavaDesignCompile.JavaSource(
+                    "KyberJavaLibRun.java",
+                    "public class KyberJavaLibRun { public String run() { return"
+                        + " KyberLibJava.hello(); } }")),
+            null,
+            List.of(libraryJar));
+    assertTrue(agent.keySet().stream().anyMatch(name -> name.endsWith("KyberJavaLibRun.class")));
+    assertFalse(agent.keySet().stream().anyMatch(name -> name.endsWith("KyberLibJava.class")));
+  }
+
+  @Test
   void sourceJarMatchDetectsAChangedJavaBody() throws Exception {
     JavaDesignCompile.JavaSource original =
         new JavaDesignCompile.JavaSource("ProbeLibJava.java", "public class ProbeLibJava {}\r\n");
@@ -141,6 +172,15 @@ class JavaDesignCompileTest {
     assertFalse(forImport.contains(JavaDesignCompile.SOURCE_JAR));
     assertFalse(forImport.contains(JavaDesignCompile.OBJECT_JAR));
     assertEquals(withJars, JavaDesignCompile.dxlForImport("form", withJars));
+    String agent =
+        "<agent name='KyberJavaLibRun'><code event='action'><javaproject>"
+            + "<sharedlibraryref name='KyberLibJava'/>"
+            + "<java name='KyberJavaLibRun.java'>public class KyberJavaLibRun {}</java>"
+            + "</javaproject></code></agent>";
+    String stamped = JavaDesignCompile.dxlForImport("agent", agent);
+    assertTrue(stamped.contains("$SharedLibraryList"));
+    assertTrue(stamped.contains("KyberLibJava"));
+    assertEquals(stamped, JavaDesignCompile.withSharedLibraryList(stamped));
   }
 
   @Test

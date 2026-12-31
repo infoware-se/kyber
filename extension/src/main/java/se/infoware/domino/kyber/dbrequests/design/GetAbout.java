@@ -17,6 +17,7 @@ public class GetAbout extends KyberRequest {
   @Override
   public void process(DbRequestParameters<JsonObject> request) throws Exception {
     Database db = request.db();
+    HelpCommentFix.repairAboutAndUsing(request.session().getDxlImporter(), db, request.session());
     Optional<AboutDocument> opt = db.getDesign().getAboutDocument();
     if (opt.isEmpty()) {
       throw new KeepExceptionNotFound("AboutDocument not found");

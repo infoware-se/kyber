@@ -483,7 +483,12 @@ final class DesignElementImport {
         if (dxl.toLowerCase(Locale.ROOT).contains("<lotusscript")) {
           compileLotusScript(agent.orElse(null), "Agent", name);
         }
-        trace.accept(signNamed(agent, "Agent", name, dxl, comments));
+        if (dxl.toLowerCase(Locale.ROOT).contains("<javaproject")) {
+          // Design-element sign() stores an empty %%object%%.jar. Sign the note document instead.
+          trace.accept(signRawNote(agent, "Agent", name, dxl, comments));
+        } else {
+          trace.accept(signNamed(agent, "Agent", name, dxl, comments));
+        }
       }
       case "customcontrol" -> {
         String requested = DesignDxl.requireDesignName(dxl, "note", "fileresource");
@@ -531,7 +536,7 @@ final class DesignElementImport {
             || WebServices.isLotusScriptDxl(dxl, WebServices.Kind.PROVIDER)) {
           compileLotusScript(el, "WebServiceProvider", name);
         }
-        trace.accept(safeSign(el, dxl, comments));
+        trace.accept(signWebServiceNote(db, WebServices.Kind.PROVIDER, name, dxl, comments));
       }
       case "webserviceconsumer" -> {
         String requested =
@@ -555,7 +560,7 @@ final class DesignElementImport {
             || WebServices.isLotusScriptDxl(dxl, WebServices.Kind.CONSUMER)) {
           compileLotusScript(el, "WebServiceConsumer", name);
         }
-        trace.accept(safeSign(el, dxl, comments));
+        trace.accept(signWebServiceNote(db, WebServices.Kind.CONSUMER, name, dxl, comments));
       }
       case "xpage" -> {
         name = DesignDxl.requireDesignName(dxl, "note", "fileresource", "xpage");
@@ -779,7 +784,7 @@ final class DesignElementImport {
     try {
       Optional<String> live = DesignElementLookup.exportDxl(db, type, name);
       if (live.isEmpty()) {
-        return dxl;
+        return XPagesCompiled.alignClassIdentity(dxl);
       }
       return XPagesCompiled.prepareWrite(dxl, live.get());
     } catch (Exception e) {
@@ -830,6 +835,55 @@ final class DesignElementImport {
         return;
       }
       throw new KeepExceptionServer("XPages class cleanup failed: %s", message);
+    }
+  }
+
+  /**
+   * HTTP web services check the note signature. Design-element sign and GET {@code wassignedby} can
+   * both look signed while {@code ?WSDL} still returns {@code Document is not signed}.
+   */
+  private static SignOutcome signWebServiceNote(
+      Database db, WebServices.Kind kind, String name, String dxl, CommentUpdate comments)
+      throws KeepExceptionServer {
+    String label = kind == WebServices.Kind.PROVIDER ? "WebServiceProvider" : "WebServiceConsumer";
+    WebServices.Entry entry =
+        WebServices.find(db, kind, name)
+            .orElseThrow(() ->
+                new KeepExceptionServer(
+                    "%s %s missing after DXL import; cannot sign", label, name));
+    try {
+      Document doc = entry.document();
+      comments.apply(doc, dxl);
+      doc.sign();
+      doc.save();
+      if (!liveSigned(doc)) {
+        throw new KeepExceptionServer("%s %s is not signed", label, name);
+      }
+      return SignOutcome.signed();
+    } catch (KeepExceptionServer e) {
+      throw e;
+    } catch (Exception e) {
+      String message = e.getMessage() == null ? e.toString() : e.getMessage();
+      throw new KeepExceptionServer("%s %s sign failed: %s", label, name, message);
+    }
+  }
+
+  private static boolean liveSigned(Document doc) {
+    if (doc == null) {
+      return false;
+    }
+    try {
+      if (doc.isSigned()) {
+        return true;
+      }
+    } catch (Exception ignored) {
+      // Fall through to verifySignature.
+    }
+    try {
+      Document.SignatureData data = doc.verifySignature();
+      return data != null && data.getSigner() != null && !data.getSigner().isBlank();
+    } catch (Exception ignored) {
+      return false;
     }
   }
 

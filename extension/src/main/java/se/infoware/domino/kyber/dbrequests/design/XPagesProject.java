@@ -64,6 +64,20 @@ final class XPagesProject {
 
   private XPagesProject() {}
 
+  /** True when {@code name} is one of the OSGi / Eclipse files Kyber writes for a first XPage. */
+  static boolean isSkeletonName(String name) {
+    if (name == null || name.isBlank()) {
+      return false;
+    }
+    String wanted = name.trim().replace('\\', '/');
+    for (String[] row : SKELETON) {
+      if (wanted.equalsIgnoreCase(row[2])) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   static boolean needsEnsure(Database db) throws Exception {
     return BulkOnlyNotes.find(db, "xpagesresource", PLUGIN_XML).isEmpty()
         || BulkOnlyNotes.find(db, "xpagesresource", ENCODING_PREFS).isEmpty();

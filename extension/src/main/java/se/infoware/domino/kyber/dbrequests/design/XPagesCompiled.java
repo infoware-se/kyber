@@ -91,15 +91,31 @@ final class XPagesCompiled {
       if (sourceChanged && classBytesEqual(out, live)) {
         return dropClasses(out);
       }
-      return out;
+      return alignClassIdentity(out);
     }
     if (sourceChanged || !hasClassData(live)) {
-      return out;
+      return alignClassIdentity(out);
     }
     out = copyClassItems(out, live);
-    String wanted = fileName(out);
-    if (wanted != null && !wanted.isBlank()) {
-      out = withFileName(out, wanted);
+    return alignClassIdentity(out);
+  }
+
+  /**
+   * When {@code $FileNames} and the compiled class identity disagree, rename the class bytes. Drop
+   * them when the rename cannot land so {@link XPagesCompile} rebuilds from source.
+   */
+  static String alignClassIdentity(String dxl) throws KeepExceptionWrongDataRequest {
+    if (dxl == null || dxl.isBlank()) {
+      return dxl;
+    }
+    String wanted = fileName(dxl);
+    if (wanted == null || wanted.isBlank()) {
+      return dxl;
+    }
+    String out = withFileName(dxl, wanted);
+    String simple = javaSimpleName(wanted);
+    if (!simple.isEmpty() && hasClassData(out) && !classesMatch(out, simple)) {
+      return dropClasses(out);
     }
     return out;
   }

@@ -67,6 +67,17 @@ class XPagesCompiledTest {
   }
 
   @Test
+  void clonedWriteRenamesCompiledClassIdentity() throws Exception {
+    String live = Files.readString(Path.of("src/main/resources/defaults/xpage.dxl"));
+    String cloned =
+        live.replace("newxpage.xsp", "KyberXpage.xsp").replace("Newxpage.xsp", "KyberXpage.xsp");
+    String out = XPagesCompiled.alignClassIdentity(cloned);
+    assertEquals("KyberXpage.xsp", XPagesCompiled.fileName(out));
+    assertTrue(classBytesContain(out, "$ClassData0", "xsp/KyberXpage"));
+    assertFalse(classBytesContain(out, "$ClassData1", "xsp/Newxpage"));
+  }
+
+  @Test
   void renamedStarterClassSizeMatchesTheClassFile() throws Exception {
     String dxl = Files.readString(Path.of("src/main/resources/defaults/xpage.dxl"));
     String out = XPagesCompiled.withFileName(dxl, "IssueProbe.xsp");

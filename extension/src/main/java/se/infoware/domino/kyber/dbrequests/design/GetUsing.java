@@ -17,6 +17,7 @@ public class GetUsing extends KyberRequest {
   @Override
   public void process(DbRequestParameters<JsonObject> request) throws Exception {
     Database db = request.db();
+    HelpCommentFix.repairAboutAndUsing(request.session().getDxlImporter(), db, request.session());
     Optional<UsingDocument> opt = db.getDesign().getUsingDocument();
     if (opt.isEmpty()) {
       throw new KeepExceptionNotFound("UsingDocument not found");

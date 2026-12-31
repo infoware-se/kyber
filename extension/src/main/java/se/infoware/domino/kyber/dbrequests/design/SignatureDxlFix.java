@@ -10,7 +10,8 @@ import se.infoware.domino.kyber.KyberLog;
  * Restore {@code wassignedby} when Domino DXL export omits the live note signature.
  *
  * <p>Empty create signs outlines, file resources, style sheets, and formula agents. COM {@code
- * IsSigned} is then true, and GET still omits {@code wassignedby}.
+ * IsSigned} is then true, and GET still omits {@code wassignedby}. A leftover {@code $Signature}
+ * item is not treated as signed: HTTP still reports {@code Document is not signed}.
  */
 final class SignatureDxlFix {
 
@@ -47,10 +48,11 @@ final class SignatureDxlFix {
         return true;
       }
     } catch (Exception ignored) {
-      // Fall through to the live $Signature item.
+      // Fall through to verifySignature. A leftover $Signature item is not a live signature.
     }
     try {
-      return note.hasItem("$Signature");
+      Document.SignatureData data = note.verifySignature();
+      return data != null && data.getSigner() != null && !data.getSigner().isBlank();
     } catch (Exception ignored) {
       return false;
     }

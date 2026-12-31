@@ -108,10 +108,27 @@ class WebServicesCompileTest {
     assertFalse(namedConsumer.contains("DefaultProvider"));
     assertFalse(namedConsumer.contains("http://localhost"));
     assertFalse(namedConsumer.contains("$ScriptLib_O"));
+    assertTrue(namedConsumer.contains("?OpenWebService"));
+    assertFalse(namedConsumer.contains("\", \"\", \""));
     String jarText = decodedConsumerJar(namedConsumer);
     assertTrue(jarText.contains("ProbeConsumer"));
     assertFalse(jarText.contains("DefaultProvider.wsdl"));
     assertFalse(jarText.contains("http://localhost"));
+    assertEquals(
+        "/ProbeConsumer?OpenWebService",
+        WebServices.consumerEndpoint(null, "ProbeConsumer", "ProbeConsumer"));
+    String second =
+        WebServices.withName(
+            DesignDxl.withName(namedProvider, "KyberHello", "note"),
+            "KyberHello",
+            WebServices.Kind.PROVIDER);
+    assertTrue(second.contains("<text>KyberHello</text>"));
+    assertFalse(second.contains("ProbeWebService"));
+    assertFalse(second.contains("DefaultProvider"));
+    assertAssistHeader(second);
+    String secondJar = decodedConsumerJar(second);
+    assertTrue(secondJar.contains("KyberHello"));
+    assertFalse(secondJar.contains("ProbeWebService"));
   }
 
   private static void assertAssistHeader(String dxl) {

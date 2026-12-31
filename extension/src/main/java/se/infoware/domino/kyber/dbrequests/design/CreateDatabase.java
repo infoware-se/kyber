@@ -80,6 +80,7 @@ public class CreateDatabase extends KyberRequest {
       if (!ImportDesign.fileName(target).equalsIgnoreCase("kyber_jar.nsf")) {
         BlankApplication.ensure(session, db);
       }
+      HelpCommentFix.repairAboutAndUsing(importer, db, session);
     }
 
     Database createdDb = session.getDatabaseDomino(target);

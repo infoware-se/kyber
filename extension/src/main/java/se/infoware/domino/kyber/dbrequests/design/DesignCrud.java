@@ -94,6 +94,7 @@ final class DesignCrud {
     String nameParam = RequestParams.optionalName(request.incoming);
     String source = "dxl";
     String name;
+    Database db = request.db();
 
     if (dxl == null || dxl.isBlank()) {
       if (!allowEmptyDefault || mode != DxlDesignPatch.Mode.CREATE) {
@@ -109,7 +110,7 @@ final class DesignCrud {
       JsonObject starter =
           DesignDefaults.resolveOne(
               request.session(), t, null, request.incoming.getString("template"));
-      dxl = DesignDxl.forNewNote(rewriteName(t, starter.getString("dxl", ""), name, dxlRoots));
+      dxl = DesignDxl.forNewNote(rewriteName(t, starter.getString("dxl", ""), name, db, dxlRoots));
       source = "default";
     } else {
       String fromDxl =
@@ -122,7 +123,7 @@ final class DesignCrud {
               fromDxl,
               nameParam,
               mode,
-              (body, wanted) -> rewriteName(t, body, wanted, dxlRoots));
+              (body, wanted) -> rewriteName(t, body, wanted, db, dxlRoots));
       dxl = named.dxl();
       name = named.name();
       if ("image".equals(t)) {
@@ -133,7 +134,6 @@ final class DesignCrud {
       DesignDxl.requireSharedActionsSingleton(name);
     }
 
-    Database db = request.db();
     JsonObject xpagesProject = null;
     if (mode == DxlDesignPatch.Mode.CREATE) {
       // XPage / Java only — LS/Formula/JS agents and libraries do not need the OSGi project.
@@ -337,7 +337,7 @@ final class DesignCrud {
       JsonObject starter =
           DesignDefaults.resolveOne(
               request.session(), defaultType, null, request.incoming.getString("template"));
-      dxl = starter.getString("dxl", "");
+      dxl = DesignDxl.forNewNote(starter.getString("dxl", ""));
       source = "default";
       if ("dbicon".equals(t)) {
         dxl = DesignDxl.withName(dxl, DesignElementLookup.DBICON_NAME, "imageresource");
@@ -411,7 +411,8 @@ final class DesignCrud {
     return mode == null ? "write" : mode.name().toLowerCase();
   }
 
-  private static String rewriteName(String type, String dxl, String name, String... dxlRoots)
+  private static String rewriteName(
+      String type, String dxl, String name, Database db, String... dxlRoots)
       throws KeepExceptionWrongDataRequest {
     if ("sharedactions".equals(type)) {
       return DesignDxl.withName(dxl, name, "sharedactions");
@@ -428,7 +429,7 @@ final class DesignCrud {
     }
     if ("webserviceconsumer".equals(type)) {
       return WebServices.withName(
-          DesignDxl.withName(dxl, name, dxlRoots), name, WebServices.Kind.CONSUMER);
+          DesignDxl.withName(dxl, name, dxlRoots), name, WebServices.Kind.CONSUMER, db);
     }
     return DesignDxl.withName(dxl, name, dxlRoots);
   }

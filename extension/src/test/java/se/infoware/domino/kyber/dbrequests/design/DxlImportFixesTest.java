@@ -131,6 +131,16 @@ class DxlImportFixesTest {
     String v = DxlImportFixes.prepareIncoming(null, "view", view);
     assertFalse(v.contains("$Readers"));
     assertTrue(v.contains("bgcolor='white'"));
+    String folder =
+        "<folder name='KyberAllFolder'><code event='selection'><formula>SELECT @All</formula>"
+            + "</code></folder>";
+    String preparedFolder = DxlImportFixes.prepareIncoming(null, "folder", folder);
+    assertTrue(preparedFolder.contains("bgcolor='white'"));
+    String aboutHelp =
+        "<helpaboutdocument comment='https://help.hcl-software.com/dom_designer/14.5.1/index.html'>"
+            + "<body/></helpaboutdocument>";
+    assertFalse(
+        DxlImportFixes.prepareIncoming(null, "about", aboutHelp).contains("help.hcl-software.com"));
 
     String formRef = "<form name='X'><par def='1'><subformref name='ProbeSubform'/></par></form>";
     String preparedFormRef = DxlImportFixes.prepareIncoming(null, "form", formRef);
@@ -255,6 +265,8 @@ class DxlImportFixesTest {
     assertTrue(DxlImportFixes.hasAfterImportFix("scriptlibrary"));
     assertTrue(DxlImportFixes.hasAfterImportFix("xpage"));
     assertTrue(DxlImportFixes.hasAfterImportFix("customcontrol"));
+    assertTrue(DxlImportFixes.hasAfterImportFix("xspproperties"));
+    assertTrue(DxlImportFixes.hasAfterImportFix("xpagesresource"));
     assertTrue(DxlImportFixes.hasPrepareIncomingFix("image"));
   }
 

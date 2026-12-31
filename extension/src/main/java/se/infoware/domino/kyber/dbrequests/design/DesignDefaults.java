@@ -416,6 +416,9 @@ final class DesignDefaults {
         if (!type.equals(t) || !countsAsStarter(el)) {
           continue;
         }
+        if (templateName == null && isXPagesProjectTemplate(type, el.getString("name"))) {
+          continue;
+        }
         if (resolvedKind != null) {
           String detected = detectKind(type, el.getString("dxl", ""));
           if (detected == null || !resolvedKind.equals(detected)) {
@@ -452,6 +455,18 @@ final class DesignDefaults {
       return false;
     }
     return true;
+  }
+
+  /**
+   * The first alphabetical XPages resource on a defaults NSF is {@code .classpath}. Empty create of
+   * another file name must not copy those Eclipse bytes. {@code template=} can still pick a project
+   * file.
+   */
+  static boolean isXPagesProjectTemplate(String type, String name) {
+    if (!"xpagesresource".equals(DesignBulkTypes.normalize(type)) || name == null) {
+      return false;
+    }
+    return XPagesProject.isSkeletonName(name);
   }
 
   /** First match by case-insensitive name (then natural order). Mutates {@code matches} order. */

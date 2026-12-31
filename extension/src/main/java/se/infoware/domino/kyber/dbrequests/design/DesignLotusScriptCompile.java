@@ -513,9 +513,26 @@ final class DesignLotusScriptCompile {
       doc.compileLotusScript();
       doc.save();
       try {
-        el.sign();
-        el.save();
+        if ("webservice".equals(type) || "webserviceconsumer".equals(type)) {
+          // Design-element sign can leave a compiled provider HTTP-unsigned.
+          doc.sign();
+          doc.save();
+          if (!doc.isSigned()) {
+            row.put("message", "sign after compile left the note unsigned");
+            errors.add(row);
+            return;
+          }
+        } else {
+          el.sign();
+          el.save();
+        }
       } catch (Exception signEx) {
+        if ("webservice".equals(type) || "webserviceconsumer".equals(type)) {
+          String message = signEx.getMessage() == null ? signEx.toString() : signEx.getMessage();
+          row.put("message", "sign after compile failed: " + message);
+          errors.add(row);
+          return;
+        }
         // Keep compiled code even if re-sign fails (inconsistent field signatures).
       }
       String missing = missingUseMessage(db, doc);

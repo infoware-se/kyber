@@ -72,6 +72,22 @@ class ViewDxlFixTest {
   }
 
   @Test
+  void fillsReadableDefaultsOnFoldersWhenColorsAreOmitted() {
+    String dxl =
+        """
+        <folder name='KyberAllFolder'>
+        <code event='selection'><formula>SELECT @All</formula></code>
+        </folder>
+        """;
+    String fixed = ViewDxlFix.prepareIncomingDxl(dxl);
+    assertTrue(fixed.contains("<folder"));
+    assertTrue(fixed.contains("bgcolor='white'"));
+    assertTrue(fixed.contains("totalscolor='#0066b0'"));
+    assertFalse(fixed.contains("bgcolor='black'"));
+    assertEquals(fixed, ViewDxlFix.prepareIncomingDxl(fixed));
+  }
+
+  @Test
   void stripsWhenAnyBracketedRoleMissing() {
     String dxl =
         """

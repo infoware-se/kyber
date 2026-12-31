@@ -22,8 +22,8 @@ import se.infoware.domino.kyber.KyberLog;
  * role is absent on the target ACL; keep them when every bracketed role already exists (ACL is
  * imported first on a full round-trip). Strips are logged via {@link KyberLog}.
  *
- * <p>{@code view_readable_defaults} (pre-import): view DXL that omits color attributes is stored as
- * {@code bgcolor='black'} and {@code headerlinecount='0'}. Fill those from the starter view.
+ * <p>{@code view_readable_defaults} (pre-import): view or folder DXL that omits color attributes is
+ * stored as {@code bgcolor='black'} and {@code headerlinecount='0'}. Fill those from the starter.
  */
 final class ViewDxlFix {
 
@@ -65,18 +65,19 @@ final class ViewDxlFix {
   }
 
   /**
-   * Domino stores omitted view colors as {@code bgcolor='black'} and {@code headerlinecount='0'}.
-   * Fill those attributes from the starter view when the caller left them out.
+   * Domino stores omitted view or folder colors as {@code bgcolor='black'} and {@code
+   * headerlinecount='0'}. Fill those attributes from the starter when the caller left them out.
    */
   static String withReadableDefaults(String dxl) {
     if (dxl == null || dxl.isBlank()) {
       return dxl;
     }
-    Matcher root = Pattern.compile("(?is)<view\\b([^>]*)>").matcher(dxl);
+    Matcher root = Pattern.compile("(?is)<(view|folder)\\b([^>]*)>").matcher(dxl);
     if (!root.find()) {
       return dxl;
     }
-    String attrs = root.group(1);
+    String tag = root.group(1);
+    String attrs = root.group(2);
     String updated = attrs;
     updated = ensureAttr(updated, "bgcolor", "white");
     updated = ensureAttr(updated, "headerlinecount", "1");
@@ -84,10 +85,11 @@ final class ViewDxlFix {
     updated = ensureAttr(updated, "headers", "flat");
     updated = ensureAttr(updated, "altrowcolor", "#f7f7f7");
     updated = ensureAttr(updated, "headerbgcolor", "#0066b0");
+    updated = ensureAttr(updated, "totalscolor", "#0066b0");
     if (updated.equals(attrs)) {
       return dxl;
     }
-    return dxl.substring(0, root.start()) + "<view" + updated + ">" + dxl.substring(root.end());
+    return dxl.substring(0, root.start()) + "<" + tag + updated + ">" + dxl.substring(root.end());
   }
 
   private static String ensureAttr(String attrs, String name, String value) {

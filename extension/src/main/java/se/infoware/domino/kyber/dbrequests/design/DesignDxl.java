@@ -305,6 +305,7 @@ final class DesignDxl {
     out = CompositeComponentStarter.withName(out, wanted);
     out = CompositeApplicationStarter.withName(out, wanted);
     out = WiringStarter.withName(out, wanted);
+    out = DataconnectionStarter.withName(out, wanted);
     return out;
   }
 
