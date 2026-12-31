@@ -12,7 +12,7 @@ Kyber runs as a JAR inside HCL Domino REST API (KEEP / DRAPI). It is an Infoware
 
 | | |
 |--|--|
-| **Version** | 0.26.44 |
+| **Version** | 0.26.45 |
 | **API** | `/api/kyber-v1` |
 | **JAR** | `infoware-kyber.jar` |
 | **Catalog** | OpenAPI version id `kyber` (the Admin UI card) |
@@ -273,6 +273,12 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 ## Improvements
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
+
+**Shipped in 0.26.45**
+
+1. Empty create and named writes now keep the requested identity: folder colors, dataconnection DSN and table, XPages resource bytes, and the consumer Initialize endpoint.
+2. `PUT /xspproperties` restores `$FileData` when Domino reports success without applying the payload. A named XPage write rewrites compiled class identity to the new page name.
+3. GET `/about` and GET `/using` strip the Designer help URL and leave a deleted note missing. Empty-created web services are signed on the note. A Java agent that uses a Java script library compiles and stamps `$SharedLibraryList`.
 
 **Shipped in 0.26.44**
 
