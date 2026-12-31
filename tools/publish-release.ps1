@@ -41,26 +41,48 @@ if ($notes -notmatch [regex]::Escape($hash)) {
   throw "Release notes must include the JAR SHA-256 $hash"
 }
 
-$existing = gh release view $tag --json isDraft,tagName 2>$null
-if ($LASTEXITCODE -eq 0 -and $existing) {
-  $info = $existing | ConvertFrom-Json
+# gh writes "release not found" to stderr. Windows PowerShell treats that native
+# stderr as a terminating error while ErrorActionPreference is Stop.
+function Invoke-Gh {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string[]]$GhArgs
+  )
+  $prev = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    $output = & gh @GhArgs 2>$null
+    return @{
+      ExitCode = $LASTEXITCODE
+      Output = $output
+    }
+  } finally {
+    $ErrorActionPreference = $prev
+  }
+}
+
+$view = Invoke-Gh -GhArgs @("release", "view", $tag, "--json", "isDraft,tagName")
+if ($view.ExitCode -eq 0 -and $view.Output) {
+  $info = $view.Output | ConvertFrom-Json
   if (-not $info.isDraft) {
     throw "Release $tag is already published"
   }
 } else {
-  gh release create $tag --draft --title "Kyber $Version" --notes-file $NotesFile
-  if ($LASTEXITCODE -ne 0) {
+  $created = Invoke-Gh -GhArgs @(
+    "release", "create", $tag, "--draft", "--title", "Kyber $Version", "--notes-file", $NotesFile
+  )
+  if ($created.ExitCode -ne 0) {
     throw "gh release create --draft failed"
   }
 }
 
-gh release upload $tag $jar $sha $sbom --clobber
-if ($LASTEXITCODE -ne 0) {
+$uploaded = Invoke-Gh -GhArgs @("release", "upload", $tag, $jar, $sha, $sbom, "--clobber")
+if ($uploaded.ExitCode -ne 0) {
   throw "gh release upload failed"
 }
 
-gh release edit $tag --draft=false
-if ($LASTEXITCODE -ne 0) {
+$published = Invoke-Gh -GhArgs @("release", "edit", $tag, "--draft=false")
+if ($published.ExitCode -ne 0) {
   throw "gh release edit --draft=false failed"
 }
 
