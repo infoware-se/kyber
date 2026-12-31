@@ -15,7 +15,6 @@ import com.hcl.domino.design.FileResource;
 import com.hcl.domino.design.UsingDocument;
 import com.hcl.domino.dxl.DxlExporter;
 import com.hcl.domino.dxl.DxlImporter;
-import com.hcl.domino.keep.dbrequests.KeepJnxSession;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -199,7 +198,7 @@ class NewDesignWriteCoverageTest {
                 args -> false,
                 "getResultLog",
                 args -> ""));
-    HelpCommentFix.repairAboutAndUsing(importer, db, new KeepJnxSession(), false);
+    HelpCommentFix.repairAboutAndUsing(importer, db, null, false);
     Database missing =
         fake(
             Database.class,
@@ -213,8 +212,8 @@ class NewDesignWriteCoverageTest {
                             a -> Optional.empty(),
                             "getUsingDocument",
                             a -> Optional.empty()))));
-    HelpCommentFix.repairAboutAndUsing(importer, missing, new KeepJnxSession(), false);
-    HelpCommentFix.repairAboutAndUsing(importer, missing, new KeepJnxSession(), true);
+    HelpCommentFix.repairAboutAndUsing(importer, missing, null, false);
+    HelpCommentFix.repairAboutAndUsing(importer, missing, null, true);
     Database broken =
         fake(
             Database.class,
@@ -225,7 +224,7 @@ class NewDesignWriteCoverageTest {
                 },
                 "getDesign",
                 args -> fake(DbDesign.class, Map.of("getAboutDocument", a -> Optional.of(about)))));
-    HelpCommentFix.repairAboutAndUsing(importer, broken, new KeepJnxSession());
+    HelpCommentFix.repairAboutAndUsing(importer, broken, null);
   }
 
   @Test
