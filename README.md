@@ -12,7 +12,7 @@ Kyber runs as a JAR inside HCL Domino REST API (KEEP / DRAPI). It is an Infoware
 
 | | |
 |--|--|
-| **Version** | 0.26.43 |
+| **Version** | 0.26.44 |
 | **API** | `/api/kyber-v1` |
 | **JAR** | `infoware-kyber.jar` |
 | **Catalog** | OpenAPI version id `kyber` (the Admin UI card) |
@@ -273,6 +273,13 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 ## Improvements
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
+
+**Shipped in 0.26.44**
+
+1. Imported LotusScript keeps Designer layout: methods and declarations stay in their own events, so Designer no longer shows the yellow underline warnings on those notes.
+2. A blank database gets readable view and form chrome. The default view is named `($Kyber)` and stays out of the Notes navigator.
+3. Empty create rewrites starter identity for names, `$FileNames`, Java classes, images, applets, web services, composite applications, composite components, and wiring properties. Java agents and Java script libraries compile into `%%object%%.jar`. XPage writes keep `$FileNames` and compiled classes.
+4. Named GET, PUT, DELETE, and PATCH take `client=` (`notes`, `web`, `mobile`) when several Notes/Web/Mobile copies share a title. `hide=` remains an alias.
 
 **Shipped in 0.26.43**
 
