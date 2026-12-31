@@ -36,6 +36,40 @@ class JavaDesignCompileTest {
         "<agent name='KyberJavaLibRun'><item name='$SharedLibraryList'><textlist>"
             + "<text>KyberLibJava</text><text>KyberLibTwo</text></textlist></item></agent>";
     assertEquals(List.of("KyberLibJava", "KyberLibTwo"), JavaDesignCompile.libraryRefs(listedMany));
+    String plainList =
+        "<agent name='KyberJavaLibRun'><item name='$SharedLibraryList'>KyberLibJava"
+            + "</item></agent>";
+    assertEquals(List.of("KyberLibJava"), JavaDesignCompile.libraryRefs(plainList));
+    String taggedPlain =
+        "<agent name='KyberJavaLibRun'><item name='$SharedLibraryList'><textlist>KyberLibJava"
+            + "</textlist></item></agent>";
+    assertEquals(List.of("KyberLibJava"), JavaDesignCompile.libraryRefs(taggedPlain));
+    assertTrue(
+        JavaDesignCompile.libraryRefs(
+                "<agent name='KyberJavaLibRun'><item name='$SharedLibraryList'><text"
+                    + " KyberLibJava</item></agent>")
+            .isEmpty());
+    assertEquals(
+        List.of("KyberLibJava"),
+        JavaDesignCompile.libraryRefs(
+            "<agent name='KyberJavaLibRun'><item name='$SharedLibraryList'><text>KyberLibJava"
+                + "</item></agent>"));
+    assertTrue(
+        JavaDesignCompile.libraryRefs(
+                "<agent name='KyberJavaLibRun'><item"
+                    + " name='$SharedLibraryList'><text</item></agent>")
+            .isEmpty());
+    assertTrue(
+        JavaDesignCompile.libraryRefs(
+                "<agent name='KyberJavaLibRun'><item name='$SharedLibraryList'> </item></agent>")
+            .isEmpty());
+    assertTrue(JavaDesignCompile.libraryRefs("$SharedLibraryList").isEmpty());
+    assertTrue(
+        JavaDesignCompile.libraryRefs(
+                "item name='$SharedLibraryList'><text>KyberLibJava</text></item>")
+            .isEmpty());
+    assertEquals(null, JavaDesignCompile.withSharedLibraryList(null));
+    assertEquals("  ", JavaDesignCompile.withSharedLibraryList("  "));
     assertTrue(JavaDesignCompile.isJavaDesign("agent", dxl));
     assertFalse(JavaDesignCompile.isJavaDesign("form", dxl));
   }

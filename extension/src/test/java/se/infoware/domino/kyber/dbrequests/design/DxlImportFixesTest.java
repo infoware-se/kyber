@@ -26,6 +26,10 @@ class DxlImportFixesTest {
     assertFalse(DxlImportFixes.describe("sharedcolumn").isBlank());
     assertFalse(DxlImportFixes.describe("view").isBlank());
     assertFalse(DxlImportFixes.describe("folder").isBlank());
+    assertFalse(DxlImportFixes.describe("xspproperties").isBlank());
+    assertFalse(DxlImportFixes.describe("xpagesresource").isBlank());
+    assertFalse(DxlImportFixes.describe("fileresource").isBlank());
+    assertFalse(DxlImportFixes.describe("webcontent").isBlank());
     assertEquals("", DxlImportFixes.describe(null));
   }
 

@@ -89,6 +89,12 @@ class DesignPayloadTest {
         java.nio.file.Files.readString(
             java.nio.file.Path.of("src/main/resources/defaults/xpagesresource.dxl"));
     assertEquals(FilePayloadFix.extractPayload(starter), FilePayloadFix.extractPayload(emptied));
+    assertEquals(null, XPagesResource.withPayloadForName(null, "kyber-empty.txt"));
+    assertEquals(classpath, XPagesResource.withPayloadForName(classpath, " "));
+    assertEquals(classpath, XPagesResource.withPayloadForName(classpath, ".classpath"));
+    assertEquals(starter, XPagesResource.withPayloadForName(starter, "kyber-empty.txt"));
+    String bad = "<note><item name='$FileData'><rawitemdata>@@@</rawitemdata></item></note>";
+    assertEquals(bad, XPagesResource.withPayloadForName(bad, "kyber-empty.txt"));
   }
 
   @Test

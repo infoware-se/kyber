@@ -508,6 +508,8 @@ class DesignDxlTest {
     assertTrue(named.contains("objectname='ProbeDataConnection'"));
     assertFalse(named.contains("DefaultDSN"));
     assertFalse(named.contains("DefaultTable"));
+    assertEquals(null, DataconnectionStarter.withName(null, "ProbeDataConnection"));
+    assertEquals("  ", DataconnectionStarter.withName("  ", "ProbeDataConnection"));
   }
 
   @Test

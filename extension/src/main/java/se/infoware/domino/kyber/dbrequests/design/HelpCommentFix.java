@@ -11,8 +11,8 @@ import se.infoware.domino.kyber.KyberLog;
 
 /**
  * Domino blank databases keep the Designer help URL as the About and Using comment. Empty create of
- * named starters already strips that URL. NSF create and GET of those singletons still exported it.
- * Some creates leave About and Using missing; write the JAR starter without that URL.
+ * named starters already strips that URL. NSF create writes missing About and Using from the JAR
+ * starter without that URL. GET rewrites a live note that still stores the help URL.
  */
 final class HelpCommentFix {
 
@@ -21,11 +21,16 @@ final class HelpCommentFix {
   private HelpCommentFix() {}
 
   static void repairAboutAndUsing(DxlImporter importer, Database db, KeepJnxSession session) {
+    repairAboutAndUsing(importer, db, session, true);
+  }
+
+  static void repairAboutAndUsing(
+      DxlImporter importer, Database db, KeepJnxSession session, boolean createMissing) {
     if (importer == null || db == null) {
       return;
     }
-    repairOne(importer, db, session, "about", db.getDesign().getAboutDocument());
-    repairOne(importer, db, session, "using", db.getDesign().getUsingDocument());
+    repairOne(importer, db, session, "about", db.getDesign().getAboutDocument(), createMissing);
+    repairOne(importer, db, session, "using", db.getDesign().getUsingDocument(), createMissing);
   }
 
   private static void repairOne(
@@ -33,9 +38,13 @@ final class HelpCommentFix {
       Database db,
       KeepJnxSession session,
       String type,
-      Optional<? extends DesignElement> found) {
+      Optional<? extends DesignElement> found,
+      boolean createMissing) {
     try {
       if (found.isEmpty()) {
+        if (!createMissing) {
+          return;
+        }
         String starter = DesignDefaults.classpathDxl(type).orElse(null);
         if (starter == null || starter.isBlank()) {
           return;
