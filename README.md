@@ -12,7 +12,7 @@ Kyber runs as a JAR inside HCL Domino REST API (KEEP / DRAPI). It is an Infoware
 
 | | |
 |--|--|
-| **Version** | 0.26.46 |
+| **Version** | 0.26.47 |
 | **API** | `/api/kyber-v1` |
 | **JAR** | `infoware-kyber.jar` |
 | **Catalog** | OpenAPI version id `kyber` (the Admin UI card) |
@@ -273,6 +273,11 @@ Kyber’s pre-release API smoke (`tools/smoke-kyber-api.ps1`) is not Yavin’s p
 ## Improvements
 
 Kyber is the design API on DRAPI (Domino JNX). Ship complete design routes here; [Aldhani](https://github.com/infoware-se/aldhani) wraps a subset behind MCP policy, and [Yavin](https://github.com/infoware-se/yavin) deploys which build runs on a host. A local wishlist for **DRAPI and Domino JNX** (API and docs) stays under `ignore/` and is not published with the repo.
+
+**Shipped in 0.26.47**
+
+1. Copy, rename, named write, and import rewrite a Java source public class, interface, or enum to the `.java` file name.
+2. `PUT /databasescript` strips `Option Public` and keeps `Option Declare`. Validate and compile fail a database script that still has `Option Public`.
 
 **Shipped in 0.26.46**
 

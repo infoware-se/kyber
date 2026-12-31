@@ -88,9 +88,9 @@ class DesignCommentTest {
 
   @Test
   void packagedVersionIsTheCurrentRelease() {
-    assertEquals("0.26.46", DesignComment.version());
+    assertEquals("0.26.47", DesignComment.version());
     String stamped = DesignComment.apply("The Comment", DesignComment.version());
-    assertEquals("Kyber 0.26.46 Infoware - The Comment", stamped);
+    assertEquals("Kyber 0.26.47 Infoware - The Comment", stamped);
     assertEquals(stamped, DesignComment.apply(stamped, DesignComment.version()));
     assertFalse(DesignComment.version().contains("$"));
   }
