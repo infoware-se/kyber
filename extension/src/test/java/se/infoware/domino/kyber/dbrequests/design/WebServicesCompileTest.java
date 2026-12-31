@@ -76,6 +76,26 @@ class WebServicesCompileTest {
     assertTrue(namedProvider.contains("<text>ProbeWebService</text>"));
     assertFalse(namedProvider.contains("DefaultProvider"));
     assertFalse(namedProvider.contains("$AgentHScript_O"));
+    assertAssistHeader(namedProvider);
+    String shortProvider =
+        WebServices.withName(
+            DesignDxl.withName(provider, "ProbeService", "note"),
+            "ProbeService",
+            WebServices.Kind.PROVIDER);
+    assertTrue(shortProvider.contains("<text>ProbeService</text>"));
+    assertFalse(shortProvider.contains("DefaultProvider"));
+    assertAssistHeader(shortProvider);
+    String longProvider =
+        WebServices.withName(
+            DesignDxl.withName(provider, "LongerWebServiceName", "note"),
+            "LongerWebServiceName",
+            WebServices.Kind.PROVIDER);
+    assertTrue(longProvider.contains("<text>LongerWebServiceName</text>"));
+    assertFalse(longProvider.contains("DefaultProvider"));
+    assertAssistHeader(longProvider);
+    String providerJar = decodedConsumerJar(shortProvider);
+    assertTrue(providerJar.contains("ProbeService"));
+    assertFalse(providerJar.contains("DefaultProvider"));
     String consumer =
         java.nio.file.Files.readString(
             java.nio.file.Path.of("src/main/resources/defaults/webserviceconsumer.dxl"));
@@ -92,6 +112,27 @@ class WebServicesCompileTest {
     assertTrue(jarText.contains("ProbeConsumer"));
     assertFalse(jarText.contains("DefaultProvider.wsdl"));
     assertFalse(jarText.contains("http://localhost"));
+  }
+
+  private static void assertAssistHeader(String dxl) {
+    java.util.regex.Matcher action =
+        java.util.regex.Pattern.compile(
+                "(?s)<item name='\\$AssistAction'[^>]*>\\s*<rawitemdata[^>]*>(.*?)</rawitemdata>")
+            .matcher(dxl);
+    assertTrue(action.find());
+    byte[] raw = Base64.getDecoder().decode(action.group(1).replaceAll("\\s+", ""));
+    assertEquals(0x81, raw[0] & 0xff);
+    assertEquals(0x02, raw[1] & 0xff);
+    assertEquals(raw.length - 2, littleEndian(raw, 4));
+    assertEquals(raw.length - 14, littleEndian(raw, 10));
+    assertEquals(0, raw[raw.length - 1]);
+  }
+
+  private static int littleEndian(byte[] raw, int offset) {
+    return (raw[offset] & 0xff)
+        | ((raw[offset + 1] & 0xff) << 8)
+        | ((raw[offset + 2] & 0xff) << 16)
+        | ((raw[offset + 3] & 0xff) << 24);
   }
 
   @Test
@@ -149,8 +190,10 @@ class WebServicesCompileTest {
             || lower.endsWith(".wsdd")
             || lower.endsWith(".properties")
             || lower.endsWith(".xml")
-            || lower.endsWith(".digest")) {
-          out.append(new String(in.readAllBytes(), StandardCharsets.UTF_8)).append('\n');
+            || lower.endsWith(".digest")
+            || lower.contains("wsdl")
+            || lower.contains("apis")) {
+          out.append(new String(in.readAllBytes(), StandardCharsets.ISO_8859_1)).append('\n');
         } else {
           in.readAllBytes();
         }

@@ -78,11 +78,33 @@ final class WebServices {
       out = replaceItemText(out, "$WSEltName", serviceName);
       out = rewriteAssistAction(out, typeName);
       out = COMPILED_PROVIDER.matcher(out).replaceAll("");
-      return out;
+      return rewriteResourceJar(out, typeName, serviceName);
     }
     out = rewriteConsumerSource(out, typeName, serviceName);
     out = COMPILED_CONSUMER.matcher(out).replaceAll("");
-    return rewriteConsumerJar(out, typeName, serviceName);
+    return rewriteResourceJar(out, typeName, serviceName);
+  }
+
+  /**
+   * {@code $AssistAction} is a LotusScript CD record. Bytes 4 and 10 store payload lengths. A class
+   * rename that changes the record length must update those fields, or import returns error 519.
+   */
+  private static void patchAssistHeader(byte[] raw) {
+    if (raw == null || raw.length < 14) {
+      return;
+    }
+    if ((raw[0] & 0xff) != 0x81 || (raw[1] & 0xff) != 0x02) {
+      return;
+    }
+    putLittleEndian(raw, 4, raw.length - 2);
+    putLittleEndian(raw, 10, raw.length - 14);
+  }
+
+  private static void putLittleEndian(byte[] raw, int offset, int value) {
+    raw[offset] = (byte) (value & 0xff);
+    raw[offset + 1] = (byte) ((value >> 8) & 0xff);
+    raw[offset + 2] = (byte) ((value >> 16) & 0xff);
+    raw[offset + 3] = (byte) ((value >> 24) & 0xff);
   }
 
   private static String replaceItemText(String dxl, String itemName, String wanted) {
@@ -105,13 +127,12 @@ final class WebServices {
       return dxl.replace("DefaultProvider", typeName);
     }
     try {
-      String decoded =
-          new String(
-              Base64.getDecoder().decode(action.group(3).replaceAll("\\s+", "")),
-              StandardCharsets.ISO_8859_1);
+      byte[] raw = Base64.getDecoder().decode(action.group(3).replaceAll("\\s+", ""));
+      String decoded = new String(raw, StandardCharsets.ISO_8859_1);
       String rewritten = decoded.replace("DefaultProvider", typeName);
-      String b64 =
-          Base64.getEncoder().encodeToString(rewritten.getBytes(StandardCharsets.ISO_8859_1));
+      byte[] next = rewritten.getBytes(StandardCharsets.ISO_8859_1);
+      patchAssistHeader(next);
+      String b64 = Base64.getEncoder().encodeToString(next);
       return dxl.substring(0, action.start(3)) + "\n" + b64 + "\n" + dxl.substring(action.end(3));
     } catch (IllegalArgumentException e) {
       return dxl;
@@ -124,8 +145,8 @@ final class WebServices {
         .replace("http://localhost", "");
   }
 
-  private static String rewriteConsumerJar(String dxl, String typeName, String serviceName) {
-    int[] span = consumerJarFileData(dxl);
+  private static String rewriteResourceJar(String dxl, String typeName, String serviceName) {
+    int[] span = resourceJarFileData(dxl);
     if (span == null) {
       return dxl;
     }
@@ -142,8 +163,8 @@ final class WebServices {
     }
   }
 
-  /** Start and end of the consumer {@code %%webserviceresource%%.jar} {@code filedata} body. */
-  private static int[] consumerJarFileData(String dxl) {
+  /** Start and end of the {@code %%webserviceresource%%.jar} {@code filedata} body. */
+  private static int[] resourceJarFileData(String dxl) {
     if (dxl == null) {
       return null;
     }
@@ -195,6 +216,8 @@ final class WebServices {
                   .replace("DefaultProvider", typeName)
                   .replace("http://localhost", "");
           data = text.getBytes(StandardCharsets.UTF_8);
+        } else {
+          data = rewriteUtfNames(data, typeName, serviceName);
         }
         ZipEntry next = new ZipEntry(name);
         out.putNextEntry(next);
@@ -214,7 +237,51 @@ final class WebServices {
         || lower.endsWith(".wsdd")
         || lower.endsWith(".properties")
         || lower.endsWith(".xml")
-        || lower.endsWith(".digest");
+        || lower.endsWith(".digest")
+        || lower.contains("wsdl");
+  }
+
+  /**
+   * {@code lotus_domino_ws_APIS} stores the class name as a Java modified-UTF string. Replace the
+   * payload and the two-byte length, or the published WSDL keeps {@code DefaultProvider}.
+   */
+  private static byte[] rewriteUtfNames(byte[] data, String typeName, String serviceName) {
+    byte[] next = replaceUtf(data, "DefaultProviderService", serviceName);
+    return replaceUtf(next, "DefaultProvider", typeName);
+  }
+
+  private static byte[] replaceUtf(byte[] data, String from, String to) {
+    if (data == null || from == null || to == null) {
+      return data;
+    }
+    byte[] src = from.getBytes(StandardCharsets.US_ASCII);
+    byte[] dst = to.getBytes(StandardCharsets.US_ASCII);
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    int i = 0;
+    while (i < data.length) {
+      if (i + 2 + src.length <= data.length
+          && data[i] == 0
+          && (data[i + 1] & 0xff) == src.length
+          && startsWith(data, i + 2, src)) {
+        out.write(0);
+        out.write(dst.length);
+        out.write(dst, 0, dst.length);
+        i += 2 + src.length;
+      } else {
+        out.write(data[i]);
+        i++;
+      }
+    }
+    return out.toByteArray();
+  }
+
+  private static boolean startsWith(byte[] data, int offset, byte[] token) {
+    for (int i = 0; i < token.length; i++) {
+      if (data[offset + i] != token[i]) {
+        return false;
+      }
+    }
+    return true;
   }
 
   record Entry(Kind kind, String name, Document document) {}
