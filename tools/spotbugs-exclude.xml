@@ -20,6 +20,12 @@
     <Class name="se.infoware.domino.kyber.dbrequests.design.ScriptLibraryDxlFix"/>
     <Method name="insertMethods"/>
   </Match>
+  <!-- Library names must match a design-name charset and are escaped with xmlText. -->
+  <Match>
+    <Bug pattern="POTENTIAL_XML_INJECTION"/>
+    <Class name="se.infoware.domino.kyber.dbrequests.design.JavaDesignCompile"/>
+    <Method name="withSharedLibraryList"/>
+  </Match>
   <!-- javac is resolved from JAVA_HOME or a JDK install; arguments are flags and files inside an owner-only work directory. -->
   <Match>
     <Bug pattern="COMMAND_INJECTION"/>

@@ -32,6 +32,10 @@ class JavaDesignCompileTest {
         "<agent name='KyberJavaLibRun'><item name='$SharedLibraryList'><text>KyberLibJava</text>"
             + "</item></agent>";
     assertEquals(List.of("KyberLibJava"), JavaDesignCompile.libraryRefs(listed));
+    String listedMany =
+        "<agent name='KyberJavaLibRun'><item name='$SharedLibraryList'><textlist>"
+            + "<text>KyberLibJava</text><text>KyberLibTwo</text></textlist></item></agent>";
+    assertEquals(List.of("KyberLibJava", "KyberLibTwo"), JavaDesignCompile.libraryRefs(listedMany));
     assertTrue(JavaDesignCompile.isJavaDesign("agent", dxl));
     assertFalse(JavaDesignCompile.isJavaDesign("form", dxl));
   }

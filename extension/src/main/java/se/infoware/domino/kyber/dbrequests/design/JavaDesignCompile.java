@@ -49,10 +49,7 @@ final class JavaDesignCompile {
       Pattern.compile("(?is)<java\\s+name=(['\"])([^'\"]+)\\1\\s*>(.*?)</java>");
   private static final Pattern LIBRARY_REF =
       Pattern.compile("(?is)<sharedlibraryref\\s+name=(['\"])([^'\"]+)\\1");
-  private static final Pattern SHARED_LIBRARY_LIST =
-      Pattern.compile(
-          "(?is)<item\\s+name=(['\"])\\$SharedLibraryList\\1[^>]*>\\s*(?:<text(?:list)?>)?(.*?)(?:</text(?:list)?>)?\\s*</item>");
-  private static final Pattern LIST_TEXT = Pattern.compile("(?is)<text\\b[^>]*>(.*?)</text>");
+  private static final Pattern SAFE_LIBRARY_NAME = Pattern.compile("[A-Za-z0-9_$./\\\\ -]+");
   private static final Pattern FILE_NAME =
       Pattern.compile("(?is)<file\\b[^>]*\\bname=(['\"])([^'\"]+)\\1");
 
@@ -166,20 +163,85 @@ final class JavaDesignCompile {
     while (matcher.find()) {
       addLibraryName(out, matcher.group(2));
     }
-    Matcher list = SHARED_LIBRARY_LIST.matcher(dxl);
-    if (list.find()) {
-      String body = list.group(2) == null ? "" : list.group(2);
-      Matcher texts = LIST_TEXT.matcher(body);
+    String listBody = sharedLibraryListBody(dxl);
+    if (listBody != null) {
       boolean any = false;
-      while (texts.find()) {
+      int from = 0;
+      while (true) {
+        int textOpen = nextTextTag(listBody, from);
+        if (textOpen < 0) {
+          break;
+        }
+        int textStart = listBody.indexOf('>', textOpen);
+        if (textStart < 0) {
+          break;
+        }
+        int textEnd = indexOfIgnoreCase(listBody, "</text>", textStart);
+        if (textEnd < 0) {
+          break;
+        }
         any = true;
-        addLibraryName(out, texts.group(1));
+        addLibraryName(out, listBody.substring(textStart + 1, textEnd));
+        from = textEnd + "</text>".length();
       }
       if (!any) {
-        addLibraryName(out, body.replaceAll("(?is)<[^>]+>", " "));
+        addLibraryName(out, stripTags(listBody));
       }
     }
     return out;
+  }
+
+  private static int nextTextTag(String text, int from) {
+    int at = from;
+    while (true) {
+      int found = indexOfIgnoreCase(text, "<text", at);
+      if (found < 0) {
+        return -1;
+      }
+      int after = found + "<text".length();
+      if (after >= text.length()) {
+        return -1;
+      }
+      char next = text.charAt(after);
+      if (next == '>' || Character.isWhitespace(next)) {
+        return found;
+      }
+      at = after;
+    }
+  }
+
+  private static String sharedLibraryListBody(String dxl) {
+    int nameAt = indexOfIgnoreCase(dxl, "$SharedLibraryList", 0);
+    if (nameAt < 0) {
+      return null;
+    }
+    int itemStart = lastIndexOfIgnoreCase(dxl, "<item", nameAt);
+    int bodyStart = dxl.indexOf('>', nameAt);
+    int itemEnd = indexOfIgnoreCase(dxl, "</item>", nameAt);
+    if (itemStart < 0 || bodyStart < 0 || itemEnd < 0 || bodyStart > itemEnd) {
+      return null;
+    }
+    return dxl.substring(bodyStart + 1, itemEnd);
+  }
+
+  private static String stripTags(String text) {
+    if (text == null || text.isBlank()) {
+      return "";
+    }
+    StringBuilder out = new StringBuilder(text.length());
+    boolean inTag = false;
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      if (c == '<') {
+        inTag = true;
+      } else if (c == '>') {
+        inTag = false;
+        out.append(' ');
+      } else if (!inTag) {
+        out.append(c);
+      }
+    }
+    return out.toString();
   }
 
   private static void addLibraryName(List<String> out, String raw) {
@@ -187,7 +249,7 @@ final class JavaDesignCompile {
       return;
     }
     String name = raw.trim();
-    if (!name.isBlank() && !out.contains(name)) {
+    if (!name.isBlank() && SAFE_LIBRARY_NAME.matcher(name).matches() && !out.contains(name)) {
       out.add(name);
     }
   }
@@ -327,6 +389,9 @@ final class JavaDesignCompile {
     }
     StringBuilder item = new StringBuilder("<item name='$SharedLibraryList'><textlist>");
     for (String ref : refs) {
+      if (!SAFE_LIBRARY_NAME.matcher(ref).matches()) {
+        continue;
+      }
       item.append("<text>").append(xmlText(ref)).append("</text>");
     }
     item.append("</textlist></item>\n");

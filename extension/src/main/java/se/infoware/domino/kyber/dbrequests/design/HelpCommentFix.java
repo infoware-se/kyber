@@ -35,7 +35,7 @@ final class HelpCommentFix {
       String type,
       Optional<? extends DesignElement> found) {
     try {
-      if (found == null || found.isEmpty()) {
+      if (found.isEmpty()) {
         String starter = DesignDefaults.classpathDxl(type).orElse(null);
         if (starter == null || starter.isBlank()) {
           return;

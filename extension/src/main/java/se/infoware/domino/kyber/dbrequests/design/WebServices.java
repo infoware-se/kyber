@@ -343,7 +343,7 @@ final class WebServices {
       String typeName,
       String serviceName) {
     if (text == null) {
-      return null;
+      return "";
     }
     String out = text;
     if (previousService != null && !previousService.isBlank()) {
