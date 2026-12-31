@@ -12,7 +12,7 @@ import java.io.IOException;
  * Shared DxlImporter settings for design element import - aligned with HCL UpdateDxl.
  *
  * <p>Empty create uses starter DXL under {@code /defaults} and optional {@code kyber.nsf}. Incoming
- * view DXL that omits color attributes gets readable defaults in {@link ViewDxlFix}.
+ * view or folder DXL that omits color attributes gets readable defaults in {@link ViewDxlFix}.
  *
  * <p>Every import removes the DXL {@code replicaid} attribute before Domino reads the payload, so
  * the target NSF keeps its own replica id. Design import does not replace database properties. Data

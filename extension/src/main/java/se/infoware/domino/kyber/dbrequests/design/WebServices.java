@@ -66,6 +66,10 @@ final class WebServices {
    * {@code ?name=}. The consumer starter does not keep {@code http://localhost}.
    */
   static String withName(String dxl, String wanted, Kind kind) {
+    return withName(dxl, wanted, kind, null);
+  }
+
+  static String withName(String dxl, String wanted, Kind kind, Database db) {
     if (dxl == null || dxl.isBlank() || wanted == null || wanted.isBlank() || kind == null) {
       return dxl;
     }
@@ -73,16 +77,24 @@ final class WebServices {
     String serviceName = typeName + "Service";
     String out = dxl;
     if (kind == Kind.PROVIDER) {
+      String previousType = firstNonBlank(itemTextDxl(out, "$WSPortClass"), "DefaultProvider");
+      String previousService =
+          firstNonBlank(itemTextDxl(out, "$WSEltName"), previousType + "Service");
       out = replaceItemText(out, "$WSPortType", typeName);
       out = replaceItemText(out, "$WSPortClass", typeName);
       out = replaceItemText(out, "$WSEltName", serviceName);
-      out = rewriteAssistAction(out, typeName);
+      out = rewriteAssistAction(out, previousType, typeName);
       out = COMPILED_PROVIDER.matcher(out).replaceAll("");
-      return rewriteResourceJar(out, typeName, serviceName);
+      return rewriteResourceJar(out, previousType, previousService, typeName, serviceName, "");
     }
-    out = rewriteConsumerSource(out, typeName, serviceName);
+    String previousType = firstNonBlank(itemTextDxl(out, "$WSPortClass"), "DefaultProvider");
+    String previousService =
+        firstNonBlank(itemTextDxl(out, "$WSEltName"), "DefaultProviderService");
+    String endpoint = consumerEndpoint(db, wanted, typeName);
+    out =
+        rewriteConsumerSource(out, previousType, previousService, typeName, serviceName, endpoint);
     out = COMPILED_CONSUMER.matcher(out).replaceAll("");
-    return rewriteResourceJar(out, typeName, serviceName);
+    return rewriteResourceJar(out, previousType, previousService, typeName, serviceName, endpoint);
   }
 
   /**
@@ -121,15 +133,18 @@ final class WebServices {
         Matcher.quoteReplacement(matcher.group(1) + wanted + matcher.group(3)));
   }
 
-  private static String rewriteAssistAction(String dxl, String typeName) {
+  private static String rewriteAssistAction(String dxl, String previousType, String typeName) {
     Matcher action = ASSIST_ACTION.matcher(dxl);
     if (!action.find()) {
-      return dxl.replace("DefaultProvider", typeName);
+      return replaceNames(
+          dxl, previousType, previousType + "Service", typeName, typeName + "Service");
     }
     try {
       byte[] raw = Base64.getDecoder().decode(action.group(3).replaceAll("\\s+", ""));
       String decoded = new String(raw, StandardCharsets.ISO_8859_1);
-      String rewritten = decoded.replace("DefaultProvider", typeName);
+      String rewritten =
+          replaceNames(
+              decoded, previousType, previousType + "Service", typeName, typeName + "Service");
       byte[] next = rewritten.getBytes(StandardCharsets.ISO_8859_1);
       patchAssistHeader(next);
       String b64 = Base64.getEncoder().encodeToString(next);
@@ -139,13 +154,69 @@ final class WebServices {
     }
   }
 
-  private static String rewriteConsumerSource(String dxl, String typeName, String serviceName) {
-    return dxl.replace("DefaultProviderService", serviceName)
-        .replace("DefaultProvider", typeName)
-        .replace("http://localhost", "");
+  private static String rewriteConsumerSource(
+      String dxl,
+      String previousType,
+      String previousService,
+      String typeName,
+      String serviceName,
+      String endpoint) {
+    return replaceNames(dxl, previousType, previousService, typeName, serviceName)
+        .replace("http://localhost", endpoint == null ? "" : endpoint);
   }
 
-  private static String rewriteResourceJar(String dxl, String typeName, String serviceName) {
+  /**
+   * Empty create must leave a non-empty Initialize endpoint. Prefer a live provider on this NSF,
+   * then a same-name provider path.
+   */
+  static String consumerEndpoint(Database db, String consumerName, String typeName) {
+    String nsf = "";
+    if (db != null) {
+      try {
+        String path = db.getRelativeFilePath();
+        if (path != null && !path.isBlank()) {
+          nsf = path.trim().replace('\\', '/');
+        }
+      } catch (RuntimeException ignored) {
+        nsf = "";
+      }
+    }
+    String provider = matchingProvider(db, consumerName, typeName);
+    String file = provider == null || provider.isBlank() ? typeName : provider;
+    if (nsf.isEmpty()) {
+      return "/" + file + "?OpenWebService";
+    }
+    return "/" + nsf + "/" + file + "?OpenWebService";
+  }
+
+  private static String matchingProvider(Database db, String consumerName, String typeName) {
+    if (db == null) {
+      return typeName;
+    }
+    try {
+      List<Entry> providers = list(db, Kind.PROVIDER);
+      if (providers.isEmpty()) {
+        return typeName;
+      }
+      for (Entry entry : providers) {
+        if (entry.name().equalsIgnoreCase(consumerName)
+            || entry.name().equalsIgnoreCase(typeName)) {
+          return entry.name();
+        }
+      }
+      return providers.get(0).name();
+    } catch (RuntimeException ignored) {
+      return typeName;
+    }
+  }
+
+  private static String rewriteResourceJar(
+      String dxl,
+      String previousType,
+      String previousService,
+      String typeName,
+      String serviceName,
+      String endpoint) {
     int[] span = resourceJarFileData(dxl);
     if (span == null) {
       return dxl;
@@ -153,7 +224,8 @@ final class WebServices {
     try {
       byte[] zip =
           Base64.getDecoder().decode(dxl.substring(span[0], span[1]).replaceAll("\\s+", ""));
-      byte[] rewritten = rewriteZip(zip, typeName, serviceName);
+      byte[] rewritten =
+          rewriteZip(zip, previousType, previousService, typeName, serviceName, endpoint);
       String b64 = Base64.getEncoder().encodeToString(rewritten);
       String out = dxl.substring(0, span[0]) + "\n" + b64 + "\n" + dxl.substring(span[1]);
       return out.replaceFirst(
@@ -196,7 +268,13 @@ final class WebServices {
     return text.toLowerCase(Locale.ROOT).indexOf(token.toLowerCase(Locale.ROOT), from);
   }
 
-  private static byte[] rewriteZip(byte[] zip, String typeName, String serviceName)
+  private static byte[] rewriteZip(
+      byte[] zip,
+      String previousType,
+      String previousService,
+      String typeName,
+      String serviceName,
+      String endpoint)
       throws Exception {
     ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip));
@@ -205,19 +283,15 @@ final class WebServices {
       while ((entry = in.getNextEntry()) != null) {
         byte[] data = in.readAllBytes();
         String name =
-            entry
-                .getName()
-                .replace("DefaultProviderService", serviceName)
-                .replace("DefaultProvider", typeName);
+            replaceNames(entry.getName(), previousType, previousService, typeName, serviceName);
         if (isTextEntry(entry.getName())) {
           String text = new String(data, StandardCharsets.UTF_8);
           text =
-              text.replace("DefaultProviderService", serviceName)
-                  .replace("DefaultProvider", typeName)
-                  .replace("http://localhost", "");
+              replaceNames(text, previousType, previousService, typeName, serviceName)
+                  .replace("http://localhost", endpoint == null ? "" : endpoint);
           data = text.getBytes(StandardCharsets.UTF_8);
         } else {
-          data = rewriteUtfNames(data, typeName, serviceName);
+          data = rewriteUtfNames(data, previousType, previousService, typeName, serviceName);
         }
         ZipEntry next = new ZipEntry(name);
         out.putNextEntry(next);
@@ -245,9 +319,62 @@ final class WebServices {
    * {@code lotus_domino_ws_APIS} stores the class name as a Java modified-UTF string. Replace the
    * payload and the two-byte length, or the published WSDL keeps {@code DefaultProvider}.
    */
-  private static byte[] rewriteUtfNames(byte[] data, String typeName, String serviceName) {
-    byte[] next = replaceUtf(data, "DefaultProviderService", serviceName);
+  private static byte[] rewriteUtfNames(
+      byte[] data,
+      String previousType,
+      String previousService,
+      String typeName,
+      String serviceName) {
+    byte[] next = data;
+    if (previousService != null && !previousService.isBlank()) {
+      next = replaceUtf(next, previousService, serviceName);
+    }
+    next = replaceUtf(next, "DefaultProviderService", serviceName);
+    if (previousType != null && !previousType.isBlank()) {
+      next = replaceUtf(next, previousType, typeName);
+    }
     return replaceUtf(next, "DefaultProvider", typeName);
+  }
+
+  private static String replaceNames(
+      String text,
+      String previousType,
+      String previousService,
+      String typeName,
+      String serviceName) {
+    if (text == null) {
+      return "";
+    }
+    String out = text;
+    if (previousService != null && !previousService.isBlank()) {
+      out = out.replace(previousService, serviceName);
+    }
+    out = out.replace("DefaultProviderService", serviceName);
+    if (previousType != null && !previousType.isBlank()) {
+      out = out.replace(previousType, typeName);
+    }
+    return out.replace("DefaultProvider", typeName);
+  }
+
+  private static String itemTextDxl(String dxl, String itemName) {
+    if (dxl == null || itemName == null || itemName.isBlank()) {
+      return null;
+    }
+    Pattern item =
+        Pattern.compile(
+            "(?is)<item\\s+name=(['\"])"
+                + Pattern.quote(itemName)
+                + "\\1[^>]*>\\s*<text>([^<]*)</text>");
+    Matcher matcher = item.matcher(dxl);
+    if (!matcher.find()) {
+      return null;
+    }
+    String text = matcher.group(2);
+    return text == null || text.isBlank() ? null : text.trim();
+  }
+
+  private static String firstNonBlank(String value, String fallback) {
+    return value == null || value.isBlank() ? fallback : value;
   }
 
   private static byte[] replaceUtf(byte[] data, String from, String to) {

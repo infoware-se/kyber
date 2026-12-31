@@ -108,10 +108,38 @@ class WebServicesCompileTest {
     assertFalse(namedConsumer.contains("DefaultProvider"));
     assertFalse(namedConsumer.contains("http://localhost"));
     assertFalse(namedConsumer.contains("$ScriptLib_O"));
+    assertTrue(namedConsumer.contains("?OpenWebService"));
+    assertFalse(namedConsumer.contains("\", \"\", \""));
     String jarText = decodedConsumerJar(namedConsumer);
     assertTrue(jarText.contains("ProbeConsumer"));
     assertFalse(jarText.contains("DefaultProvider.wsdl"));
     assertFalse(jarText.contains("http://localhost"));
+    assertEquals(
+        "/ProbeConsumer?OpenWebService",
+        WebServices.consumerEndpoint(null, "ProbeConsumer", "ProbeConsumer"));
+    assertEquals(
+        "/ProbeConsumer?OpenWebService",
+        WebServices.consumerEndpoint(fakeDatabase("", false), "ProbeConsumer", "ProbeConsumer"));
+    assertEquals(
+        "/kyber/lab.nsf/ProbeConsumer?OpenWebService",
+        WebServices.consumerEndpoint(
+            fakeDatabase("kyber\\lab.nsf", false), "ProbeConsumer", "ProbeConsumer"));
+    assertEquals(
+        "/ProbeConsumer?OpenWebService",
+        WebServices.consumerEndpoint(
+            fakeDatabase("ignored", true), "ProbeConsumer", "ProbeConsumer"));
+    String second =
+        WebServices.withName(
+            DesignDxl.withName(namedProvider, "KyberHello", "note"),
+            "KyberHello",
+            WebServices.Kind.PROVIDER);
+    assertTrue(second.contains("<text>KyberHello</text>"));
+    assertFalse(second.contains("ProbeWebService"));
+    assertFalse(second.contains("DefaultProvider"));
+    assertAssistHeader(second);
+    String secondJar = decodedConsumerJar(second);
+    assertTrue(secondJar.contains("KyberHello"));
+    assertFalse(secondJar.contains("ProbeWebService"));
   }
 
   private static void assertAssistHeader(String dxl) {
@@ -200,5 +228,49 @@ class WebServicesCompileTest {
       }
     }
     return out.toString();
+  }
+
+  private static com.hcl.domino.data.Database fakeDatabase(String path, boolean throwPath) {
+    return (com.hcl.domino.data.Database)
+        java.lang.reflect.Proxy.newProxyInstance(
+            com.hcl.domino.data.Database.class.getClassLoader(),
+            new Class<?>[] {com.hcl.domino.data.Database.class},
+            (proxy, method, args) -> {
+              if ("getRelativeFilePath".equals(method.getName())) {
+                if (throwPath) {
+                  throw new RuntimeException("path unavailable");
+                }
+                return path;
+              }
+              if ("getAllNoteIds".equals(method.getName())) {
+                return java.lang.reflect.Proxy.newProxyInstance(
+                    com.hcl.domino.data.IDTable.class.getClassLoader(),
+                    new Class<?>[] {com.hcl.domino.data.IDTable.class},
+                    (idProxy, idMethod, idArgs) -> {
+                      if ("isEmpty".equals(idMethod.getName())) {
+                        return true;
+                      }
+                      if ("iterator".equals(idMethod.getName())) {
+                        return java.util.List.of().iterator();
+                      }
+                      Class<?> rt = idMethod.getReturnType();
+                      if (rt == boolean.class) {
+                        return false;
+                      }
+                      if (rt == int.class) {
+                        return 0;
+                      }
+                      return null;
+                    });
+              }
+              Class<?> rt = method.getReturnType();
+              if (rt == boolean.class) {
+                return false;
+              }
+              if (rt == int.class) {
+                return 0;
+              }
+              return null;
+            });
   }
 }

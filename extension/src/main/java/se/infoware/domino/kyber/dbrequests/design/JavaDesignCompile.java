@@ -49,6 +49,7 @@ final class JavaDesignCompile {
       Pattern.compile("(?is)<java\\s+name=(['\"])([^'\"]+)\\1\\s*>(.*?)</java>");
   private static final Pattern LIBRARY_REF =
       Pattern.compile("(?is)<sharedlibraryref\\s+name=(['\"])([^'\"]+)\\1");
+  private static final Pattern SAFE_LIBRARY_NAME = Pattern.compile("[A-Za-z0-9_$./\\\\ -]+");
   private static final Pattern FILE_NAME =
       Pattern.compile("(?is)<file\\b[^>]*\\bname=(['\"])([^'\"]+)\\1");
 
@@ -67,6 +68,7 @@ final class JavaDesignCompile {
         return "Java compile: " + type + " " + name + " missing after import";
       }
       Document doc = live.get();
+      stampLibraryList(doc, type, dxl);
       List<JavaSource> sources = sourcesFromDxl(dxl);
       byte[] incomingObject = jarBytesFromDxl(dxl, OBJECT_JAR);
       byte[] incomingSource = jarBytesFromDxl(dxl, SOURCE_JAR);
@@ -76,15 +78,22 @@ final class JavaDesignCompile {
           writeJar(doc, SOURCE_JAR, incomingSource);
         }
         sign(doc);
+        if (!hasCompiledClasses(readAttachment(doc, OBJECT_JAR))) {
+          return "Java compile failed for " + name + ": %%object%%.jar has no class files";
+        }
         return null;
       }
       if (!hasCompiledClasses(incomingObject)
           && hasCompiledClasses(readAttachment(doc, OBJECT_JAR))
           && sourcesMatchJar(sources, readAttachment(doc, SOURCE_JAR))) {
+        sign(doc);
         return null;
       }
       compileAndAttach(db, type, name, dxl, doc);
       sign(doc);
+      if (!hasCompiledClasses(readAttachment(doc, OBJECT_JAR))) {
+        return "Java compile failed for " + name + ": %%object%%.jar has no class files";
+      }
       return null;
     } catch (Exception e) {
       String message = e.getMessage() == null ? e.toString() : e.getMessage();
@@ -152,12 +161,97 @@ final class JavaDesignCompile {
     }
     Matcher matcher = LIBRARY_REF.matcher(dxl);
     while (matcher.find()) {
-      String name = matcher.group(2).trim();
-      if (!name.isBlank() && !out.contains(name)) {
-        out.add(name);
+      addLibraryName(out, matcher.group(2));
+    }
+    String listBody = sharedLibraryListBody(dxl);
+    if (listBody != null) {
+      boolean any = false;
+      int from = 0;
+      while (true) {
+        int textOpen = nextTextTag(listBody, from);
+        if (textOpen < 0) {
+          break;
+        }
+        int textStart = listBody.indexOf('>', textOpen);
+        if (textStart < 0) {
+          break;
+        }
+        int textEnd = indexOfIgnoreCase(listBody, "</text>", textStart);
+        if (textEnd < 0) {
+          break;
+        }
+        any = true;
+        addLibraryName(out, listBody.substring(textStart + 1, textEnd));
+        from = textEnd + "</text>".length();
+      }
+      if (!any) {
+        addLibraryName(out, stripTags(listBody));
       }
     }
     return out;
+  }
+
+  private static int nextTextTag(String text, int from) {
+    int at = from;
+    while (true) {
+      int found = indexOfIgnoreCase(text, "<text", at);
+      if (found < 0) {
+        return -1;
+      }
+      int after = found + "<text".length();
+      if (after >= text.length()) {
+        return -1;
+      }
+      char next = text.charAt(after);
+      if (next == '>' || Character.isWhitespace(next)) {
+        return found;
+      }
+      at = after;
+    }
+  }
+
+  private static String sharedLibraryListBody(String dxl) {
+    int nameAt = indexOfIgnoreCase(dxl, "$SharedLibraryList", 0);
+    if (nameAt < 0) {
+      return null;
+    }
+    int itemStart = lastIndexOfIgnoreCase(dxl, "<item", nameAt);
+    int bodyStart = dxl.indexOf('>', nameAt);
+    int itemEnd = indexOfIgnoreCase(dxl, "</item>", nameAt);
+    if (itemStart < 0 || bodyStart < 0 || itemEnd < 0 || bodyStart > itemEnd) {
+      return null;
+    }
+    return dxl.substring(bodyStart + 1, itemEnd);
+  }
+
+  private static String stripTags(String text) {
+    if (text == null || text.isBlank()) {
+      return "";
+    }
+    StringBuilder out = new StringBuilder(text.length());
+    boolean inTag = false;
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      if (c == '<') {
+        inTag = true;
+      } else if (c == '>') {
+        inTag = false;
+        out.append(' ');
+      } else if (!inTag) {
+        out.append(c);
+      }
+    }
+    return out.toString();
+  }
+
+  private static void addLibraryName(List<String> out, String raw) {
+    if (raw == null) {
+      return;
+    }
+    String name = raw.trim();
+    if (!name.isBlank() && SAFE_LIBRARY_NAME.matcher(name).matches() && !out.contains(name)) {
+      out.add(name);
+    }
   }
 
   static boolean sourcesMatchJar(List<JavaSource> sources, byte[] sourceJar) {
@@ -278,7 +372,52 @@ final class JavaDesignCompile {
     if (!isJavaDesign(type, dxl)) {
       return dxl;
     }
-    return withoutJarItems(dxl);
+    return withSharedLibraryList(withoutJarItems(dxl));
+  }
+
+  /**
+   * Domino runs a Java agent library from {@code $SharedLibraryList}. DXL {@code sharedlibraryref}
+   * alone can import without that item, and the agent then fails to load the library class.
+   */
+  static String withSharedLibraryList(String dxl) {
+    if (dxl == null || dxl.isBlank()) {
+      return dxl;
+    }
+    List<String> refs = libraryRefs(dxl);
+    if (refs.isEmpty() || dxl.contains("$SharedLibraryList")) {
+      return dxl;
+    }
+    StringBuilder item = new StringBuilder("<item name='$SharedLibraryList'><textlist>");
+    for (String ref : refs) {
+      if (!SAFE_LIBRARY_NAME.matcher(ref).matches()) {
+        continue;
+      }
+      item.append("<text>").append(xmlText(ref)).append("</text>");
+    }
+    item.append("</textlist></item>\n");
+    return insertBeforeClose(dxl, item.toString());
+  }
+
+  private static void stampLibraryList(Document doc, String type, String dxl) throws Exception {
+    if (doc == null || !"agent".equals(type)) {
+      return;
+    }
+    List<String> refs = libraryRefs(dxl);
+    if (refs.isEmpty()) {
+      return;
+    }
+    if (refs.size() == 1) {
+      doc.replaceItemValue("$SharedLibraryList", refs.get(0));
+    } else {
+      doc.replaceItemValue("$SharedLibraryList", refs);
+    }
+  }
+
+  private static String xmlText(String value) {
+    if (value == null) {
+      return "";
+    }
+    return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
   }
 
   static String withoutJarItems(String dxl) {
@@ -354,6 +493,12 @@ final class JavaDesignCompile {
 
   static Map<String, byte[]> compileSources(List<JavaSource> sources, Path notesJar)
       throws IOException, InterruptedException {
+    return compileSources(sources, notesJar, List.of());
+  }
+
+  static Map<String, byte[]> compileSources(
+      List<JavaSource> sources, Path notesJar, List<byte[]> libraryJars)
+      throws IOException, InterruptedException {
     Path javac = findJavac();
     if (javac == null) {
       throw new IOException("javac is required to compile Java design");
@@ -367,9 +512,10 @@ final class JavaDesignCompile {
       command.add("8");
       command.add("-d");
       command.add(work.toString());
-      if (notesJar != null) {
+      String cp = classpath(notesJar, work, libraryJars);
+      if (cp != null) {
         command.add("-cp");
-        command.add(notesJar.toString() + System.getProperty("path.separator") + work);
+        command.add(cp);
       }
       for (JavaSource source : sources) {
         Path file = JavaCompileWork.inside(work, safeFileName(source.fileName()));
@@ -387,6 +533,28 @@ final class JavaDesignCompile {
     }
   }
 
+  private static String classpath(Path notesJar, Path work, List<byte[]> libraryJars)
+      throws IOException {
+    List<String> parts = new ArrayList<>();
+    if (notesJar != null) {
+      parts.add(notesJar.toString());
+    }
+    parts.add(work.toString());
+    if (libraryJars != null) {
+      int i = 0;
+      for (byte[] jar : libraryJars) {
+        if (jar == null || jar.length == 0) {
+          continue;
+        }
+        Path file = JavaCompileWork.inside(work, "lib-" + i + ".jar");
+        JavaCompileWork.writeBytes(file, jar);
+        parts.add(file.toString());
+        i++;
+      }
+    }
+    return parts.isEmpty() ? null : String.join(System.getProperty("path.separator"), parts);
+  }
+
   private static void compileAndAttach(
       Database db, String type, String name, String dxl, Document doc) throws Exception {
     List<JavaSource> sources = new ArrayList<>(sourcesFromDxl(dxl));
@@ -400,18 +568,28 @@ final class JavaDesignCompile {
     for (JavaSource source : sources) {
       ownFiles.add(safeFileName(source.fileName()).replace(".java", ".class"));
     }
+    List<byte[]> libraryJars = new ArrayList<>();
     if ("agent".equals(type)) {
       DxlExporter exporter = DxlExportOptions.create(db);
       for (String libName : libraryRefs(dxl)) {
         Optional<com.hcl.domino.design.ScriptLibrary> lib =
             DesignElementLookup.scriptLibrary(db, libName);
         if (lib.isEmpty()) {
+          throw new IOException("Java script library " + libName + " is missing");
+        }
+        Document libDoc = lib.get().getDocument();
+        byte[] libObject = readAttachment(libDoc, OBJECT_JAR);
+        if (hasCompiledClasses(libObject)) {
+          libraryJars.add(libObject);
           continue;
         }
-        String libDxl = exporter.exportDocument(lib.get().getDocument());
+        String libDxl = exporter.exportDocument(libDoc);
         List<JavaSource> libSources = sourcesFromDxl(libDxl);
         if (libSources.isEmpty()) {
-          libSources = sourcesFromJar(readAttachment(lib.get().getDocument(), SOURCE_JAR));
+          libSources = sourcesFromJar(readAttachment(libDoc, SOURCE_JAR));
+        }
+        if (libSources.isEmpty()) {
+          throw new IOException("Java script library " + libName + " has no compiled classes");
         }
         sources.addAll(libSources);
       }
@@ -422,7 +600,7 @@ final class JavaDesignCompile {
     if (needsNotes && notesJar == null) {
       throw new IOException("Notes.jar is required to compile a Java agent");
     }
-    Map<String, byte[]> classes = compileSources(sources, notesJar);
+    Map<String, byte[]> classes = compileSources(sources, notesJar, libraryJars);
     Map<String, byte[]> sourceEntries = new LinkedHashMap<>();
     List<JavaSource> ownSources = sourcesFromDxl(dxl);
     if (ownSources.isEmpty()) {
@@ -432,18 +610,15 @@ final class JavaDesignCompile {
       sourceEntries.put(
           safeFileName(source.fileName()), source.body().getBytes(StandardCharsets.UTF_8));
     }
-    Map<String, byte[]> objectEntries = classes;
-    if ("scriptlibrary".equals(type)) {
-      objectEntries = new LinkedHashMap<>();
-      for (Map.Entry<String, byte[]> entry : classes.entrySet()) {
-        String simple = Path.of(entry.getKey()).getFileName().toString();
-        if (ownFiles.contains(simple)) {
-          objectEntries.put(entry.getKey(), entry.getValue());
-        }
+    Map<String, byte[]> objectEntries = new LinkedHashMap<>();
+    for (Map.Entry<String, byte[]> entry : classes.entrySet()) {
+      String simple = Path.of(entry.getKey()).getFileName().toString();
+      if (ownFiles.contains(simple)) {
+        objectEntries.put(entry.getKey(), entry.getValue());
       }
-      if (objectEntries.isEmpty()) {
-        objectEntries = classes;
-      }
+    }
+    if (objectEntries.isEmpty()) {
+      objectEntries = classes;
     }
     writeJar(doc, SOURCE_JAR, packJar(sourceEntries));
     writeJar(doc, OBJECT_JAR, packJar(objectEntries));

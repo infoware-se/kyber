@@ -222,6 +222,13 @@ class NsfCreatePolicyTest {
             new JsonObject().put("type", "image").put("name", "$DBIcon")));
     assertTrue(
         DesignDefaults.countsAsStarter(new JsonObject().put("type", "form").put("name", "Main")));
+    assertTrue(DesignDefaults.isXPagesProjectTemplate("xpagesresource", ".classpath"));
+    assertTrue(XPagesProject.isSkeletonName("WEB-INF/faces-config.xml"));
+    assertFalse(DesignDefaults.isXPagesProjectTemplate("xpagesresource", "kyber-empty.txt"));
+    assertFalse(DesignDefaults.isXPagesProjectTemplate("form", ".classpath"));
+    assertFalse(DesignDefaults.isXPagesProjectTemplate("xpagesresource", null));
+    assertFalse(XPagesProject.isSkeletonName(null));
+    assertFalse(XPagesProject.isSkeletonName(" "));
   }
 
   @Test

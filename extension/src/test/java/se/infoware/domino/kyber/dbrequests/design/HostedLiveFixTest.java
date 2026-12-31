@@ -111,6 +111,18 @@ class HostedLiveFixTest {
     assertTrue(SignatureDxlFix.restoreExportedDxl(session, dxl).contains("CN=Session"));
     Document unsigned = document(Map.of("isSigned", args -> false, "hasItem", args -> false));
     assertEquals(dxl, SignatureDxlFix.restoreExportedDxl(unsigned, dxl));
+    Document leftover =
+        document(
+            Map.of(
+                "isSigned",
+                args -> false,
+                "hasItem",
+                args -> "$Signature".equals(args[0]),
+                "verifySignature",
+                args -> {
+                  throw new IllegalStateException("bad signature");
+                }));
+    assertEquals(dxl, SignatureDxlFix.restoreExportedDxl(leftover, dxl));
     Document broken =
         document(
             Map.of(

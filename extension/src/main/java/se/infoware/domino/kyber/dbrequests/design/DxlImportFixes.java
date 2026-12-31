@@ -49,6 +49,9 @@ final class DxlImportFixes {
     fixes.put("sharedcolumn_value_formula", Set.of("sharedcolumn", "view", "folder"));
     fixes.put("java_object_jar", Set.of("agent", "scriptlibrary"));
     fixes.put("xpage_compiled_classes", Set.of("xpage", "customcontrol"));
+    fixes.put(
+        "file_payload_replace",
+        Set.of("xspproperties", "xpagesresource", "fileresource", "webcontent"));
     REGISTERED_FIXES = Map.copyOf(fixes);
 
     Map<String, Set<String>> prepare = new LinkedHashMap<>();
@@ -57,7 +60,8 @@ final class DxlImportFixes {
     prepare.put("formula_dnt_begin", Set.of("form", "subform", "page"));
     prepare.put("picture_button_hidewhen", Set.of("form", "subform", "page"));
     prepare.put("view_readers", Set.of("view", "folder"));
-    prepare.put("view_readable_defaults", Set.of("view"));
+    prepare.put("view_readable_defaults", Set.of("view", "folder"));
+    prepare.put("about_using_help_comment", Set.of("about", "using"));
     prepare.put("subformref_in_par", Set.of("form", "subform", "page"));
     prepare.put("image_mime_imagename", Set.of("image"));
     prepare.put("compositeapplication_empty_starter", Set.of("compositeapplication"));
@@ -135,6 +139,8 @@ final class DxlImportFixes {
       case "frameset" -> FramesetDxlFix.prepareIncomingDxl(dxl);
       case "view", "folder" ->
           ScriptLibraryDxlFix.prepareIncomingDxl(ViewDxlFix.prepareIncomingDxl(db, dxl));
+      case "about", "using" ->
+          ScriptLibraryDxlFix.prepareIncomingDxl(DesignDxl.withoutDesignerHelpComment(dxl));
       case "form", "page", "subform" ->
           ScriptLibraryDxlFix.prepareIncomingDxl(
               SubformRefDxlFix.prepareIncomingDxl(
@@ -148,8 +154,6 @@ final class DxlImportFixes {
           "databasescript",
           "sharedfield",
           "sharedactions",
-          "about",
-          "using",
           "navigator" ->
           ScriptLibraryDxlFix.prepareIncomingDxl(dxl);
       default -> dxl;
@@ -192,6 +196,8 @@ final class DxlImportFixes {
           SharedColumnDxlFix.applyAfterImport(db, t, name, dxl);
       case "agent", "scriptlibrary" -> JavaDesignCompile.applyAfterImport(db, t, name, dxl);
       case "xpage", "customcontrol" -> XPagesCompile.applyAfterImport(importer, db, t, name);
+      case "xspproperties", "xpagesresource", "fileresource", "webcontent" ->
+          FilePayloadFix.applyAfterImport(importer, db, t, name, dxl);
       default -> null;
     };
   }
@@ -240,6 +246,13 @@ final class DxlImportFixes {
       case "xpage" -> "Compile XPage source into $ClassData when those class items are missing";
       case "customcontrol" ->
           "Compile custom-control source into $ClassData when those class items are missing";
+      case "xspproperties" -> "Restore $FileData when DXL REPLACE leaves xsp.properties unchanged";
+      case "xpagesresource" ->
+          "Restore $FileData when DXL REPLACE leaves the project file unchanged";
+      case "fileresource" ->
+          "Restore $FileData when DXL REPLACE leaves the file resource unchanged";
+      case "webcontent" ->
+          "Restore $FileData when DXL REPLACE leaves the web content file unchanged";
       default -> "";
     };
   }

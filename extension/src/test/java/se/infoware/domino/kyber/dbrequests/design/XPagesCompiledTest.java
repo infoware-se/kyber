@@ -67,6 +67,40 @@ class XPagesCompiledTest {
   }
 
   @Test
+  void clonedWriteRenamesCompiledClassIdentity() throws Exception {
+    String live = Files.readString(Path.of("src/main/resources/defaults/xpage.dxl"));
+    String cloned =
+        live.replace("newxpage.xsp", "KyberXpage.xsp").replace("Newxpage.xsp", "KyberXpage.xsp");
+    String out = XPagesCompiled.alignClassIdentity(cloned);
+    assertEquals("KyberXpage.xsp", XPagesCompiled.fileName(out));
+    assertTrue(classBytesContain(out, "$ClassData0", "xsp/KyberXpage"));
+    assertFalse(classBytesContain(out, "$ClassData1", "xsp/Newxpage"));
+  }
+
+  @Test
+  void prepareWriteAlignsCompiledIdentityAndBlankInputs() throws Exception {
+    String live = Files.readString(Path.of("src/main/resources/defaults/xpage.dxl"));
+    assertEquals(null, XPagesCompiled.prepareWrite(null, live));
+    assertEquals(live, XPagesCompiled.prepareWrite(live, live));
+    String noClasses = XPagesCompiled.dropClasses(live);
+    assertTrue(XPagesCompiled.hasClassData(XPagesCompiled.prepareWrite(noClasses, live)));
+    String changed = noClasses.replaceFirst("YQAYAAAAAABlAAAA", "YQAYAAAAAABlAAAB");
+    assertFalse(XPagesCompiled.hasClassData(XPagesCompiled.prepareWrite(changed, live)));
+    String mismatched =
+        live.replace("newxpage.xsp", "KyberXpage.xsp")
+            .replace(">Newxpage.xsp<", ">KyberXpage.xsp<");
+    String dropped = XPagesCompiled.alignClassIdentity(mismatched);
+    assertTrue(dropped.contains("$FileNames"));
+    String cloned =
+        live.replace("newxpage.xsp", "KyberXpage.xsp").replace("Newxpage.xsp", "KyberXpage.xsp");
+    String aligned = XPagesCompiled.prepareWrite(cloned, live);
+    assertTrue(classBytesContain(aligned, "$ClassData0", "xsp/KyberXpage"));
+    assertEquals(null, XPagesCompiled.alignClassIdentity(null));
+    assertEquals("  ", XPagesCompiled.alignClassIdentity("  "));
+    assertEquals("<xpage/>", XPagesCompiled.alignClassIdentity("<xpage/>"));
+  }
+
+  @Test
   void renamedStarterClassSizeMatchesTheClassFile() throws Exception {
     String dxl = Files.readString(Path.of("src/main/resources/defaults/xpage.dxl"));
     String out = XPagesCompiled.withFileName(dxl, "IssueProbe.xsp");

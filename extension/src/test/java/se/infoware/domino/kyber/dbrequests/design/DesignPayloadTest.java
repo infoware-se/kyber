@@ -79,6 +79,22 @@ class DesignPayloadTest {
     String named = XPagesResource.withName(dxl, "WEB-INF/faces-config.xml");
     assertTrue(named.contains(">WEB-INF/faces-config.xml</text>"));
     assertFalse(named.contains(">.project</text>"));
+    String classpath =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of("src/main/resources/defaults/xpages-project/classpath.dxl"));
+    String emptied = XPagesResource.withName(classpath, "kyber-empty.txt");
+    assertTrue(emptied.contains("kyber-empty.txt"));
+    assertFalse(emptied.contains(".classpath"));
+    String starter =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of("src/main/resources/defaults/xpagesresource.dxl"));
+    assertEquals(FilePayloadFix.extractPayload(starter), FilePayloadFix.extractPayload(emptied));
+    assertEquals(null, XPagesResource.withPayloadForName(null, "kyber-empty.txt"));
+    assertEquals(classpath, XPagesResource.withPayloadForName(classpath, " "));
+    assertEquals(classpath, XPagesResource.withPayloadForName(classpath, ".classpath"));
+    assertEquals(starter, XPagesResource.withPayloadForName(starter, "kyber-empty.txt"));
+    String bad = "<note><item name='$FileData'><rawitemdata>@@@</rawitemdata></item></note>";
+    assertEquals(bad, XPagesResource.withPayloadForName(bad, "kyber-empty.txt"));
   }
 
   @Test

@@ -498,6 +498,21 @@ class DesignDxlTest {
   }
 
   @Test
+  void withNameRewritesDataconnectionStarterIdentity() throws Exception {
+    String dxl =
+        java.nio.file.Files.readString(
+            java.nio.file.Path.of("src/main/resources/defaults/dataconnection.dxl"));
+    String named = DesignDxl.withName(dxl, "ProbeDataConnection", "dataconnection");
+    assertTrue(named.contains("name='ProbeDataConnection'"));
+    assertTrue(named.contains("datasource='ProbeDataConnection'"));
+    assertTrue(named.contains("objectname='ProbeDataConnection'"));
+    assertFalse(named.contains("DefaultDSN"));
+    assertFalse(named.contains("DefaultTable"));
+    assertEquals(null, DataconnectionStarter.withName(null, "ProbeDataConnection"));
+    assertEquals("  ", DataconnectionStarter.withName("  ", "ProbeDataConnection"));
+  }
+
+  @Test
   void withNameRewritesFileNamesAndSharedFieldFallbacks() throws Exception {
     String field = "<sharedfield name='Old'><field type='text'/></sharedfield>";
     String namedField = DesignDxl.withName(field, "ProbeSharedField", "sharedfield");
